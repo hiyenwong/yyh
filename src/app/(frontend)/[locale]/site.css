@@ -1,0 +1,19 @@
+:root {
+  --canvas: #deded5;
+  --surface: #f4f4ef;
+  --ink: #111111;
+  --muted: #54544e;
+  --line: #77776c;
+  --focus: #174f99;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.5 Inter, Arial, "PingFang SC", sans-serif; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.archive { max-width: 1560px; margin-inline: auto; padding: clamp(1rem, 3.2vw, 3rem); }
+.skip-link { position: fixed; inset: .5rem auto auto .5rem; padding: .5rem 1rem; background: var(--surface); z-index: 10; transform: translateY(-160%); }
+.skip-link:focus { transform: none; }
+#content { min-height: 55vh; }
+.site-footer { margin-top: clamp(3rem, 9vw, 8rem); border-top: 1px solid var(--line); padding-top: 1rem; display: flex; flex-wrap: wrap; gap: .75rem 2rem; justify-content: space-between; }
+.site-footer a { text-decoration: none; }
+.site-footer a:hover { text-decoration: underline; }

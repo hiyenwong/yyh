@@ -1,0 +1,6 @@
+.header { border-bottom: 1px solid var(--line); padding-block: 0 1.2rem; }
+.wordmark { display: inline-block; font-size: clamp(1.65rem, 5.25vw, 5rem); font-weight: 770; letter-spacing: -.065em; line-height: .98; text-decoration: none; }
+.navigation { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-top: .85rem; flex-wrap: wrap; }
+.navigation nav, .tools { display: flex; gap: .6rem 1.25rem; flex-wrap: wrap; }
+.navigation a { color: var(--muted); text-decoration: none; }
+.navigation a:hover, .navigation a[aria-current] { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
