@@ -22,3 +22,19 @@ pnpm test:unit
 pnpm test:int
 pnpm test:e2e:admin
 ```
+
+## Backup and restore
+
+Pause editorial writes while taking a backup so the database and media reflect
+the same content. The command takes an online SQLite snapshot, copies media,
+and records SHA-256 checksums. Store daily snapshots separately from the
+live volume and retain seven daily and four weekly copies.
+
+```sh
+pnpm archive:backup create /path/to/backups/2026-12-09
+pnpm archive:backup restore /path/to/backups/2026-12-09 /path/to/a-new-restore-directory
+```
+
+The parent directory must exist. Both commands require a new destination.
+Check the restored application with `DATABASE_URL` and `MEDIA_DIR` pointing to
+the restored files before switching the live service to them.
