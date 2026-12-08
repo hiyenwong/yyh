@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { mediaReferences, protectReferences } from '../lib/content/references'
 import { isAuthenticated } from '../access/isAuthenticated'
 import { imageMimes, validateUpload } from '../lib/media/validate-upload'
 
@@ -23,6 +24,7 @@ export function mediaCollection(directory: string): CollectionConfig {
       adminThumbnail: 'thumbnail',
     },
     hooks: {
+      beforeDelete: [protectReferences(mediaReferences)],
       beforeOperation: [async ({ args, operation }) => {
         if ((operation === 'create' || operation === 'update' || operation === 'updateByID') && args.req.file) {
           args.req.file = await validateUpload(args.req.file)

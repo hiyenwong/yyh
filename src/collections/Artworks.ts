@@ -1,3 +1,4 @@
+import { protectReferences } from '../lib/content/references'
 import { previewLink } from '../lib/content/preview'
 import type { CollectionBeforeChangeHook, CollectionConfig, Field } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
@@ -39,7 +40,15 @@ export const Artworks: CollectionConfig = {
     read: readPublished, readVersions: isAuthenticated,
     create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
   },
-  hooks: { beforeValidate: [setSlug], beforeChange: [validateArtwork, requireBilingualTitle] },
+  hooks: {
+    beforeValidate: [setSlug], beforeChange: [validateArtwork, requireBilingualTitle],
+    beforeDelete: [protectReferences([
+      { collection: 'exhibitions', fields: ['artworks'] },
+      { collection: 'articles', fields: ['relatedArtworks'] },
+      { collection: 'publications', fields: ['relatedArtworks'] },
+      { global: 'homePage', fields: ['featuredArtwork'] },
+    ])],
+  },
   fields: [
     ...editorialFields,
     { name: 'catalogueNumber', type: 'text' },

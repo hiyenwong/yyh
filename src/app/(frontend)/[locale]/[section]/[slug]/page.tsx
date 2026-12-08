@@ -30,7 +30,11 @@ export default async function EditorialDetail({ params }: {
   const entry = archive.entries.find((item) => entryRoutes[item.type] === section && item.slug === slug)
   if (!entry) notFound()
   const zh = locale === 'zh'
-  const related = archive.entries.filter((item) => item.type === 'artwork' && entry.related?.includes(item.slug))
+  const works = new Map(archive.entries.filter((item) => item.type === 'artwork').map((item) => [item.slug, item]))
+  const related = (entry.related ?? []).flatMap((slug) => {
+    const work = works.get(slug)
+    return work ? [work] : []
+  })
   return (
     <article className={styles.contentSection}>
       <EntryJsonLd entry={entry} />

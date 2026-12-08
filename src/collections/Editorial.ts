@@ -1,3 +1,4 @@
+import { protectReferences } from '../lib/content/references'
 import { previewLink } from '../lib/content/preview'
 import type { CollectionConfig, Field } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
@@ -22,6 +23,10 @@ export const Exhibitions: CollectionConfig = {
   slug: 'exhibitions', admin: { useAsTitle: 'title', preview: previewLink('exhibitions') }, access, versions: drafts,
   hooks: {
     beforeValidate: [setSlug],
+    beforeDelete: [protectReferences([
+      { collection: 'articles', fields: ['relatedExhibitions'] },
+      { global: 'homePage', fields: ['featuredExhibitions'] },
+    ])],
     beforeChange: [({ data, originalDoc }) => {
       const value = { ...originalDoc, ...data }
       if (value.startDate && value.endDate && Date.parse(value.startDate) > Date.parse(value.endDate)) {
@@ -44,7 +49,10 @@ export const Exhibitions: CollectionConfig = {
 
 export const Articles: CollectionConfig = {
   slug: 'articles', admin: { useAsTitle: 'title', preview: previewLink('articles') }, access, versions: drafts,
-  hooks: { beforeValidate: [setSlug], beforeChange: [requireBilingualTitle] },
+  hooks: {
+    beforeValidate: [setSlug], beforeChange: [requireBilingualTitle],
+    beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
+  },
   fields: [
     ...editorialFields,
     { name: 'type', type: 'select', options: ['literature', 'news'], defaultValue: 'literature', required: true },
