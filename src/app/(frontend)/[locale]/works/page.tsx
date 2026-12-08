@@ -34,32 +34,43 @@ export default async function Works({ params, searchParams }: {
     })) },
   ]
   return (
-    <section className={styles.contentSection}>
+    <section data-archive-page="works" className={styles.catalogue}>
       <RestoreWorksScroll />
-      <div className={styles.sectionHeader}><h1>{zh ? '作品' : 'Works'}</h1><Link href={route}>{zh ? '清除筛选' : 'Clear filters'}</Link></div>
-      <form action={route} className={styles.filters}>
+      <h1 className="sr-only">{zh ? '作品' : 'Works'}</h1>
+      <form action={route} className={styles.catalogueFilter} id="works-filter">
+        <div className={styles.filterHeading}><span>{zh ? '作品筛选' : 'works search by'}</span><Link href={route}>{zh ? '清除筛选' : 'Clear Filter'} ×</Link></div>
         {groups.filter((group) => group.terms.length).map(({ key, label, terms }) => (
           <fieldset key={key}>
-            <legend>{label}</legend>
+            <legend className="sr-only">{label}</legend>
             {terms.map(({ slug, name }) => <label key={slug} className={styles.filterChip}>
               <input type="checkbox" name={key} value={slug} defaultChecked={values(state, key).includes(slug)} />
               <span>{name}</span>
             </label>)}
           </fieldset>
         ))}
+        <div className={styles.catalogueYears}>
+          <Link href={route + queryString(state, { genre: undefined, medium: undefined, support: undefined, size: undefined, from: undefined, to: undefined, page: undefined })}>{zh ? '全部' : 'All'}</Link>
+          {[1970, 1980, 1990, 2000, 2010].map((year) => <Link key={year}
+            aria-current={values(state, 'from')[0] === String(year) && values(state, 'to')[0] === String(year + 9) ? 'true' : undefined}
+            href={route + queryString(state, { from: String(year), to: String(year + 9), page: undefined })}>
+            {zh ? `${year} 年代` : `${String(year).slice(-2)}s`}
+          </Link>)}
+        </div>
         <div className={styles.filterRow}>
           <label>{zh ? '起始年份' : 'From year'} <input name="from" inputMode="numeric" pattern="[0-9]{4}" defaultValue={values(state, 'from')[0]} /></label>
           <label>{zh ? '结束年份' : 'To year'} <input name="to" inputMode="numeric" pattern="[0-9]{4}" defaultValue={values(state, 'to')[0]} /></label>
-          <label>{zh ? '排序' : 'Sort'} <select name="sort" defaultValue={values(state, 'sort')[0] ?? 'date-desc'}>
+          <button type="submit">{zh ? '应用' : 'Apply filters'}</button>
+        </div>
+      </form>
+      <div className={styles.catalogueSort}>
+          <label>{zh ? '排序' : 'Sort by'} <select form="works-filter" name="sort" defaultValue={values(state, 'sort')[0] ?? 'date-desc'}>
             <option value="date-desc">{zh ? '日期从新到旧' : 'Newest first'}</option>
             <option value="date-asc">{zh ? '日期从旧到新' : 'Oldest first'}</option>
             <option value="title-asc">{zh ? '标题' : 'Title'}</option>
             <option value="size-desc">{zh ? '尺寸从大到小' : 'Largest first'}</option>
             <option value="size-asc">{zh ? '尺寸从小到大' : 'Smallest first'}</option>
           </select></label>
-          <button type="submit">{zh ? '应用' : 'Apply filters'}</button>
-        </div>
-      </form>
+      </div>
       <div className={styles.grid}>
         {shown.map((entry) => <ArchiveCard key={entry.slug} entry={entry} locale={locale}
           href={`${route}/${entry.slug}${queryString(state)}`} />)}

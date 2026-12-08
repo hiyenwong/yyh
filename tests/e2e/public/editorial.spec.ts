@@ -6,7 +6,7 @@ test('uses the exhibition facet and opens gallery images by keyboard', async ({ 
   await expect(page).toHaveURL(/timeline\?types=exhibition/)
   await page.getByRole('link', { name: /Youhan and Yu Youhan/ }).click()
   await expect(page.getByRole('heading', { name: /Youhan and Yu Youhan/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Enlarge image' }).press('Enter')
+  await page.getByRole('button', { name: 'Enlarge image', exact: true }).press('Enter')
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('dialog').getByRole('img', { name: 'Installation view' })).toBeVisible()

@@ -112,3 +112,13 @@ data from the deployed site.
 
 See [content intake](docs/content-intake.md) for source decisions and the
 material needed to populate the CMS before publication.
+
+## Visual reference
+
+The public site uses the desktop Modao exports in
+`desgin/modao_file/1正式页总 png/`. The artwork viewer follows the three
+`实际效果` sheets. The timeline shares the visual structure of sheets 10–15,
+and exhibition, article and publication details follow sheets 16–18.
+On narrow screens the same sections reflow, since the supplied sheets show
+the desktop composition. The preview uses assets from the offline export,
+while published pages render records and media from the CMS.

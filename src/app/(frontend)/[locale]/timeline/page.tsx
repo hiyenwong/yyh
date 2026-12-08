@@ -23,36 +23,51 @@ export default async function Timeline({ params, searchParams }: {
   const archive = await getArchive(locale)
   const types = timelineTypes(state)
   const expanded = values(state, 'expanded')
+  const articleKind = values(state, 'articleKind')[0]
+  const hideBrief = values(state, 'brief').includes('off')
   const labels = zh
     ? { biography: '生平', artwork: '作品', exhibition: '展览', article: '文献与新闻', publication: '出版物' }
     : { biography: 'Biography', artwork: 'Works', exhibition: 'Exhibitions', article: 'Literature and news', publication: 'Publications' }
   const rows = new Map<string, ArchiveEntry[]>()
   for (const entry of timelineEntries(archive.entries, state)) {
+    if (entry.type === 'article' && articleKind && entry.category !== articleKind) continue
     const year = entry.date.slice(0, 4) || (zh ? '日期未录' : 'Undated')
     const row = rows.get(year) ?? []
     row.push(entry)
     rows.set(year, row)
   }
   const route = `/${locale}/timeline`
-  return <section className={styles.contentSection}>
-    <div className={styles.sectionHeader}><h1>{zh ? '年表' : 'Timeline'}</h1></div>
-    {archive.intro && <p className={styles.timelineIntro}>{archive.intro}</p>}
-    <form action={route} className={styles.filters}>
-      <fieldset>
-        <legend>{zh ? '内容类型' : 'Content type'}</legend>
-        {entryTypes.map((type) => <label className={styles.filterChip} key={type}>
-          <input type="checkbox" name="types" value={type} defaultChecked={types.includes(type)} />
-          <span>{labels[type]}</span>
-        </label>)}
-      </fieldset>
-      <div className={styles.filterRow}>
-        <label>{zh ? '起始年份' : 'From year'} <input name="from" pattern="[0-9]{4}" inputMode="numeric" defaultValue={values(state, 'from')[0]} /></label>
-        <label>{zh ? '结束年份' : 'To year'} <input name="to" pattern="[0-9]{4}" inputMode="numeric" defaultValue={values(state, 'to')[0]} /></label>
-        <button type="submit">{zh ? '应用' : 'Apply filters'}</button>
+  return <section data-archive-page="timeline" className={styles.history}>
+    <h1 className="sr-only">{zh ? '年表' : 'Timeline'}</h1>
+    <div className={styles.historyFilters}>
+      <div className={styles.filterHeading}><span>{zh ? '年代筛选' : 'search by'}</span><Link href={route}>{zh ? '清除筛选' : 'Clear Filter'} ×</Link></div>
+      <div className={styles.decades}>
+        {[[undefined, 1969], [1970, 1979], [1980, 1989], [1990, 1999], [2000, 2009], [2010, 2019], [2020, undefined]].map(([from, to]) => {
+          const active = values(state, 'from')[0] === from?.toString() && values(state, 'to')[0] === to?.toString()
+          return <Link key={from ?? 0} aria-current={active ? 'true' : undefined} href={route + queryString(state, {
+            from: from?.toString(), to: to?.toString(), expanded: undefined,
+          })}>{from === undefined ? (zh ? '1970 年前' : 'Before 1970') : to === undefined ? (zh ? '2020 年至今' : '2020 – Recent') : zh ? `${from} 年代` : `${from}s`}</Link>
+        })}
       </div>
-    </form>
+    </div>
+    <aside className={styles.historySidebar}>
+      <Link className={styles.historyToggle} aria-current={hideBrief ? undefined : 'true'} href={route + queryString(state, { brief: hideBrief ? undefined : 'off' })}>{zh ? '简介' : 'brief'}<span /></Link>
+      {(['biography', 'exhibition', 'article', 'publication', 'news', 'artwork'] as const).map((item) => {
+        const type = item === 'news' ? 'article' : item
+        const active = types.includes(type) && (item === 'news' ? articleKind === 'news' : type !== 'article' || articleKind !== 'news')
+        const chosen = active ? [...types].filter((value) => value !== type) : [...new Set([...types, type])]
+        return <Link className={styles.historyToggle} key={item} aria-current={active ? 'true' : undefined}
+          href={route + queryString(state, {
+            types: chosen.length ? chosen.join(',') : 'none',
+            articleKind: type !== 'article' ? articleKind : active ? undefined : item === 'news' ? 'news' : 'literature',
+            expanded: undefined,
+          })}>{item === 'news' ? (zh ? '新闻' : 'NEWS') : item === 'article' ? (zh ? '文献' : 'literature') : labels[type]}<span /></Link>
+      })}
+    </aside>
+    <div className={styles.historyRows}>
+      {!hideBrief && archive.intro && <p className={styles.timelineIntro}>{archive.intro}</p>}
     {rows.size === 0 && <p>{zh ? '没有符合条件的记录。' : 'No entries match these filters.'}</p>}
-    {[...rows].map(([year, entries]) => <section className={styles.timelineRow} key={year}>
+    {[...rows].sort(([first], [second]) => first.localeCompare(second, 'en', { numeric: true })).map(([year, entries]) => <section className={styles.timelineRow} key={year}>
       <h2>{year}</h2>
       <div>
         {entryTypes.map((type) => {
@@ -60,8 +75,8 @@ export default async function Timeline({ params, searchParams }: {
           if (!group.length) return null
           const key = `${year}:${type}`
           const open = expanded.includes(key)
-          return <section key={type} className={styles.timelineGroup}>
-            <h3>{labels[type]}</h3>
+          return <section key={type} className={styles.timelineGroup} data-timeline-type={type}>
+            <h3 className="sr-only">{labels[type]}</h3>
             {type === 'biography' ? group.slice(0, open ? undefined : 3).map((entry) => (
               <article id={entry.slug} key={entry.slug}><h4>{entry.title}</h4>
                 {entry.summary && <p>{entry.summary}</p>}
@@ -77,5 +92,6 @@ export default async function Timeline({ params, searchParams }: {
         })}
       </div>
     </section>)}
+    </div>
   </section>
 }

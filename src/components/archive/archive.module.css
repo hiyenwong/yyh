@@ -76,3 +76,161 @@
 @media (max-width: 760px) {
   .editorial, .timelineRow { grid-template-columns: 1fr; }
 }
+
+/* MoDao archive sheets use a four-column grid and a compact masthead. */
+.catalogue { padding-top: .45rem; }
+.catalogueFilter { border-radius: .85rem; background: var(--surface); padding: .45rem .85rem; font: clamp(.72rem, 1vw, 1rem)/1.35 Georgia, "Songti SC", serif; }
+.catalogueFilter fieldset { display: inline; border: 0; padding: 0; margin: 0; min-width: 0; }
+.filterHeading { display: flex; align-items: start; justify-content: space-between; gap: .75rem; }
+.filterHeading span { font: 500 clamp(1rem, 1.9vw, 1.9rem)/1.1 Arial, sans-serif; }
+.filterHeading a { font-size: .82em; text-align: right; text-decoration: none; }
+.catalogueFilter .filterChip { margin: .15rem .25rem .15rem 0; padding: .17rem .35rem; background: #efefef; border-color: #d0d0cc; }
+.catalogueFilter .filterChip:has(:checked) { background: #111; }
+.catalogueFilter .filterChip input { position: absolute; opacity: 0; width: 1px; }
+.catalogueFilter .filterChip:focus-within { outline: 2px solid var(--focus); }
+.catalogueFilter .filterRow { gap: .35rem .6rem; }
+.catalogueFilter .filterRow :is(input, button) { padding: .05rem .25rem; }
+.catalogueFilter .filterRow input { width: 3.15rem; }
+.catalogueSort { padding: .2rem 0 .45rem; margin-bottom: .7rem; border-bottom: 1px solid var(--line); font: .83rem Georgia, serif; }
+.catalogueSort select { background: transparent; border: 0; font: inherit; margin-inline-start: .75rem; max-width: 70%; }
+.catalogue .grid { gap: clamp(.55rem, 1vw, 1rem); }
+.catalogue .artCard { min-height: 0; border-radius: .93rem; }
+.catalogue .artCard .cardImage { aspect-ratio: 5 / 4; padding: 19% 20% 0; }
+.catalogue .artCard .cardText { padding: .65rem .35rem 1.05rem; font-size: clamp(.67rem, .83vw, .87rem); color: var(--muted); line-height: 1.25; }
+.viewer[data-archive-page] { position: relative; min-height: 100svh; display: grid; grid-template-columns: 25% 75%; align-items: center; text-align: left; }
+.viewer[data-archive-page] .viewerImage { grid-column: 2; grid-row: 1; margin: 0; min-width: 0; padding: 4vh 3vw 4vh 0; }
+.viewer[data-archive-page] .viewerImage img { max-height: 67svh; }
+.viewerFacts { grid-column: 1; grid-row: 1; margin-inline-start: 12.6vw; font-size: clamp(.75rem, .95vw, 1rem); }
+.viewerFacts h1 { font-size: inherit; }
+.viewerNav { position: absolute; inset: 0; border: 0; margin: 0; padding: 0; pointer-events: none; z-index: 1; }
+.viewerNav > * { position: absolute; }
+.viewerNav a { pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; text-decoration: none; font-size: 1.45rem; }
+.viewerNav > :first-child { left: .55rem; top: calc(50% - 22px); }
+.viewerNav > :nth-child(2) { right: .55rem; top: .55rem; }
+.viewerNav > :last-child { right: .55rem; top: calc(50% - 22px); }
+.aboutGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 1vw; padding-top: 1vw; font: clamp(.9rem, 1.06vw, 1.18rem)/1.45 Georgia, "Songti SC", serif; }
+.aboutBio, .aboutGrid .portrait, .aboutQuote, .aboutCollections { padding: 1.5vw; border-radius: .85rem; background: var(--surface); }
+.aboutBio { grid-area: 1 / 2; }
+.aboutBio h1 { font-size: 1.1em; }
+.aboutGrid .portrait { grid-area: 1 / 1; margin-top: 20.5vw; padding: 8vw 10vw; }
+.aboutQuote { grid-column: 1; margin: 0; }
+.aboutCollections { grid-column: 2; }
+@media (min-width: 1050px) {
+  .catalogueFilter { position: absolute; top: clamp(1rem, 2.4vw, 3rem); right: 3.125vw; width: 46.375vw; z-index: 1; }
+}
+@media (max-width: 760px) {
+  .viewer[data-archive-page] { grid-template-columns: 1fr; align-content: center; gap: 1rem; }
+  .viewer[data-archive-page] .viewerImage { grid-area: 1 / 1; padding: 3.3rem 2rem 0; }
+  .viewerFacts { grid-area: 2 / 1; margin: 0 2rem 2rem; text-align: center; }
+  .aboutGrid { grid-template-columns: 1fr; gap: .55rem; }
+  .aboutBio, .aboutGrid .portrait, .aboutQuote, .aboutCollections { grid-area: auto; padding: 1rem; margin: 0; }
+  .aboutGrid .portrait { padding: 2rem 14%; }
+}
+
+.history { display: grid; grid-template-columns: minmax(5.4rem, 10%) minmax(0, 1fr); }
+.historyFilters { grid-column: 1 / -1; padding: .45rem .7rem; border-radius: .85rem; background: var(--surface); margin-block: .5rem; font: .88rem Georgia, serif; }
+.decades { display: flex; flex-wrap: wrap; gap: .26rem; margin-top: .35rem; }
+.decades a { border: 1px solid #d0d0cc; padding: .15rem .35rem; border-radius: .3rem; text-decoration: none; white-space: nowrap; }
+.decades a[aria-current] { background: var(--ink); color: white; }
+.historySidebar { padding: .55rem .45rem 0 0; border-right: 1px solid var(--line); }
+.historyToggle { display: block; font-size: clamp(.7rem, 1vw, 1rem); font-weight: 700; text-decoration: none; padding: .12rem 0 .55rem; overflow-wrap: anywhere; }
+.historyToggle span { display: block; margin-top: .25rem; width: min(100%, 6.2vw); min-width: 2rem; height: clamp(.85rem, 2.6vw, 2.4rem); border-radius: 99px; background: var(--surface); padding: .24rem; }
+.historyToggle span::before { content: ''; display: block; aspect-ratio: 1; height: 100%; border-radius: 50%; background: white; }
+.historyToggle[aria-current] span { background: #282828; }
+.historyToggle[aria-current] span::before { margin-inline-start: auto; }
+.historyRows { padding: .55rem 0 0 clamp(.6rem, 3vw, 3rem); min-width: 0; }
+.historyRows .timelineIntro { margin: 0 0 .6rem; }
+.historyRows .timelineRow { grid-template-columns: minmax(3.25rem, 6.5%) minmax(0,1fr); padding: 0 0 .58rem; border: 0; gap: .7rem; }
+.historyRows .timelineRow h2 { font: 700 clamp(1rem, 1.61vw, 1.7rem)/1.1 Georgia, serif; }
+.historyRows .timelineGroup article { width: min(100%, 45vw); padding: .72rem .95rem; border-radius: .9rem; background: var(--surface); font: clamp(.85rem, 1vw, 1rem)/1.4 Georgia, serif; }
+.historyRows .timelineRow:nth-of-type(even) .timelineGroup article { background: #ccc; }
+.historyRows .timelineGroup article h4 { margin: 0; font: inherit; }
+.historyRows .timelineGroup article p { margin: .35rem 0 0; }
+.historyRows .timelineGroup .grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.detailSheet { position: relative; width: min(46.375vw, 66rem); margin-inline: auto; font: clamp(.89rem, 1.03vw, 1.15rem)/1.43 Georgia, "Songti SC", serif; }
+.detailSheet h1 { margin: 0 0 1rem; font-size: 1.2em; line-height: 1.25; }
+.detailSheet h2 { margin: 0 0 .62rem; font-size: 1.08em; }
+.detailClose { position: fixed; right: 1rem; top: .65rem; font: 1.4rem/1 Arial,sans-serif; width: 44px; height: 44px; display: grid; place-items: center; text-decoration: none; z-index: 2; }
+.detailLead { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1vw; }
+.detailByline { margin: 0; white-space: pre-line; }
+.detailText, .detailSection { margin-top: clamp(1rem, 2vw, 2rem); }
+.detailSheet .enlarge { padding: 0; background: transparent; border-radius: 0; }
+.detailSheet .enlarge img { width: 100%; max-height: none; }
+.detailImages { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1vw; }
+.detailSheet[data-entry-type="exhibition"] .detailImages > :first-child { grid-column: 1 / -1; }
+.detailImages button { display: block; padding: 0; background: none; border: 0; cursor: zoom-in; }
+.detailImages img { display: block; width: 100%; height: auto; }
+@media (min-width: 1050px) {
+  .historyFilters { position: absolute; top: clamp(1rem, 2.4vw, 3rem); right: 3.125vw; width: 46.375vw; margin: 0; }
+}
+@media (max-width: 760px) {
+  .historyRows .timelineGroup article { width: 100%; }
+  .historyRows .timelineGroup .grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .historyRows .timelineRow { grid-template-columns: 1fr; }
+  .detailSheet { width: 100%; padding-top: 1.6rem; }
+  .detailLead { gap: .55rem; }
+}
+
+.hero[data-archive-page] { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1vw; margin: 1vw 0 clamp(1.65rem, 8vw, 7rem); align-items: start; }
+.hero[data-archive-page] .heroArt { grid-column: 1 / 3; grid-row: 1 / 3; grid-template-columns: 1fr 22%; aspect-ratio: 1.19; padding: 10% 5% 10% 17.5%; gap: 14%; border-radius: .9rem; }
+.hero[data-archive-page] .heroArt img { width: 100%; max-height: 100%; object-fit: contain; }
+.hero[data-archive-page] .heroArt span { font-size: clamp(.68rem, .72vw, .9rem); line-height: 1.3; text-align: center; }
+.hero[data-archive-page] .intro { grid-area: 1 / 3; padding: 12% 5% 7%; border-radius: .9rem; font: clamp(.82rem, 1vw, 1.12rem)/1.31 Georgia, "Songti SC", serif; }
+.hero[data-archive-page] .intro h1 { font-size: 1.07em; margin: 0 0 1em; font-weight: 500; }
+.intro small { font-size: .85em; }
+.hero[data-archive-page] .intro a { display: inline-block; text-decoration: none; color: white; background: #606060; padding: .1em .35em; }
+.heroQuote, .heroReprise { max-width: 26ch; margin: 0; font: clamp(.95rem, 1.35vw, 1.4rem)/1.22 Georgia, "Songti SC", serif; }
+.heroQuote { grid-area: 2 / 3 / 3 / 5; justify-self: center; align-self: center; }
+.heroExcerpt { grid-area: 3 / 3 / 4 / 5; justify-self: end; max-width: 32ch; padding: .7em .85em; margin: 0; background: #646464; color: white; border-radius: .75rem; font: clamp(.95rem, 1.25vw, 1.35rem)/1.4 Georgia, serif; }
+.heroReprise { grid-area: 4 / 1 / 5 / 3; justify-self: center; margin-top: 1.15vw; }
+.genreBand + .genreBand { margin-top: 1vw; }
+.genreBand[data-band="1"] > .labelTile { grid-area: 1 / 3; }
+.genreBand[data-band="2"] > .labelTile { grid-area: 1 / 4; }
+.genreBand .artCard { min-width: 0; border-radius: .9rem; }
+.homeExhibitions > .labelTile { grid-column: 1 / 3; }
+.homeExhibitions > .card:first-of-type { grid-column: span 2; }
+.homeExhibitions > .card { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+.homeExhibitions > .card .cardImage { grid-column: 2; grid-row: 1; }
+.homeExhibitions > .card .cardText { grid-column: 1; grid-row: 1; }
+.homeLiterature > .labelTile { grid-column: 3 / 5; }
+.homeLiterature > .card { grid-column: span 2; background: #646464; color: white; }
+.homeLiterature > .card p { color: white; }
+.aboutPhoto { grid-column: 2; margin: 0; padding: 4.5vw 3vw; text-align: center; background: var(--surface); border-radius: .85rem; }
+.aboutPhoto img { display: block; max-width: 70%; max-height: 24rem; width: auto; height: auto; margin: 1rem auto 0; }
+.detailImages > :only-child { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .hero[data-archive-page] { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; }
+  .hero[data-archive-page] .heroArt { grid-area: auto; grid-column: 1 / -1; }
+  .hero[data-archive-page] .intro, .heroQuote, .heroExcerpt, .heroReprise { grid-area: auto; }
+  .hero[data-archive-page] .intro { padding: 1rem; }
+  .heroQuote { margin: .5rem; }
+  .heroReprise { display: none; }
+  .genreBand[data-band] > .labelTile { grid-area: auto; }
+  .homeLiterature > .labelTile, .homeExhibitions > .labelTile { grid-column: 1 / -1; }
+  .aboutPhoto { grid-column: auto; }
+}
+@media (min-width: 761px) {
+  .aboutGrid:has(.aboutPhoto) .aboutPhoto:first-of-type { grid-area: 2 / 2; }
+  .aboutGrid:has(.aboutPhoto) .aboutPhoto:nth-of-type(2) { grid-area: 3 / 2; }
+  .aboutGrid:has(.aboutPhoto) .aboutQuote { grid-area: 2 / 1; margin-top: 6vw; }
+}
+.historyRows [data-timeline-type="exhibition"] .grid,
+.historyRows [data-timeline-type="publication"] .grid,
+.historyRows [data-timeline-type="article"] .grid { grid-template-columns: repeat(2,minmax(0,1fr)); max-width: 68vw; }
+.historyRows [data-timeline-type="exhibition"] .card,
+.historyRows [data-timeline-type="publication"] .card { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+.historyRows [data-timeline-type="exhibition"] .cardImage { grid-area: 1 / 2; }
+.historyRows [data-timeline-type="exhibition"] .cardText { grid-area: 1 / 1; }
+.homeStudio { width: min(46.375vw, 58rem); margin: 17vw auto 3vw; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1vw; }
+.homeStudio a { display: flex; align-items: flex-end; justify-content: center; aspect-ratio: .94; border-radius: .9rem; background: var(--surface); padding: 9% 15%; color: var(--muted); text-decoration: none; }
+.homeStudio img { width: 100%; height: auto; mix-blend-mode: multiply; }
+@media (max-width: 760px) {
+  .historyRows [data-timeline-type="exhibition"] .grid,
+  .historyRows [data-timeline-type="publication"] .grid,
+  .historyRows [data-timeline-type="article"] .grid { grid-template-columns: 1fr; max-width: none; }
+  .homeStudio { width: 78%; margin-top: 3rem; }
+}
+.catalogueYears { display: inline; }
+.catalogueYears a { display: inline-block; border: 1px solid #d0d0cc; border-radius: .3rem; padding: .17rem .35rem; margin: .15rem .25rem .15rem 0; text-decoration: none; }
+.catalogueYears a[aria-current] { background: var(--ink); color: white; }
+.catalogue .artCard { aspect-ratio: .94; }

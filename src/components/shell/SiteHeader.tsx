@@ -16,7 +16,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
     [root, chinese ? '首页' : 'Home'],
     [`${root}/works`, chinese ? '作品' : 'Works'],
     [`${root}/timeline?types=exhibition`, chinese ? '展览' : 'Exhibition'],
-    [`${root}/timeline`, chinese ? '年表' : 'Timeline'],
+    [`${root}/timeline`, chinese ? '年表' : 'Biography'],
     [`${root}/about`, chinese ? '简介' : 'About'],
   ]
 
@@ -31,11 +31,11 @@ export function SiteHeader({ locale }: { locale: Locale }) {
             const current = currentPath && (path.endsWith('/timeline')
               ? (params.get('types') === 'exhibition') === Boolean(filter)
               : true)
-            return <Link key={href} href={href} aria-current={current ? 'page' : undefined}>{label}</Link>
+            return <Link className={href === root ? styles.homeLink : undefined} key={href} href={href} aria-current={current ? 'page' : undefined}>{label}</Link>
           })}
         </nav>
         <div className={styles.tools}>
-          <Link href={`${root}/search`}>{chinese ? '搜索' : 'Search'}</Link>
+          <Link className={styles.searchIcon} href={`${root}/search`} aria-label={chinese ? '搜索' : 'Search'} />
           <Link href={translated} lang={chinese ? 'en' : 'zh-Hans'}>{chinese ? 'EN' : '中文'}</Link>
         </div>
       </div>

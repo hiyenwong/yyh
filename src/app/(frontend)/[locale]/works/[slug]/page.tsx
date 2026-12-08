@@ -35,17 +35,19 @@ export default async function Viewer({ params, searchParams }: {
   const root = `/${locale}/works`
   const destination = (offset: number) => sequence[index + offset] && `${root}/${sequence[index + offset].slug}${query}`
   return (
-    <article className={styles.viewer}>
+    <article className={styles.viewer} data-archive-page="viewer">
       <EntryJsonLd entry={work} />
       <ViewerNav previous={destination(-1)} next={destination(1)} close={root + query} zh={locale === 'zh'} />
       <div className={styles.viewerImage}>
-        {work.images[0] && <WorkImage image={work.images[0]} priority sizes="(max-width: 760px) 95vw, 75vw" />}
+        {work.images[0] && <WorkImage image={work.images[0]} priority sizes="(max-width: 760px) 92vw, 60vw" />}
       </div>
+      <div className={styles.viewerFacts}>
       <h1>{work.title}</h1>
       {work.date && <p>{work.date}</p>}
       {work.details?.length ? <p>{work.details.join(' / ')}</p> : null}
       {work.dimensions && <p>{work.dimensions}</p>}
       {work.summary && <p>{work.summary}</p>}
+      </div>
     </article>
   )
 }
