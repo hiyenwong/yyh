@@ -1,0 +1,100 @@
+import type { Locale } from '../../i18n/locale'
+import type { Artwork, Media, TaxonomyTerm } from '../../payload-types'
+import { getPayloadClient } from '../payload/server'
+import type { Archive, ArchiveEntry, ArchiveImage } from './types'
+import { prototypeArchive } from './prototype'
+
+function images(...values: (number | Media | null | undefined)[]): ArchiveImage[] {
+  return values.flatMap((value) => {
+    if (!value || typeof value === 'number' || !value.url || !value.width || !value.height) return []
+    return [{ url: value.url, alt: value.alt ?? '', width: value.width, height: value.height, credit: value.credit }]
+  })
+}
+
+function termSlugs(values: Artwork['genre']): string[] {
+  return (values ?? []).flatMap((value) => typeof value === 'number' ? [] : [value.slug])
+}
+
+function termNames(values: Artwork['genre']): string[] {
+  return (values ?? []).flatMap((value) => typeof value === 'number' ? [] : [value.name])
+}
+
+function publishedSlugs(values: (number | { _status?: string | null; slug: string })[] | null | undefined): string[] {
+  return (values ?? []).flatMap((value) => typeof value !== 'number' && value._status === 'published' ? [value.slug] : [])
+}
+
+function compact(values: (string | null | undefined)[]): string[] {
+  return values.filter((value): value is string => Boolean(value))
+}
+
+async function payloadArchive(locale: Locale): Promise<Archive> {
+  const cms = await getPayloadClient()
+  const options = { locale, depth: 1, draft: false, fallbackLocale: 'en' as const, overrideAccess: false }
+  const list = { ...options, pagination: false, where: { _status: { equals: 'published' } } }
+  const [works, exhibitions, articles, publications, biography, taxonomy, home, about, site] = await Promise.all([
+    cms.find({ collection: 'artworks', ...list }),
+    cms.find({ collection: 'exhibitions', ...list }),
+    cms.find({ collection: 'articles', ...list }),
+    cms.find({ collection: 'publications', ...list }),
+    cms.find({ collection: 'biographyEvents', ...list }),
+    cms.find({ collection: 'taxonomyTerms', ...options, depth: 0, pagination: false, sort: 'name' }),
+    cms.findGlobal({ slug: 'homePage', ...options }),
+    cms.findGlobal({ slug: 'aboutPage', ...options }),
+    cms.findGlobal({ slug: 'siteSettings', ...options }),
+  ])
+  const entries: ArchiveEntry[] = [
+    ...works.docs.map((work): ArchiveEntry => {
+      const dimensions = typeof work.height === 'number' && typeof work.width === 'number'
+        ? compact([String(work.height), String(work.width), work.depth ? String(work.depth) : undefined]).join(' × ') + ' cm'
+        : undefined
+      return {
+        type: 'artwork', slug: work.slug, title: work.title, date: work.dateValue ?? '',
+        summary: work.summary ?? undefined, body: work.body, images: images(...(work.images ?? [])),
+        genre: termSlugs(work.genre), medium: termSlugs(work.medium), support: termSlugs(work.support),
+        size: work.sizeBucket ?? 'unknown', area: (work.width ?? 0) * (work.height ?? 0),
+        details: compact([...termNames(work.medium), ...termNames(work.support)]), dimensions,
+      }
+    }),
+    ...exhibitions.docs.map((item): ArchiveEntry => ({
+      type: 'exhibition', slug: item.slug, title: item.title, date: item.startDate?.slice(0, 10) ?? '',
+      summary: item.summary ?? undefined, body: item.body, images: images(item.poster, ...(item.gallery ?? [])),
+      details: compact([item.venue, item.city, item.country, item.curators, item.endDate?.slice(0, 10)]),
+      related: publishedSlugs(item.artworks),
+    })),
+    ...articles.docs.map((item): ArchiveEntry => ({
+      type: 'article', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
+      summary: item.summary ?? undefined, body: item.body, images: images(item.image),
+      category: item.type, author: item.author ?? undefined, details: compact([item.source]),
+      related: publishedSlugs(item.relatedArtworks),
+    })),
+    ...publications.docs.map((item): ArchiveEntry => ({
+      type: 'publication', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
+      summary: item.summary ?? undefined, body: item.body, images: images(item.cover, ...(item.gallery ?? []), item.backCover),
+      author: item.authors ?? undefined, contents: item.contentsText ?? undefined,
+      details: compact([item.publisher, item.isbn && `ISBN ${item.isbn}`, item.bibliography]),
+      related: publishedSlugs(item.relatedArtworks),
+    })),
+    ...biography.docs.map((item): ArchiveEntry => ({
+      type: 'biography', slug: item.slug, title: item.title, date: item.dateValue ?? '',
+      summary: item.summary ?? undefined, body: item.body, images: images(item.image),
+    })),
+  ]
+  const terms = (kind: TaxonomyTerm['kind']) =>
+    taxonomy.docs.filter((term) => term.kind === kind).map(({ name, slug }) => ({ name, slug }))
+  return {
+    entries,
+    terms: { genre: terms('genre'), medium: terms('medium'), support: terms('support') },
+    intro: home.introduction ?? undefined, featured: publishedSlugs([home.featuredArtwork ?? 0])[0],
+    featuredExhibitions: publishedSlugs(home.featuredExhibitions), featuredQuotes: publishedSlugs(home.quotes),
+    biography: about.biography, portrait: images(about.portrait)[0], quote: about.quote ?? undefined,
+    collections: about.collections ?? undefined, studioEmail: site.studioEmail ?? undefined,
+  }
+}
+
+export async function getArchive(locale: Locale): Promise<Archive> {
+  if (process.env.CONTENT_SOURCE === 'fixture') {
+    if (process.env.APP_ENV !== 'test') throw new Error('Prototype fixtures require APP_ENV=test')
+    return prototypeArchive(locale)
+  }
+  return payloadArchive(locale)
+}

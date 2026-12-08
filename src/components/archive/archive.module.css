@@ -1,0 +1,46 @@
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(.5rem, 1.1vw, 1.2rem); }
+.card { display: flex; flex-direction: column; background: var(--surface); color: var(--ink); text-decoration: none; border-radius: .55rem; overflow: hidden; min-width: 0; }
+.card:hover strong { text-decoration: underline; text-underline-offset: .22em; }
+.cardImage { aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden; }
+.cardImage img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.artCard .cardImage { aspect-ratio: 1; padding: clamp(.75rem, 3.25vw, 3.25rem) clamp(.75rem, 3vw, 2.75rem) .7rem; }
+.artCard .cardText { text-align: center; padding-bottom: 1.5rem; }
+.cardText { padding: .65rem 1rem 1rem; font-size: clamp(.72rem, 1.1vw, 1rem); overflow-wrap: anywhere; }
+.cardText strong { font-weight: 540; }
+.cardText p { margin-block: .45rem 0; color: var(--muted); }
+.hero { display: grid; grid-template-columns: 2fr 1fr; gap: clamp(.6rem, 1.1vw, 1.2rem); align-items: start; margin-block: .85rem clamp(2.5rem, 10vw, 10rem); }
+.heroArt { display: grid; grid-template-columns: 3fr 1fr; align-items: center; min-width: 0; padding: clamp(1.1rem, 6vw, 6rem); gap: 1rem; border-radius: .55rem; background: var(--surface); text-decoration: none; }
+.heroArt:hover span { text-decoration: underline; }
+.heroArt img { width: 100%; height: auto; display: block; }
+.heroArt span { font-size: .82rem; color: var(--muted); }
+.intro { border-radius: .55rem; background: var(--surface); padding: clamp(1rem, 3vw, 2.8rem); }
+.intro p { margin-top: 0; max-width: 36ch; font-family: Georgia, "Songti SC", serif; }
+.section { margin-block: clamp(2rem, 7vw, 6rem); }
+.sectionHeader { display: flex; flex-wrap: wrap; gap: .65rem 1.5rem; align-items: baseline; justify-content: space-between; margin-bottom: 1.2rem; }
+.sectionHeader h1, .sectionHeader h2 { margin: 0; font-weight: 500; line-height: 1.1; font-size: clamp(1.6rem, 4vw, 3.25rem); letter-spacing: -.04em; }
+.labelTile { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 8rem; text-decoration: none; }
+.labelTile strong { font-weight: 500; font-size: clamp(1.1rem, 3.1vw, 2.75rem); letter-spacing: -.045em; }
+.labelTile:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero { grid-template-columns: 1fr; }
+}
+.contentSection { margin-block: clamp(1.5rem, 3vw, 3rem); }
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 1.35rem; margin-block: 1rem 1.4rem; padding: .9rem 1rem; border-radius: .55rem; background: var(--surface); }
+.filters fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.filters legend { font-size: .8rem; color: var(--muted); margin-bottom: .3rem; }
+.filterChip { display: inline-flex; align-items: center; border: 1px solid #a4a49a; border-radius: .3rem; gap: .28rem; padding: .15rem .4rem; margin: .15rem .3rem .15rem 0; cursor: pointer; }
+.filterChip:has(:checked) { background: var(--ink); color: white; }
+.filterChip input { margin: 0; accent-color: var(--ink); }
+.filterRow { display: flex; gap: .6rem 1rem; align-items: center; flex-wrap: wrap; }
+.filterRow input { max-width: 5rem; }
+.filterRow input, .filterRow select, .filterRow button, .search input, .search button { border: 1px solid #a4a49a; border-radius: .3rem; background: #fff; color: var(--ink); font: inherit; padding: .25rem .45rem; }
+.filterRow button, .search button { background: var(--ink); color: white; cursor: pointer; }
+.pagination, .viewerNav { display: flex; gap: .6rem 1.2rem; align-items: center; justify-content: flex-end; flex-wrap: wrap; padding-block: .75rem; margin-top: 1rem; border-top: 1px solid var(--line); }
+.viewerNav { justify-content: space-between; border-top: 0; }
+.viewerNav span { color: var(--muted); }
+.viewer { text-align: center; }
+.viewerImage { margin: 1.5rem auto 1rem; min-height: 35vh; display: grid; place-items: center; }
+.viewerImage img { max-width: 100%; max-height: 73svh; width: auto; height: auto; object-fit: contain; }
+.viewer h1 { font-size: 1.2rem; font-weight: 500; margin-block: .8rem .15rem; }
+.viewer p { margin-block: .12rem; color: var(--muted); }
