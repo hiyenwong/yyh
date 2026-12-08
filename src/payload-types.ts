@@ -70,6 +70,7 @@ export interface Config {
     users: User;
     media: Media;
     taxonomyTerms: TaxonomyTerm;
+    artworks: Artwork;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -80,6 +81,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     taxonomyTerms: TaxonomyTermsSelect<false> | TaxonomyTermsSelect<true>;
+    artworks: ArtworksSelect<false> | ArtworksSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -208,6 +210,52 @@ export interface TaxonomyTerm {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "artworks".
+ */
+export interface Artwork {
+  id: number;
+  title: string;
+  slug: string;
+  summary?: string | null;
+  body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  catalogueNumber?: string | null;
+  dateValue?: string | null;
+  datePrecision?: ('day' | 'month' | 'year') | null;
+  year?: number | null;
+  genre?: (number | TaxonomyTerm)[] | null;
+  medium?: (number | TaxonomyTerm)[] | null;
+  support?: (number | TaxonomyTerm)[] | null;
+  height?: number | null;
+  width?: number | null;
+  depth?: number | null;
+  unit?: 'cm' | null;
+  sizeBucket?: ('s' | 'm' | 'l' | 'unknown') | null;
+  images?: (number | Media)[] | null;
+  seo?: {
+    title?: string | null;
+    description?: string | null;
+    image?: (number | null) | Media;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -241,6 +289,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'taxonomyTerms';
         value: number | TaxonomyTerm;
+      } | null)
+    | ({
+        relationTo: 'artworks';
+        value: number | Artwork;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -373,6 +425,39 @@ export interface TaxonomyTermsSelect<T extends boolean = true> {
   name?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "artworks_select".
+ */
+export interface ArtworksSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  summary?: T;
+  body?: T;
+  catalogueNumber?: T;
+  dateValue?: T;
+  datePrecision?: T;
+  year?: T;
+  genre?: T;
+  medium?: T;
+  support?: T;
+  height?: T;
+  width?: T;
+  depth?: T;
+  unit?: T;
+  sizeBucket?: T;
+  images?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

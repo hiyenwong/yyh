@@ -6,6 +6,7 @@ import sharp from 'sharp'
 import { mediaCollection } from './collections/Media'
 import { TaxonomyTerms } from './collections/TaxonomyTerms'
 import { maxUploadBytes } from './lib/media/validate-upload'
+import { Artworks } from './collections/Artworks'
 import { Users } from './collections/Users'
 import { getEnv } from './lib/env'
 
@@ -34,7 +35,7 @@ export default buildConfig({
   },
   localization: { locales: ['en', 'zh'], defaultLocale: 'en', fallback: false },
   editor: lexicalEditor(),
-  collections: [Users, mediaCollection(env.MEDIA_DIR), TaxonomyTerms],
+  collections: [Users, mediaCollection(env.MEDIA_DIR), TaxonomyTerms, Artworks],
   sharp,
   upload: { limits: { fileSize: maxUploadBytes }, abortOnLimit: true },
   db: sqliteAdapter({
