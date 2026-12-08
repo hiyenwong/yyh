@@ -1,0 +1,40 @@
+import { resolve } from 'node:path'
+import { sqliteAdapter } from '@payloadcms/db-sqlite'
+import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { buildConfig } from 'payload'
+import { Users } from './collections/Users'
+import { getEnv } from './lib/env'
+
+const env = getEnv()
+const secret = process.env.PAYLOAD_SECRET
+const previewSecret = process.env.PREVIEW_SECRET
+if (!secret || secret.length < 32) throw new Error('PAYLOAD_SECRET must contain at least 32 characters')
+if (!previewSecret || previewSecret.length < 32) throw new Error('PREVIEW_SECRET must contain at least 32 characters')
+
+const siteUrl = new URL(process.env.SITE_URL ?? 'http://localhost:3000')
+if (!['https:', 'http:'].includes(siteUrl.protocol) || siteUrl.href !== siteUrl.origin + '/') {
+  throw new Error('SITE_URL must be an HTTP or HTTPS origin')
+}
+if (env.APP_ENV === 'production' && siteUrl.protocol !== 'https:') {
+  throw new Error('Production SITE_URL must use HTTPS')
+}
+
+export default buildConfig({
+  secret,
+  serverURL: siteUrl.origin,
+  cors: [siteUrl.origin],
+  csrf: [siteUrl.origin],
+  admin: {
+    user: Users.slug,
+    importMap: { baseDir: resolve('src') },
+  },
+  localization: { locales: ['en', 'zh'], defaultLocale: 'en', fallback: false },
+  editor: lexicalEditor(),
+  collections: [Users],
+  db: sqliteAdapter({
+    client: { url: env.DATABASE_URL },
+    migrationDir: resolve('src/migrations'),
+    push: false,
+  }),
+  typescript: { outputFile: resolve('src/payload-types.ts') },
+})

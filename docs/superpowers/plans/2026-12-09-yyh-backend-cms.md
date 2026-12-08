@@ -95,30 +95,30 @@ git commit -m "chore: establish TypeScript application and SQLite test foundatio
 - Produces: `isAdmin: Access`, `isAuthenticated: Access`.
 - Produces: User `role: 'admin'|'editor'`; editor cannot administer users or roles.
 
-- [ ] **Step 1: Write failing authentication and role-matrix tests**
+- [x] **Step 1: Write failing authentication and role-matrix tests**
 
 Cover anonymous denial, admin user creation, editor content access, editor denial on `/api/users`, five failed logins locking the account for 15 minutes, and non-enumerating login errors. Add one admin Playwright login test and one editor attempt to open user management.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm test:int -- tests/integration/cms/auth-access.test.ts`  
 Expected: FAIL because Payload and Users are not configured.
 
-- [ ] **Step 3: Implement Payload with SQLite and secure Users**
+- [x] **Step 3: Implement Payload with SQLite and secure Users**
 
 Configure `sqliteAdapter({ client: { url: env.DATABASE_URL } })`, `push: false`, localization `en`/`zh` with default `en`, Lexical, Users auth, `maxLoginAttempts: 5`, `lockTime: 900000`, HttpOnly cookies and exact-origin CORS/CSRF. `create-admin.ts` reads credentials from environment and refuses known example passwords.
 
-- [ ] **Step 4: Generate and verify migrations**
+- [x] **Step 4: Generate and verify migrations**
 
 Run: `pnpm payload migrate:create initial && pnpm payload migrate && pnpm generate:types`  
 Expected: migration applies to an empty SQLite file and generated types compile.
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `pnpm test:int -- tests/integration/cms/auth-access.test.ts && pnpm build && pnpm test:e2e:admin -- tests/e2e/admin/auth.spec.ts`  
 Expected: PASS; `/admin` login succeeds for provisioned users only.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src scripts tests

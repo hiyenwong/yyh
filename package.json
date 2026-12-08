@@ -15,7 +15,8 @@
     "test:e2e:admin": "playwright test --config playwright.admin.config.ts",
     "test:e2e:public": "playwright test --config playwright.public.config.ts",
     "generate:types": "payload generate:types",
-    "payload": "payload"
+    "payload": "payload",
+    "create:admin": "payload run scripts/create-admin.ts"
   },
   "dependencies": {
     "@payloadcms/db-sqlite": "3.94.2",
