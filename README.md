@@ -48,3 +48,25 @@ database and media on a persistent volume.
 On a private application listener, set `TRUST_REVERSE_PROXY=true` when the
 reverse proxy replaces `X-Real-IP` with the client's address on every
 request. With the default setting, requests share the direct traffic quota.
+
+## Preview with the Modao export
+
+The CMS-backed site at `/en` and `/zh` displays published records from SQLite.
+The prototype preview uses a selection of images from the supplied offline
+export and sample bilingual content. It runs only with `APP_ENV=test`.
+
+After configuring `.env` and running `pnpm build`, start both instances in
+separate terminals.
+
+```sh
+pnpm start --hostname 127.0.0.1 --port 3000
+```
+
+```sh
+APP_ENV=test CONTENT_SOURCE=fixture SITE_URL=http://127.0.0.1:3001 \
+  pnpm start --hostname 127.0.0.1 --port 3001
+```
+
+Use `http://127.0.0.1:3000/admin` for editing and
+`http://127.0.0.1:3001/zh` for the Chinese prototype preview. Changes in
+the CMS appear in the CMS-backed site after publication.
