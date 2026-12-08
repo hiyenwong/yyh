@@ -25,7 +25,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
       <section className={styles.hero} aria-label={zh ? '艺术家与代表作品' : 'Artist and featured work'}>
         {featured?.images[0] && (
           <Link href={entryHref(locale, featured)} className={styles.heroArt}>
-            <WorkImage image={featured.images[0]} priority sizes="(max-width: 760px) 80vw, 46vw" />
+            <WorkImage image={featured.images[0]} priority sizes="(max-width: 760px) 61vw, 42vw" />
             <span>{featured.title}{featured.date && <><br />{featured.date}</>}</span>
           </Link>
         )}

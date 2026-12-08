@@ -19,10 +19,11 @@ export function rememberWorkReturn(destination: string): void {
   }
 }
 
-export function WorkListLink({ href, className, children }: {
+export function WorkListLink({ href, className, children, prefetch }: {
   href: string
   className: string
   children: ReactNode
+  prefetch?: false
 }) {
   const remember = () => {
     try {
@@ -32,7 +33,7 @@ export function WorkListLink({ href, className, children }: {
       // The viewer link works when session storage is disabled.
     }
   }
-  return <Link href={href} className={className} onNavigate={remember}>{children}</Link>
+  return <Link href={href} className={className} prefetch={prefetch} onNavigate={remember}>{children}</Link>
 }
 
 export function RestoreWorksScroll() {
