@@ -1,3 +1,4 @@
+import { previewLink } from '../lib/content/preview'
 import type { CollectionConfig, Field } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
 import { dateFields } from '../fields/date'
@@ -18,7 +19,7 @@ const relatedArtworks = (name: string): Field => ({
 })
 
 export const Exhibitions: CollectionConfig = {
-  slug: 'exhibitions', admin: { useAsTitle: 'title' }, access, versions: drafts,
+  slug: 'exhibitions', admin: { useAsTitle: 'title', preview: previewLink('exhibitions') }, access, versions: drafts,
   hooks: {
     beforeValidate: [setSlug],
     beforeChange: [({ data, originalDoc }) => {
@@ -42,7 +43,7 @@ export const Exhibitions: CollectionConfig = {
 }
 
 export const Articles: CollectionConfig = {
-  slug: 'articles', admin: { useAsTitle: 'title' }, access, versions: drafts,
+  slug: 'articles', admin: { useAsTitle: 'title', preview: previewLink('articles') }, access, versions: drafts,
   hooks: { beforeValidate: [setSlug], beforeChange: [requireBilingualTitle] },
   fields: [
     ...editorialFields,
@@ -55,7 +56,7 @@ export const Articles: CollectionConfig = {
 }
 
 export const Publications: CollectionConfig = {
-  slug: 'publications', admin: { useAsTitle: 'title' }, access, versions: drafts,
+  slug: 'publications', admin: { useAsTitle: 'title', preview: previewLink('publications') }, access, versions: drafts,
   hooks: {
     beforeValidate: [setSlug, ({ data }) => {
       if (typeof data?.isbn === 'string') data.isbn = data.isbn.replace(/[\s-]+/g, '').toUpperCase() || null
@@ -76,7 +77,7 @@ export const Publications: CollectionConfig = {
 }
 
 export const BiographyEvents: CollectionConfig = {
-  slug: 'biographyEvents', admin: { useAsTitle: 'title' }, access, versions: drafts,
+  slug: 'biographyEvents', admin: { useAsTitle: 'title', preview: previewLink('biographyEvents') }, access, versions: drafts,
   hooks: {
     beforeValidate: [setSlug],
     beforeChange: [({ data, originalDoc }) => {

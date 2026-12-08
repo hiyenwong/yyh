@@ -1,3 +1,4 @@
+import { previewLink } from '../lib/content/preview'
 import type { CollectionBeforeChangeHook, CollectionConfig, Field } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
 import { dateFields } from '../fields/date'
@@ -32,7 +33,7 @@ const validateArtwork: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
 
 export const Artworks: CollectionConfig = {
   slug: 'artworks',
-  admin: { useAsTitle: 'title', defaultColumns: ['title', 'year', 'sizeBucket', '_status'] },
+  admin: { useAsTitle: 'title', preview: previewLink('artworks'), defaultColumns: ['title', 'year', 'sizeBucket', '_status'] },
   versions: { drafts: true, maxPerDoc: 25 },
   access: {
     read: readPublished, readVersions: isAuthenticated,

@@ -1,0 +1,41 @@
+import { RichText } from '@payloadcms/richtext-lexical/react'
+import { headers } from 'next/headers'
+import { notFound } from 'next/navigation'
+import { WorkImage } from '../../../../../../components/archive/ArchiveCard'
+import styles from '../../../../../../components/archive/archive.module.css'
+import { assertLocale } from '../../../../../../i18n/locale'
+import { isPreviewCollection, previewScope, verifyPreview } from '../../../../../../lib/content/preview'
+import { getPayloadClient } from '../../../../../../lib/payload/server'
+
+export const metadata = { title: 'Draft preview', robots: { index: false, follow: false } }
+export const dynamic = 'force-dynamic'
+
+export default async function DraftPreview({ params, searchParams }: {
+  params: Promise<{ locale: string; collection: string; id: string }>
+  searchParams: Promise<{ token?: string | string[] }>
+}) {
+  const { locale: rawLocale, collection, id: rawId } = await params
+  const locale = assertLocale(rawLocale)
+  const { token } = await searchParams
+  const id = Number(rawId)
+  const secret = process.env.PREVIEW_SECRET
+  if (!secret || typeof token !== 'string' || !isPreviewCollection(collection) || !/^\d+$/.test(rawId) || !Number.isSafeInteger(id)) {
+    notFound()
+  }
+  const cms = await getPayloadClient()
+  const { user } = await cms.auth({ headers: await headers() })
+  if (!user || !verifyPreview(secret, previewScope(locale, collection, id, user.id), token)) notFound()
+  const doc = await cms.findByID({ collection, id, locale, depth: 1, draft: true, overrideAccess: false, user, disableErrors: true })
+  if (!doc) notFound()
+  const media = 'images' in doc ? doc.images?.[0]
+    : 'poster' in doc ? doc.poster : 'cover' in doc ? doc.cover : 'image' in doc ? doc.image : null
+  return <article className={`${styles.contentSection} ${styles.reading}`}>
+    <p className={styles.byline}>{locale === 'zh' ? '草稿预览' : 'Draft preview'}</p>
+    <h1>{doc.title}</h1>
+    {typeof media === 'object' && media?.url && media.width && media.height && <div className={styles.viewerImage}>
+      <WorkImage image={{ url: new URL(media.url, cms.config.serverURL).pathname, alt: media.alt ?? '', width: media.width, height: media.height }} />
+    </div>}
+    {doc.summary && <p>{doc.summary}</p>}
+    {doc.body && <RichText data={doc.body} />}
+  </article>
+}

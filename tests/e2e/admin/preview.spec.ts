@@ -1,0 +1,24 @@
+import { expect, test } from '@playwright/test'
+import { previewScope, signPreview } from '../../../src/lib/content/preview'
+
+test('only the signed-in editor can open a signed draft preview', async ({ page, baseURL }) => {
+  const headers = { Origin: baseURL ?? 'http://127.0.0.1:3101' }
+  const login = await page.request.post('/api/users/login', {
+    data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
+  })
+  expect(login.ok()).toBeTruthy()
+  const { user } = await login.json()
+  const draft = await page.request.post('/api/artworks?draft=true&locale=en', {
+    headers, data: { title: 'Private preview test' },
+  })
+  expect(draft.status(), await draft.text()).toBe(201)
+  const { doc } = await draft.json()
+  const token = signPreview(process.env.PREVIEW_SECRET ?? '', previewScope('en', 'artworks', doc.id, user.id))
+  const path = `/en/preview/artworks/${doc.id}`
+  expect((await page.goto(`${path}?token=invalid`))?.status()).toBe(404)
+  const preview = await page.goto(`${path}?token=${token}`)
+  expect(preview?.headers()['cache-control']).toContain('no-store')
+  await expect(page.getByRole('heading', { name: 'Private preview test' })).toBeVisible()
+  await page.context().clearCookies()
+  expect((await page.goto(`${path}?token=${token}`))?.status()).toBe(404)
+})
