@@ -7,6 +7,6 @@ export default defineConfig({
   webServer: {
     command: 'pnpm dev --hostname 127.0.0.1 --port 3102',
     url: 'http://127.0.0.1:3102/api/health',
-    env: { APP_ENV: 'test', CONTENT_SOURCE: process.env.CONTENT_SOURCE ?? 'fixture' },
+    env: { APP_ENV: 'test', CONTENT_SOURCE: 'fixture' },
   },
 })
