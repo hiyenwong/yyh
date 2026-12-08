@@ -1,7 +1,9 @@
+import { headers } from 'next/headers'
 import type { ArchiveEntry } from '../../lib/content/types'
 import { siteOrigin } from '../../lib/content/metadata'
 
-export function EntryJsonLd({ entry }: { entry: ArchiveEntry }) {
+export async function EntryJsonLd({ entry }: { entry: ArchiveEntry }) {
+  const nonce = (await headers()).get('x-nonce') ?? undefined
   const schema = { artwork: 'VisualArtwork', exhibition: 'Event', article: 'Article', publication: 'Book', biography: 'Person' }
   const date = entry.date || undefined
   const value = {
@@ -15,5 +17,5 @@ export function EntryJsonLd({ entry }: { entry: ArchiveEntry }) {
     dateCreated: entry.type === 'artwork' ? date : undefined,
     author: entry.author ? { '@type': 'Person', name: entry.author } : undefined,
   }
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(value).replace(/</g, '\\u003c') }} />
+  return <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify(value).replace(/</g, '\\u003c') }} />
 }

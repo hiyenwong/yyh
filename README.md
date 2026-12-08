@@ -38,3 +38,13 @@ pnpm archive:backup restore /path/to/backups/2026-12-09 /path/to/a-new-restore-d
 The parent directory must exist. Both commands require a new destination.
 Check the restored application with `DATABASE_URL` and `MEDIA_DIR` pointing to
 the restored files before switching the live service to them.
+
+## Production traffic
+
+Set `APP_ENV=production`, `CONTENT_SOURCE=payload` and an HTTPS `SITE_URL`.
+Run a single application process behind a TLS reverse proxy and keep the
+database and media on a persistent volume.
+
+On a private application listener, set `TRUST_REVERSE_PROXY=true` when the
+reverse proxy replaces `X-Real-IP` with the client's address on every
+request. With the default setting, requests share the direct traffic quota.
