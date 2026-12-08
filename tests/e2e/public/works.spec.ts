@@ -24,3 +24,17 @@ test('returns an actual 404 for a missing work', async ({ page }) => {
   const response = await page.goto('/en/works/unpublished-example')
   expect(response?.status()).toBe(404)
 })
+
+test('returns to the same scroll position after closing an artwork', async ({ page }) => {
+  await page.setViewportSize({ width: 540, height: 500 })
+  await page.goto('/en/works')
+  const work = page.getByRole('link', { name: /Trees/ })
+  await work.scrollIntoViewIfNeeded()
+  const previousScroll = await page.evaluate(() => window.scrollY)
+  expect(previousScroll).toBeGreaterThan(300)
+  await work.click()
+  await expect(page.getByRole('heading', { name: 'Trees' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/\/works$/)
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - previousScroll)).toBeLessThan(5)
+})

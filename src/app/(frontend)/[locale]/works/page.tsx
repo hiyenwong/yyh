@@ -1,5 +1,6 @@
 import { pageMetadata, typeLabel } from '../../../../lib/content/metadata'
 import Link from 'next/link'
+import { RestoreWorksScroll } from '../../../../components/archive/WorksScroll'
 import { ArchiveCard } from '../../../../components/archive/ArchiveCard'
 import styles from '../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../i18n/locale'
@@ -34,6 +35,7 @@ export default async function Works({ params, searchParams }: {
   ]
   return (
     <section className={styles.contentSection}>
+      <RestoreWorksScroll />
       <div className={styles.sectionHeader}><h1>{zh ? '作品' : 'Works'}</h1><Link href={route}>{zh ? '清除筛选' : 'Clear filters'}</Link></div>
       <form action={route} className={styles.filters}>
         {groups.filter((group) => group.terms.length).map(({ key, label, terms }) => (
