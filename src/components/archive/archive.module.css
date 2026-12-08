@@ -44,3 +44,35 @@
 .viewerImage img { max-width: 100%; max-height: 73svh; width: auto; height: auto; object-fit: contain; }
 .viewer h1 { font-size: 1.2rem; font-weight: 500; margin-block: .8rem .15rem; }
 .viewer p { margin-block: .12rem; color: var(--muted); }
+.editorial { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items: start; gap: clamp(1rem, 5vw, 5rem); margin-top: .8rem; }
+.reading { font: clamp(1rem, 1.6vw, 1.35rem)/1.65 Georgia, "Songti SC", serif; overflow-wrap: anywhere; }
+.reading h1 { font: 500 clamp(1.85rem, 5vw, 4.25rem)/1.04 Inter, Arial, "PingFang SC", sans-serif; letter-spacing: -.04em; margin: .2em 0 .65em; }
+.reading h2 { font-size: 1.2em; }
+.reading blockquote { border-left: 1px solid var(--line); margin-inline: 0; padding-left: 1rem; }
+.reading .byline { color: var(--muted); font: .85rem/1.6 Inter, Arial, sans-serif; }
+.preline { white-space: pre-line; }
+.portrait img { display: block; width: 100%; height: auto; }
+.mediaRail { min-width: 0; }
+.enlarge { display: grid; place-items: center; width: 100%; background: var(--surface); border: 0; border-radius: .55rem; padding: .6rem; cursor: zoom-in; }
+.enlarge img { display: block; width: auto; height: auto; max-width: 100%; max-height: 67svh; object-fit: contain; }
+.thumbnails { display: flex; gap: .45rem; margin-top: .55rem; padding: .25rem; overflow-x: auto; }
+.thumbnails button { flex: 0 0 82px; height: 64px; padding: .2rem; cursor: pointer; background: var(--surface); border: 1px solid transparent; }
+.thumbnails button[aria-pressed=true] { border-color: var(--ink); }
+.thumbnails img { width: 100%; height: 100%; object-fit: contain; }
+.mediaDialog { max-width: 95vw; max-height: 96svh; padding: .5rem; border: 0; background: var(--surface); color: var(--ink); }
+.mediaDialog::backdrop { background: rgb(0 0 0 / .74); }
+.mediaDialog img { display: block; width: auto; height: auto; max-width: 90vw; max-height: 84svh; object-fit: contain; }
+.timelineIntro { max-width: 52ch; font-family: Georgia, "Songti SC", serif; }
+.timelineRow { border-top: 1px solid var(--line); padding-block: 1.1rem; display: grid; grid-template-columns: minmax(6rem, 1fr) 4fr; gap: 1rem; }
+.timelineRow h2 { margin: 0; font-size: clamp(1.35rem, 4vw, 3rem); font-weight: 500; }
+.timelineGroup h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.timelineGroup h4 { margin: .6rem 0; font-weight: 500; }
+.timelineGroup + .timelineGroup { margin-top: 1.25rem; }
+.timelineGroup > a { display: inline-block; margin-top: .6rem; }
+.search { max-width: 28rem; }
+.search label { display: block; margin-bottom: .35rem; }
+.search div { display: flex; gap: .5rem; }
+.search input { min-width: 0; flex: 1; }
+@media (max-width: 760px) {
+  .editorial, .timelineRow { grid-template-columns: 1fr; }
+}

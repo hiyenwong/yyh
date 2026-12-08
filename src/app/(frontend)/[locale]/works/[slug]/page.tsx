@@ -1,3 +1,5 @@
+import { pageMetadata } from '../../../../../lib/content/metadata'
+import { EntryJsonLd } from '../../../../../components/archive/EntryJsonLd'
 import { notFound } from 'next/navigation'
 import { assertLocale } from '../../../../../i18n/locale'
 import { getArchive } from '../../../../../lib/content/archive'
@@ -5,6 +7,15 @@ import { listWorks, queryString, type SearchParams } from '../../../../../lib/co
 import { WorkImage } from '../../../../../components/archive/ArchiveCard'
 import { ViewerNav } from '../../../../../components/archive/ViewerNav'
 import styles from '../../../../../components/archive/archive.module.css'
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; slug: string }> }) {
+  const { locale: rawLocale, slug } = await params
+  const locale = assertLocale(rawLocale)
+  const archive = await getArchive(locale)
+  const entry = archive.entries.find((item) => item.type === 'artwork' && item.slug === slug)
+  if (!entry) return {}
+  return pageMetadata(locale, `/works/${slug}`, entry.title, entry.summary, entry)
+}
 
 export default async function Viewer({ params, searchParams }: {
   params: Promise<{ locale: string; slug: string }>
@@ -25,6 +36,7 @@ export default async function Viewer({ params, searchParams }: {
   const destination = (offset: number) => sequence[index + offset] && `${root}/${sequence[index + offset].slug}${query}`
   return (
     <article className={styles.viewer}>
+      <EntryJsonLd entry={work} />
       <ViewerNav previous={destination(-1)} next={destination(1)} close={root + query} zh={locale === 'zh'} />
       <div className={styles.viewerImage}>
         {work.images[0] && <WorkImage image={work.images[0]} priority sizes="(max-width: 760px) 95vw, 75vw" />}

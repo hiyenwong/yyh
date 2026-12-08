@@ -1,0 +1,27 @@
+import type { Metadata } from 'next'
+import type { Locale } from '../../i18n/locale'
+import type { ArchiveEntry } from './types'
+
+export function siteOrigin(): string {
+  return new URL(process.env.SITE_URL ?? 'http://localhost:3000').origin
+}
+
+export function pageMetadata(locale: Locale, path: string, title: string, description?: string, entry?: ArchiveEntry): Metadata {
+  const origin = siteOrigin()
+  const url = (language: Locale) => `${origin}/${language}${path}`
+  const image = entry?.images[0]
+  return {
+    title: `${title} | ${locale === 'zh' ? '余友涵档案' : 'Yu Youhan Archive'}`,
+    description,
+    alternates: { canonical: url(locale), languages: { en: url('en'), 'zh-Hans': url('zh') } },
+    openGraph: {
+      title, description, url: url(locale),
+      images: image ? [{ url: new URL(image.url, origin), width: image.width, height: image.height, alt: image.alt }] : undefined,
+    },
+    robots: process.env.APP_ENV === 'test' ? { index: false, follow: false } : undefined,
+  }
+}
+
+export function typeLabel(locale: Locale, en: string, zh: string): string {
+  return locale === 'zh' ? zh : en
+}

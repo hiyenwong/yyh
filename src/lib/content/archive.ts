@@ -1,13 +1,23 @@
+import { cache } from 'react'
 import type { Locale } from '../../i18n/locale'
 import type { Artwork, Media, TaxonomyTerm } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
 import type { Archive, ArchiveEntry, ArchiveImage } from './types'
+import { siteOrigin } from './metadata'
 import { prototypeArchive } from './prototype'
 
 function images(...values: (number | Media | null | undefined)[]): ArchiveImage[] {
   return values.flatMap((value) => {
     if (!value || typeof value === 'number' || !value.url || !value.width || !value.height) return []
-    return [{ url: value.url, alt: value.alt ?? '', width: value.width, height: value.height, credit: value.credit }]
+    const origin = siteOrigin()
+    const url = new URL(value.sizes?.detail?.url ?? value.url, origin)
+    if (url.origin !== origin || !url.pathname.startsWith('/api/media/file/')) return []
+    return [{
+      url: url.pathname, alt: value.alt ?? '',
+      width: value.sizes?.detail?.width ?? value.width,
+      height: value.sizes?.detail?.height ?? value.height,
+      credit: value.credit,
+    }]
   })
 }
 
@@ -91,10 +101,10 @@ async function payloadArchive(locale: Locale): Promise<Archive> {
   }
 }
 
-export async function getArchive(locale: Locale): Promise<Archive> {
+export const getArchive = cache(async (locale: Locale): Promise<Archive> => {
   if (process.env.CONTENT_SOURCE === 'fixture') {
     if (process.env.APP_ENV !== 'test') throw new Error('Prototype fixtures require APP_ENV=test')
     return prototypeArchive(locale)
   }
   return payloadArchive(locale)
-}
+})

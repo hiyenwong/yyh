@@ -1,9 +1,15 @@
+import { pageMetadata, typeLabel } from '../../../lib/content/metadata'
 import Link from 'next/link'
 import { assertLocale } from '../../../i18n/locale'
 import { getArchive } from '../../../lib/content/archive'
 import { entryHref } from '../../../lib/content/types'
 import { ArchiveCard, WorkImage } from '../../../components/archive/ArchiveCard'
 import styles from '../../../components/archive/archive.module.css'
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const locale = assertLocale((await params).locale)
+  return pageMetadata(locale, '', typeLabel(locale, 'Yu Youhan', '余友涵'))
+}
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const locale = assertLocale((await params).locale)

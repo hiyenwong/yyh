@@ -39,13 +39,22 @@ export function prototypeArchive(locale: Locale): Archive {
   entries.push(
     {
       type: 'exhibition', slug: 'early-experience-and-last-style', title: exhibition, date: '2025',
-      details: [local('Shenzhen Art Museum', '深圳美术馆')],
+      details: [local('Shenzhen Art Museum', '深圳美术馆'), local('Liu Ding and Carol Yinghua Lu', '刘鼎、卢迎华')],
       summary: local(
         'The exhibition follows the relationship between Yu Youhan’s early experiments and the visual language of his later work.',
         '展览梳理余友涵的早期绘画探索与晚期创作语言之间的联系。',
       ),
       images: [image('exhibition', exhibition), image('gallery', local('Installation view', '展览现场')),
         image('museum', local('Installation view', '展览现场'))],
+    },
+    {
+      type: 'article', slug: 'early-experience-exhibition-note', category: 'news', date: '2025',
+      title: local('Early experience and late style', '早期经验与晚期风格'),
+      summary: local(
+        'A Shenzhen Art Museum exhibition brings together the artist’s early landscapes, explorations in abstraction and later work.',
+        '深圳美术馆展览呈现余友涵的早期风景画、抽象绘画探索与晚期创作。',
+      ),
+      images: [],
     },
     {
       type: 'publication', slug: 'exhibition-catalogue', title: catalogue, date: '',
@@ -70,6 +79,7 @@ export function prototypeArchive(locale: Locale): Archive {
     entries,
     featured: 'circle',
     featuredExhibitions: ['early-experience-and-last-style'],
+    featuredQuotes: ['early-experience-exhibition-note'],
     intro: local(
       'Yu Youhan (1943–2023) was a Shanghai artist whose work moved between landscape, abstraction and political Pop.',
       '余友涵（1943–2023）是上海艺术家，创作横跨风景、抽象与政治波普。',

@@ -1,0 +1,27 @@
+import { pageMetadata, typeLabel } from '../../../../lib/content/metadata'
+import { RichText } from '@payloadcms/richtext-lexical/react'
+import { assertLocale } from '../../../../i18n/locale'
+import { getArchive } from '../../../../lib/content/archive'
+import { WorkImage } from '../../../../components/archive/ArchiveCard'
+import styles from '../../../../components/archive/archive.module.css'
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const locale = assertLocale((await params).locale)
+  return pageMetadata(locale, '/about', typeLabel(locale, 'Biography', '简介'))
+}
+
+export default async function About({ params }: { params: Promise<{ locale: string }> }) {
+  const locale = assertLocale((await params).locale)
+  const archive = await getArchive(locale)
+  const zh = locale === 'zh'
+  return <section className={`${styles.contentSection} ${styles.editorial}`}>
+    <div className={styles.reading}>
+      <h1>{zh ? '余友涵' : 'Yu Youhan'}</h1>
+      {archive.biography ? <RichText data={archive.biography} /> : archive.bioText && <p>{archive.bioText}</p>}
+      {archive.quote && <blockquote>{archive.quote}</blockquote>}
+      {archive.collections && <><h2>{zh ? '馆藏' : 'Collections'}</h2><p className={styles.preline}>{archive.collections}</p></>}
+      {archive.studioEmail && <p><a href={`mailto:${archive.studioEmail}`}>{zh ? '联系工作室' : 'Contact the studio'}</a></p>}
+    </div>
+    {archive.portrait && <div className={styles.portrait}><WorkImage image={archive.portrait} priority sizes="(max-width: 760px) 92vw, 45vw" /></div>}
+  </section>
+}

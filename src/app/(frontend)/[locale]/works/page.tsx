@@ -1,9 +1,15 @@
+import { pageMetadata, typeLabel } from '../../../../lib/content/metadata'
 import Link from 'next/link'
 import { ArchiveCard } from '../../../../components/archive/ArchiveCard'
 import styles from '../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../i18n/locale'
 import { getArchive } from '../../../../lib/content/archive'
 import { listWorks, positivePage, queryString, sizes, values, type SearchParams } from '../../../../lib/content/queries'
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const locale = assertLocale((await params).locale)
+  return pageMetadata(locale, '/works', typeLabel(locale, 'Works', '作品'))
+}
 
 export default async function Works({ params, searchParams }: {
   params: Promise<{ locale: string }>
