@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.31.0",
-  "engines": { "node": "24.22.3" },
+  "engines": {
+    "node": "24.22.3"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -26,7 +28,8 @@
     "next-intl": "4.17.1",
     "payload": "3.94.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "sharp": "0.34.5"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
