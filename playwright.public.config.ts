@@ -4,6 +4,11 @@ export default defineConfig({
   testDir: './tests/e2e/public',
   outputDir: 'test-results/public',
   use: { baseURL: 'http://127.0.0.1:3102' },
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    { name: 'firefox', use: { browserName: 'firefox' } },
+    { name: 'webkit', use: { browserName: 'webkit' } },
+  ],
   webServer: {
     command: 'pnpm dev --hostname 127.0.0.1 --port 3102',
     url: 'http://127.0.0.1:3102/api/health',

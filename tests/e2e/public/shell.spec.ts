@@ -10,11 +10,11 @@ test('redirects to English and preserves the current route while switching langu
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans')
 })
 
-test('rejects unknown locales and keeps navigation usable at 320 pixels', async ({ page }) => {
+test('rejects unknown locales and keeps navigation usable at 320 pixels', async ({ page, browserName }) => {
   expect((await page.goto('/fr'))?.status()).toBe(404)
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/en')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
