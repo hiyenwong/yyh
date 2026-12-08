@@ -73,10 +73,15 @@ export async function createBackup({ database, media, destination }: {
   })
 }
 
-export async function restoreBackup(snapshot: string, destination: string): Promise<void> {
-  separate(snapshot, destination)
+export async function verifyBackup(snapshot: string): Promise<string> {
   const expected = await readFile(join(snapshot, 'manifest.json'), 'utf8')
   if (expected !== JSON.stringify(await manifest(snapshot))) throw new Error('Backup checksum verification failed')
+  return expected
+}
+
+export async function restoreBackup(snapshot: string, destination: string): Promise<void> {
+  separate(snapshot, destination)
+  const expected = await verifyBackup(snapshot)
   await inNewDirectory(destination, async () => {
     await copyFile(join(snapshot, 'yyh.db'), join(destination, 'yyh.db'))
     await copyMedia(join(snapshot, 'media'), join(destination, 'media'))

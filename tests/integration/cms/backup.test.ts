@@ -33,3 +33,32 @@ it('restores checked SQLite and media files to a new directory', async () => {
     await rm(root, { recursive: true, force: true })
   }
 })
+
+it('keeps the newest seven daily and four weekly verified snapshots and retries safely', async () => {
+  const { runScheduledBackup } = await import('../../../src/lib/payload/scheduled-backup')
+  const root = await mkdtemp(join(tmpdir(), 'yyh-rotation-test-'))
+  const media = join(root, 'media')
+  const database = join(root, 'live.db')
+  const destination = join(root, 'snapshots')
+  try {
+    await mkdir(media)
+    const db = new DatabaseSync(database)
+    db.exec('CREATE TABLE works (title TEXT)')
+    db.close()
+    for (let day = 1; day <= 29; day += 4) {
+      await runScheduledBackup({ database, media, destination }, new Date(Date.UTC(2026, 5, day)))
+    }
+    const { readdir } = await import('node:fs/promises')
+    expect((await readdir(join(destination, 'daily'))).sort()).toEqual([
+      '2026-06-05', '2026-06-09', '2026-06-13', '2026-06-17',
+      '2026-06-21', '2026-06-25', '2026-06-29',
+    ])
+    expect((await readdir(join(destination, 'weekly'))).sort()).toEqual([
+      '2026-06-08', '2026-06-15', '2026-06-22', '2026-06-29',
+    ])
+    await runScheduledBackup({ database, media, destination }, new Date('2026-06-29T23:00:00Z'))
+    await restoreBackup(join(destination, 'weekly', '2026-06-29'), join(root, 'restored'))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

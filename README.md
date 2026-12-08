@@ -70,3 +70,21 @@ APP_ENV=test CONTENT_SOURCE=fixture SITE_URL=http://127.0.0.1:3001 \
 Use `http://127.0.0.1:3000/admin` for editing and
 `http://127.0.0.1:3001/zh` for the Chinese prototype preview. Changes in
 the CMS appear in the CMS-backed site after publication.
+
+### Scheduled backups
+
+Run `pnpm archive:backup scheduled /path/to/backups` from the deployed
+application directory. It publishes a verified daily snapshot and the first
+verified snapshot of each UTC week, then keeps the newest seven daily and four
+weekly snapshots. A retry on the same UTC date reuses the verified snapshot.
+
+Schedule the command on the host with the application service account. For
+example, a host with cron can install this line after replacing the paths and
+selecting an editorial maintenance window.
+
+```cron
+15 3 * * * cd /srv/yyh && /usr/local/bin/pnpm archive:backup scheduled /var/backups/yyh
+```
+
+The service account needs read access to the SQLite and media paths and write
+access to the dedicated backup root. Keep that root off the live volume.
