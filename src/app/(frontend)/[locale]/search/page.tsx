@@ -3,8 +3,8 @@ import Link from 'next/link'
 import { ArchiveCard } from '../../../../components/archive/ArchiveCard'
 import styles from '../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../i18n/locale'
-import { getArchive } from '../../../../lib/content/archive'
-import { entryTypes, positivePage, queryString, searchEntries, searchText, validSearchText, type SearchParams } from '../../../../lib/content/queries'
+import { searchArchive } from '../../../../lib/content/search'
+import { entryTypes, positivePage, queryString, searchText, validSearchText, type SearchParams } from '../../../../lib/content/queries'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const locale = assertLocale((await params).locale)
@@ -21,9 +21,8 @@ export default async function SearchPage({ params, searchParams }: {
   const query = searchText(state)
   const page = positivePage(state)
   const valid = validSearchText(query)
-  const archive = valid ? await getArchive(locale) : undefined
-  const results = archive ? searchEntries(archive.entries, query, locale) : []
-  const shown = page > 0 ? results.slice((page - 1) * 20, page * 20) : []
+  const results = await searchArchive(locale, query, page)
+  const shown = results.docs
   const route = `/${locale}/search`
   const labels = zh
     ? { biography: '生平', artwork: '作品', exhibition: '展览', article: '文章', publication: '出版物' }
@@ -44,9 +43,9 @@ export default async function SearchPage({ params, searchParams }: {
         <div className={styles.grid}>{group.map((entry) => <ArchiveCard key={entry.slug} entry={entry} locale={locale} />)}</div>
       </section>
     })}
-    {results.length > 20 && <nav className={styles.pagination} aria-label={zh ? '分页' : 'Pagination'}>
-      {page > 1 && <Link href={route + queryString({ q: query, page: String(page - 1) })}>{zh ? '上一页' : 'Previous page'}</Link>}
-      {page * 20 < results.length && <Link href={route + queryString({ q: query, page: String(page + 1) })}>{zh ? '下一页' : 'Next page'}</Link>}
+    {results.totalPages > 1 && <nav className={styles.pagination} aria-label={zh ? '分页' : 'Pagination'}>
+      {results.hasPrevPage && <Link href={route + queryString({ q: query, page: String(page - 1) })}>{zh ? '上一页' : 'Previous page'}</Link>}
+      {results.hasNextPage && <Link href={route + queryString({ q: query, page: String(page + 1) })}>{zh ? '下一页' : 'Next page'}</Link>}
     </nav>}
   </section>
 }

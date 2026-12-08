@@ -6,7 +6,7 @@ import type { Archive, ArchiveEntry, ArchiveImage } from './types'
 import { siteOrigin } from './metadata'
 import { prototypeArchive } from './prototype'
 
-function images(...values: (number | Media | null | undefined)[]): ArchiveImage[] {
+export function images(...values: (number | Media | null | undefined)[]): ArchiveImage[] {
   return values.flatMap((value) => {
     if (!value || typeof value === 'number' || !value.url || !value.width || !value.height) return []
     const origin = siteOrigin()
