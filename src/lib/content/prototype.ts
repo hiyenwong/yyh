@@ -34,12 +34,12 @@ export function prototypeArchive(locale: Locale): Archive {
   const entries: ArchiveEntry[] = artworks.map(([slug, en, zh, genre]) => ({
     type: 'artwork', slug, title: local(en, zh), date: '', genre: [genre], images: [image(slug, local(en, zh))],
   }))
-  const exhibition = local('Youhan and Yu Youhan: Early Experience and Last Style', '又涵与余友涵：早期经验与晚期风格')
+  const exhibition = local('Youhan and Yu Youhan: Yu Youhan’s Early Experience and Late Style', '友涵与余友涵：余友涵的早期经验与晚期风格')
   const catalogue = local('Yu Youhan exhibition catalogue', '余友涵展览图录')
   entries.push(
     {
-      type: 'exhibition', slug: 'early-experience-and-last-style', title: exhibition, date: '2025',
-      details: [local('Shenzhen Art Museum', '深圳美术馆'), local('Liu Ding and Carol Yinghua Lu', '刘鼎、卢迎华')],
+      type: 'exhibition', slug: 'early-experience-and-last-style', title: exhibition, date: '2025-03-14',
+      details: [local('Shenzhen Art Museum', '深圳美术馆'), local('Liu Ding and Carol Yinghua Lu', '刘鼎、卢迎华'), '2025-07-10'],
       summary: local(
         'The exhibition follows the relationship between Yu Youhan’s early experiments and the visual language of his later work.',
         '展览梳理余友涵的早期绘画探索与晚期创作语言之间的联系。',
