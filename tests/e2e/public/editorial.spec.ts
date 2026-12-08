@@ -25,3 +25,16 @@ test('searches across archive sections and displays the Chinese biography', asyn
   await expect(page.getByRole('heading', { name: '余友涵' })).toBeVisible()
   await expect(page.getByText(/1973年毕业/)).toBeVisible()
 })
+
+test('returns public search results and date-filtered timeline data', async ({ request }) => {
+  const results = await request.get('/api/search?locale=en&q=catalogue')
+  expect(results.status()).toBe(200)
+  expect(await results.json()).toMatchObject({
+    docs: [{ type: 'publication', href: '/en/publications/exhibition-catalogue' }],
+    totalDocs: 1,
+  })
+  expect((await request.get('/api/search?q=a')).status()).toBe(400)
+  const timeline = await request.get('/api/timeline?locale=zh&from=1990&to=1999')
+  expect(timeline.status()).toBe(200)
+  expect(await timeline.json()).toMatchObject([{ year: 1993, entries: [{ type: 'biography' }] }])
+})

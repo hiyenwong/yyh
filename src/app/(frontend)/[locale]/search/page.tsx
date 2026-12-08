@@ -4,7 +4,7 @@ import { ArchiveCard } from '../../../../components/archive/ArchiveCard'
 import styles from '../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../i18n/locale'
 import { getArchive } from '../../../../lib/content/archive'
-import { entryTypes, positivePage, queryString, type SearchParams } from '../../../../lib/content/queries'
+import { entryTypes, positivePage, queryString, searchEntries, searchText, validSearchText, type SearchParams } from '../../../../lib/content/queries'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const locale = assertLocale((await params).locale)
@@ -18,12 +18,11 @@ export default async function SearchPage({ params, searchParams }: {
   const locale = assertLocale((await params).locale)
   const zh = locale === 'zh'
   const state = await searchParams
-  const query = (typeof state.q === 'string' ? state.q : state.q?.[0] ?? '').trim()
+  const query = searchText(state)
   const page = positivePage(state)
-  const valid = [...query].length >= 2 && [...query].length <= 80
+  const valid = validSearchText(query)
   const archive = valid ? await getArchive(locale) : undefined
-  const results = archive?.entries.filter((entry) => entry.type !== 'biography' &&
-    [entry.title, entry.summary, entry.author].some((text) => text?.toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale)))) ?? []
+  const results = archive ? searchEntries(archive.entries, query, locale) : []
   const shown = page > 0 ? results.slice((page - 1) * 20, page * 20) : []
   const route = `/${locale}/search`
   const labels = zh

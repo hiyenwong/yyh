@@ -58,3 +58,36 @@ export function listWorks(entries: ArchiveEntry[], params: SearchParams, locale:
       }
     })
 }
+
+export function searchText(params: SearchParams): string {
+  const value = params.q
+  return (typeof value === 'string' ? value : value?.[0] ?? '').trim()
+}
+
+export function validSearchText(query: string): boolean {
+  const length = [...query].length
+  return length >= 2 && length <= 80
+}
+
+export function searchEntries(entries: ArchiveEntry[], query: string, locale: string): ArchiveEntry[] {
+  const needle = query.toLocaleLowerCase(locale)
+  return entries.filter((entry) => entry.type !== 'biography'
+    && [entry.title, entry.summary, entry.author].some((text) => text?.toLocaleLowerCase(locale).includes(needle)))
+}
+
+export function timelineTypes(params: SearchParams) {
+  const selected = values(params, 'types')
+  return selected.length ? entryTypes.filter((type) => selected.includes(type)) : ['biography']
+}
+
+export function timelineEntries(entries: ArchiveEntry[], params: SearchParams): ArchiveEntry[] {
+  const types = timelineTypes(params)
+  return entries.filter((entry) => types.includes(entry.type) && yearMatches(entry.date, params))
+    .sort((left, right) => right.date.localeCompare(left.date) || left.slug.localeCompare(right.slug))
+}
+
+export function paramsFromUrl(url: URL): SearchParams {
+  const params: SearchParams = Object.create(null)
+  for (const name of url.searchParams.keys()) params[name] = url.searchParams.getAll(name)
+  return params
+}

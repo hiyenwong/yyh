@@ -5,7 +5,7 @@ import { ArchiveCard } from '../../../../components/archive/ArchiveCard'
 import styles from '../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../i18n/locale'
 import { getArchive } from '../../../../lib/content/archive'
-import { entryTypes, queryString, values, yearMatches, type SearchParams } from '../../../../lib/content/queries'
+import { entryTypes, queryString, timelineEntries, timelineTypes, values, type SearchParams } from '../../../../lib/content/queries'
 import type { ArchiveEntry } from '../../../../lib/content/types'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
@@ -21,15 +21,13 @@ export default async function Timeline({ params, searchParams }: {
   const zh = locale === 'zh'
   const state = await searchParams
   const archive = await getArchive(locale)
-  const chosen = values(state, 'types')
-  const types = chosen.length ? entryTypes.filter((type) => chosen.includes(type)) : ['biography']
+  const types = timelineTypes(state)
   const expanded = values(state, 'expanded')
   const labels = zh
     ? { biography: '生平', artwork: '作品', exhibition: '展览', article: '文献与新闻', publication: '出版物' }
     : { biography: 'Biography', artwork: 'Works', exhibition: 'Exhibitions', article: 'Literature and news', publication: 'Publications' }
   const rows = new Map<string, ArchiveEntry[]>()
-  for (const entry of archive.entries.filter((entry) => types.includes(entry.type) && yearMatches(entry.date, state))
-    .sort((left, right) => right.date.localeCompare(left.date))) {
+  for (const entry of timelineEntries(archive.entries, state)) {
     const year = entry.date.slice(0, 4) || (zh ? '日期未录' : 'Undated')
     const row = rows.get(year) ?? []
     row.push(entry)
