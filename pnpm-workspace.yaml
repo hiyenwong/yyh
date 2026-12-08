@@ -1,0 +1,4 @@
+useNodeVersion: 24.22.3
+onlyBuiltDependencies:
+  - esbuild
+  - sharp

@@ -43,11 +43,11 @@
 - Produces: `getEnv(): { APP_ENV: 'development'|'test'|'production'; DATABASE_URL: string; MEDIA_DIR: string; CONTENT_SOURCE: 'payload'|'fixture' }`.
 - Produces: `GET /api/health -> { status: 'ok' }` without filesystem or secrets in the response.
 
-- [ ] **Step 1: Scaffold the pinned application and test tooling**
+- [x] **Step 1: Scaffold the pinned application and test tooling**
 
 Create package scripts for `dev`, `build`, `start`, `lint`, `typecheck`, `test:unit`, `test:int`, `test:e2e:admin`, `test:e2e:public`, `generate:types` and `payload`. Pin versions from the spec and set `packageManager` to `pnpm@10.31.0` and Node engine to `24.22.3`.
 
-- [ ] **Step 2: Write failing environment and health tests**
+- [x] **Step 2: Write failing environment and health tests**
 
 ```ts
 it('rejects fixture content in production', () => {
@@ -61,21 +61,21 @@ it('returns a minimal health response', async () => {
 })
 ```
 
-- [ ] **Step 3: Run tests to verify they fail**
+- [x] **Step 3: Run tests to verify they fail**
 
 Run: `pnpm install && pnpm test:unit -- tests/unit/env.test.ts && pnpm test:int -- tests/integration/health.test.ts`  
 Expected: FAIL because `parseEnv` and the health route are not implemented.
 
-- [ ] **Step 4: Implement environment validation and health response**
+- [x] **Step 4: Implement environment validation and health response**
 
 Implement `parseEnv(input: NodeJS.ProcessEnv)` with clear missing-variable errors, `getEnv()` as its production wrapper and the health route. Configure each integration worker to use a unique file under `test-results/db/` and clean it in teardown.
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `pnpm test:unit -- tests/unit/env.test.ts && pnpm test:int -- tests/integration/health.test.ts && pnpm typecheck`  
 Expected: PASS and no TypeScript errors.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add package.json pnpm-lock.yaml tsconfig.json next.config.ts eslint.config.mjs vitest*.config.ts playwright*.config.ts src tests .env.example .nvmrc .gitignore
