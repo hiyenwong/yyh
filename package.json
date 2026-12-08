@@ -19,7 +19,9 @@
     "generate:types": "payload generate:types",
     "payload": "payload",
     "create:admin": "payload run scripts/create-admin.ts",
-    "archive:backup": "payload run scripts/archive-backup.ts"
+    "archive:backup": "payload run scripts/archive-backup.ts",
+    "test:coverage": "vitest run --config vitest.coverage.config.ts --coverage",
+    "test:performance": "node scripts/audit-public-performance.ts"
   },
   "dependencies": {
     "@payloadcms/db-sqlite": "3.94.2",
@@ -38,8 +40,10 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^9.0.0",
     "eslint-config-next": "16.5.1",
+    "lighthouse": "13.7.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }

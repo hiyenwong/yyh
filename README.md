@@ -88,3 +88,27 @@ selecting an editorial maintenance window.
 
 The service account needs read access to the SQLite and media paths and write
 access to the dedicated backup root. Keep that root off the live volume.
+
+## Release checks
+
+```sh
+pnpm exec playwright install chromium firefox webkit
+pnpm lint
+pnpm typecheck
+pnpm test:coverage
+pnpm build
+pnpm test:e2e:admin
+pnpm test:e2e:public
+pnpm test:performance http://127.0.0.1:3001
+```
+
+Coverage enforces 80% for statements, branches, functions and lines in the
+business logic. The public browser suite runs in Chromium, Firefox and WebKit.
+Lighthouse uses a running production build with the prototype data by default.
+The JSON results are written under `test-results/lighthouse`. Pass additional
+route paths after the base URL to audit a staging site with approved content.
+Navigation audits measure LCP, FCP, TBT and CLS. Field INP requires interaction
+data from the deployed site.
+
+See [content intake](docs/content-intake.md) for source decisions and the
+material needed to populate the CMS before publication.

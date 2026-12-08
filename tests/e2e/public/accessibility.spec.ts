@@ -15,7 +15,11 @@ for (const locale of ['en', 'zh']) {
       const route = `/${locale}${section}`
       expect((await page.goto(route))?.status(), route).toBe(200)
       await expect(page.getByRole('main'), route).toBeVisible()
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), route).toBe(320)
+      for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 })
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${route} at ${width}px`).toBe(width)
+      }
+      await page.setViewportSize({ width: 320, height: 900 })
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
       expect(violations.filter(({ impact }) => impact === 'critical' || impact === 'serious')
         .map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) })), route).toEqual([])
