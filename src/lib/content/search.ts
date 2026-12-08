@@ -18,7 +18,7 @@ function criteria(query: string, fields: string[]): Where {
 
 async function searchPublished(locale: Locale, query: string): Promise<ArchiveEntry[]> {
   const cms = await getPayloadClient()
-  const options = { locale, depth: 1, draft: false, overrideAccess: false, pagination: false, sort: 'slug' } as const
+  const options = { locale, fallbackLocale: false, depth: 1, draft: false, overrideAccess: false, pagination: false, sort: 'slug' } as const
   const standard = criteria(query, ['title', 'summary'])
   const [works, exhibitions, articles, publications] = await Promise.all([
     cms.find({ ...options, collection: 'artworks', where: standard, select: { ...searchFields, dateValue: true, images: true } }),

@@ -34,6 +34,9 @@ test('publishing makes bilingual catalogue content visible without exposing the 
   await expect(page.getByRole('heading', { name: '档案发布验证' })).toBeVisible()
   await page.goto('/en/works/archive-publication-check')
   await expect(page.getByRole('heading', { name: 'Archive publication check' })).toBeVisible()
+  const imageOnSite = page.getByRole('img', { name: 'Test artwork' })
+  await expect.poll(() => imageOnSite.evaluate((element) => element instanceof HTMLImageElement && element.naturalWidth))
+    .toBeGreaterThan(0)
   const nextDraft = await request.patch(endpoint + '?draft=true&locale=en', {
     headers, data: { title: 'Unpublished title change' },
   })

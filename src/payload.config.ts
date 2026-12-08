@@ -35,7 +35,7 @@ export default buildConfig({
     user: Users.slug,
     importMap: { baseDir: resolve('src') },
   },
-  localization: { locales: ['en', 'zh'], defaultLocale: 'en', fallback: false },
+  localization: { locales: ['en', 'zh'], defaultLocale: 'en', fallback: true },
   editor: lexicalEditor(),
   collections: [Users, mediaCollection(env.MEDIA_DIR), TaxonomyTerms, Artworks, Exhibitions, Articles, Publications, BiographyEvents],
   globals: [HomePage, AboutPage, SiteSettings],
