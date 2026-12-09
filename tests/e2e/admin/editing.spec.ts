@@ -10,7 +10,7 @@ test('creates a text draft in the admin form and finds it in the collection list
   await expect(page).toHaveURL(/\/admin\/?$/)
   await page.goto('/admin/collections/articles')
   await page.getByRole('link', { name: 'Create new Article' }).click()
-  await page.getByLabel(/^Title/).fill('Admin form draft proof')
+  await page.getByRole('textbox', { name: /^Title\s*\*/ }).fill('Admin form draft proof')
   await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/collections\/articles\/\d+/)
   await page.goto('/admin/collections/articles')
