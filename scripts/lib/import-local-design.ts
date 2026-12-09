@@ -16,14 +16,14 @@ function imageName(image: ArchiveImage): string {
   return image.url.split('/').at(-1) ?? ''
 }
 
-function plainBiography(text: string) {
+export function plainTextBody(paragraphs: string[]) {
   return {
     root: {
       type: 'root',
-      children: [{
+      children: paragraphs.map((text) => ({
         type: 'paragraph', version: 1, direction: null, format: '', indent: 0,
         children: [{ type: 'text', version: 1, text, detail: 0, format: 0, mode: 'normal', style: '' }],
-      }],
+      })),
       direction: null,
       format: '' as const,
       indent: 0,
@@ -179,7 +179,7 @@ export async function importLocalDesign(cms: Payload) {
       await cms.updateGlobal({
         slug: 'aboutPage', locale, data: {
           title: about.title ?? (locale === 'zh' ? '余友涵' : 'Yu Youhan'),
-          biography: about.biography ?? (info.bioText ? plainBiography(info.bioText) : undefined),
+          biography: about.biography ?? (info.bioText ? plainTextBody([info.bioText]) : undefined),
           quote: about.quote ?? info.quote,
           portrait: about.portrait ?? portrait,
           photos: about.photos?.length ? about.photos : photos,

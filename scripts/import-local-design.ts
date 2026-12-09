@@ -1,3 +1,4 @@
+import { importDesignEditorial } from './lib/import-design-editorial'
 import { getEnv } from '../src/lib/env'
 import { getPayloadClient } from '../src/lib/payload/server'
 import { importLocalDesign } from './lib/import-local-design'
@@ -15,7 +16,8 @@ const cms = await getPayloadClient()
 try {
   await cms.db.migrate()
   const created = await importLocalDesign(cms)
-  process.stdout.write(`Added ${created} local sample records.\n`)
+  const editorial = await importDesignEditorial(cms)
+  process.stdout.write(`Added ${created} local sample records, ${editorial.events} timeline events, ${editorial.articleLocales} article bodies and ${editorial.publisherLocales} publisher translations.\n`)
 } finally {
   await cms.destroy()
 }

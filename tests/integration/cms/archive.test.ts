@@ -104,4 +104,16 @@ it('loads the design sample through Payload and preserves editorial changes when
   expect(await cms.findByID({ collection: 'artworks', id: item.id, locale: 'zh', draft: false })).toMatchObject({ title: '已修改的作品' })
   expect(await importLocalDesign(cms)).toBe(0)
   expect((await getArchive('zh')).entries.find((entry) => entry.slug === 'circle')?.title).toBe('已修改的作品')
+  const { importDesignEditorial } = await import('../../../scripts/lib/import-design-editorial')
+  expect(await importDesignEditorial(cms)).toEqual({ events: 6, articleLocales: 2, publisherLocales: 2 })
+  expect(await importDesignEditorial(cms)).toEqual({ events: 0, articleLocales: 0, publisherLocales: 0 })
+  const published = await getArchive('zh')
+  expect(published.entries).toEqual(expect.arrayContaining([
+    expect.objectContaining({ slug: 'huaiyin-1962', date: '1962', title: '在淮阴服役' }),
+    expect.objectContaining({
+      slug: 'yu-youhan-and-his-mountains',
+      body: { root: expect.objectContaining({ children: expect.arrayContaining([expect.objectContaining({ type: 'paragraph' })]) }) },
+    }),
+    expect.objectContaining({ slug: 'exhibition-catalogue', details: ['上海人民美术出版社'] }),
+  ]))
 }, 40_000)

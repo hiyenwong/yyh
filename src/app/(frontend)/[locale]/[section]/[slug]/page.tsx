@@ -50,7 +50,7 @@ export default async function EditorialDetail({ params }: {
         {lead && entry.type !== 'article' && <MediaRail images={entry.images} zh={zh} leadOnly />}
       </div>
       {(entry.summary || entry.body) && <div className={styles.detailText}>
-        {entry.summary && <p>{entry.summary}</p>}
+        {entry.summary && (entry.type !== 'article' || !entry.body) && <p>{entry.summary}</p>}
         {entry.body && <RichText data={entry.body} />}
       </div>}
       {entry.type === 'publication' && entry.contents && <section className={styles.detailSection}>
