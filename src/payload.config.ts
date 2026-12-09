@@ -33,6 +33,7 @@ export default buildConfig({
   csrf: [siteUrl.origin],
   admin: {
     user: Users.slug,
+    components: { actions: ['/components/admin/ViewWebsite#ViewWebsite'] },
     importMap: { baseDir: resolve('src') },
   },
   localization: { locales: ['en', 'zh'], defaultLocale: 'en', fallback: true },

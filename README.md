@@ -49,27 +49,33 @@ On a private application listener, set `TRUST_REVERSE_PROXY=true` when the
 reverse proxy replaces `X-Real-IP` with the client's address on every
 request. With the default setting, requests share the direct traffic quota.
 
-## Preview with the Modao export
+## Review the connected site locally
 
-The CMS-backed site at `/en` and `/zh` displays published records from SQLite.
-The prototype preview uses a selection of images from the supplied offline
-export and sample bilingual content. It runs only with `APP_ENV=test`.
+Use `http://127.0.0.1:3000/zh` or `/en` for the public site and
+`http://127.0.0.1:3000/admin` for editing. Both use the same SQLite database
+and media directory. Publish changes in Payload, then reload the public page.
 
-After configuring `.env` and running `pnpm build`, start both instances in
-separate terminals.
+To populate a local development database with the supplied design sample,
+configure the local environment and run:
 
 ```sh
+pnpm import:local-design
+pnpm build
 pnpm start --hostname 127.0.0.1 --port 3000
 ```
 
-```sh
-APP_ENV=test CONTENT_SOURCE=fixture SITE_URL=http://127.0.0.1:3001 \
-  pnpm start --hostname 127.0.0.1 --port 3001
-```
+The importer requires `APP_ENV=development`, `CONTENT_SOURCE=payload` and
+a loopback `SITE_URL`. It skips existing records with matching slugs.
+Sample data and export images are for local review. Use a separate database
+and media directory containing approved records for production.
 
-Use `http://127.0.0.1:3000/admin` for editing and
-`http://127.0.0.1:3001/zh` for the Chinese prototype preview. Changes in
-the CMS appear in the CMS-backed site after publication.
+The independent fixture mode is available for visual and browser tests.
+It does not read or write the CMS database.
+
+```sh
+APP_ENV=test CONTENT_SOURCE=fixture SITE_URL=http://127.0.0.1:3010 \
+  pnpm start --hostname 127.0.0.1 --port 3010
+```
 
 ### Scheduled backups
 
@@ -99,7 +105,7 @@ pnpm test:coverage
 pnpm build
 pnpm test:e2e:admin
 pnpm test:e2e:public
-pnpm test:performance http://127.0.0.1:3001
+pnpm test:performance http://127.0.0.1:3010
 ```
 
 Coverage enforces 80% for statements, branches, functions and lines in the

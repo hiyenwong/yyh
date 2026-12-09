@@ -16,7 +16,7 @@ function taxonomyField(name: 'genre' | 'medium' | 'support'): Field {
 
 const validateArtwork: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
   const value = { ...originalDoc, ...data }
-  if (value.dateValue || value.datePrecision || value._status === 'published') {
+  if (value.dateValue || value.datePrecision) {
     if (typeof value.dateValue !== 'string' || !validDate(value.dateValue, value.datePrecision)) {
       failField('dateValue', 'Enter a valid date that matches the selected precision.')
     }
@@ -53,6 +53,7 @@ export const Artworks: CollectionConfig = {
     ...editorialFields,
     { name: 'catalogueNumber', type: 'text' },
     ...dateFields,
+    { name: 'displayOrder', type: 'number', min: 0, admin: { description: 'Optional order for works with the same creation date.' } },
     taxonomyField('genre'), taxonomyField('medium'), taxonomyField('support'),
     { name: 'height', type: 'number', min: 0.01 },
     { name: 'width', type: 'number', min: 0.01 },

@@ -35,6 +35,7 @@ export function mediaCollection(directory: string): CollectionConfig {
     fields: [
       { name: 'alt', type: 'text', localized: true, required: true },
       { name: 'caption', type: 'textarea', localized: true },
+      { name: 'gallerySection', type: 'text', localized: true, admin: { description: 'Optional heading for this image in a publication gallery.' } },
       { name: 'credit', type: 'text', required: true },
       { name: 'copyright', type: 'text', required: true },
     ],

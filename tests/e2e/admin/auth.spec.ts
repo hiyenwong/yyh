@@ -6,6 +6,7 @@ test('an administrator can sign in and open user management', async ({ page }) =
   await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD ?? '')
   await page.getByRole('button', { name: 'Login', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/?$/)
+  await expect(page.getByRole('link', { name: 'View Website / 查看官网' })).toHaveAttribute('href', '/zh')
   await page.goto('/admin/collections/users')
   await expect(page.getByText('admin@example.test', { exact: true })).toBeVisible()
 })

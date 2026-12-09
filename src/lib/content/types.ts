@@ -26,6 +26,7 @@ export type ArchiveEntry = {
 export type Archive = {
   entries: ArchiveEntry[]
   intro?: string
+  aboutTitle?: string
   biography?: Artwork['body']
   bioText?: string
   portrait?: ArchiveImage

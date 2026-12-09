@@ -83,3 +83,25 @@ it('keeps prototype queries accessible only in the fixture test environment', as
     vi.stubEnv('APP_ENV', 'test')
   }
 })
+
+it('loads the design sample through Payload and preserves editorial changes when reimported', async () => {
+  const { importLocalDesign } = await import('../../../scripts/lib/import-local-design')
+  await importLocalDesign(cms)
+  const archive = await getArchive('zh')
+  expect(archive.entries).toEqual(expect.arrayContaining([
+    expect.objectContaining({ slug: 'circle', title: '圆', date: '', images: [expect.objectContaining({ url: expect.stringContaining('/api/media/file/') })] }),
+    expect.objectContaining({ slug: 'exhibition-catalogue', images: expect.arrayContaining([
+      expect.objectContaining({ section: '内页' }),
+    ]) }),
+  ]))
+  expect(archive.studioLogo?.url).toContain('/api/media/file/')
+  expect(archive.aboutPhotos).toHaveLength(2)
+  const work = await cms.find({ collection: 'artworks', where: { slug: { equals: 'circle' } }, limit: 1 })
+  const item = work.docs[0]
+  expect(item).toBeDefined()
+  await cms.update({ collection: 'artworks', id: item.id, locale: 'zh', draft: true, data: { title: '已修改的作品' } })
+  await cms.update({ collection: 'artworks', id: item.id, locale: 'en', data: { _status: 'published' } })
+  expect(await cms.findByID({ collection: 'artworks', id: item.id, locale: 'zh', draft: false })).toMatchObject({ title: '已修改的作品' })
+  expect(await importLocalDesign(cms)).toBe(0)
+  expect((await getArchive('zh')).entries.find((entry) => entry.slug === 'circle')?.title).toBe('已修改的作品')
+}, 40_000)

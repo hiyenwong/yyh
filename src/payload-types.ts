@@ -172,6 +172,10 @@ export interface Media {
   id: number;
   alt: string;
   caption?: string | null;
+  /**
+   * Optional heading for this image in a publication gallery.
+   */
+  gallerySection?: string | null;
   credit: string;
   copyright: string;
   updatedAt: string;
@@ -252,6 +256,10 @@ export interface Artwork {
   dateValue?: string | null;
   datePrecision?: ('day' | 'month' | 'year') | null;
   year?: number | null;
+  /**
+   * Optional order for works with the same creation date.
+   */
+  displayOrder?: number | null;
   genre?: (number | TaxonomyTerm)[] | null;
   medium?: (number | TaxonomyTerm)[] | null;
   support?: (number | TaxonomyTerm)[] | null;
@@ -557,6 +565,7 @@ export interface UsersSelect<T extends boolean = true> {
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   caption?: T;
+  gallerySection?: T;
   credit?: T;
   copyright?: T;
   updatedAt?: T;
@@ -629,6 +638,7 @@ export interface ArtworksSelect<T extends boolean = true> {
   dateValue?: T;
   datePrecision?: T;
   year?: T;
+  displayOrder?: T;
   genre?: T;
   medium?: T;
   support?: T;
@@ -814,6 +824,7 @@ export interface AboutPage {
   id: number;
   title?: string | null;
   portrait?: (number | null) | Media;
+  photos?: (number | Media)[] | null;
   biography?: {
     root: {
       type: string;
@@ -841,6 +852,7 @@ export interface AboutPage {
 export interface SiteSetting {
   id: number;
   studioEmail?: string | null;
+  studioLogo?: (number | null) | Media;
   socialLinks?:
     | {
         label?: string | null;
@@ -876,6 +888,7 @@ export interface HomePageSelect<T extends boolean = true> {
 export interface AboutPageSelect<T extends boolean = true> {
   title?: T;
   portrait?: T;
+  photos?: T;
   biography?: T;
   quote?: T;
   collections?: T;
@@ -889,6 +902,7 @@ export interface AboutPageSelect<T extends boolean = true> {
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
   studioEmail?: T;
+  studioLogo?: T;
   socialLinks?:
     | T
     | {

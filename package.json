@@ -21,7 +21,8 @@
     "create:admin": "payload run scripts/create-admin.ts",
     "archive:backup": "payload run scripts/archive-backup.ts",
     "test:coverage": "vitest run --config vitest.coverage.config.ts --coverage",
-    "test:performance": "node scripts/audit-public-performance.ts"
+    "test:performance": "node scripts/audit-public-performance.ts",
+    "import:local-design": "payload run scripts/import-local-design.ts"
   },
   "dependencies": {
     "@payloadcms/db-sqlite": "3.94.2",

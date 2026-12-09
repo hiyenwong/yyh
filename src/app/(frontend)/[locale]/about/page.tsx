@@ -16,7 +16,7 @@ export default async function About({ params }: { params: Promise<{ locale: stri
   const zh = locale === 'zh'
   return <section className={styles.aboutGrid}>
     <div className={styles.aboutBio}>
-      <h1>{zh ? '余友涵' : 'Yu Youhan'}</h1>
+      <h1>{archive.aboutTitle ?? (zh ? '余友涵' : 'Yu Youhan')}</h1>
       {archive.biography ? <RichText data={archive.biography} /> : archive.bioText && <p>{archive.bioText}</p>}
       {archive.studioEmail && <p><a href={`mailto:${archive.studioEmail}`}>{zh ? '联系工作室' : 'Contact the studio'}</a></p>}
     </div>

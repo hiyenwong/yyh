@@ -16,7 +16,7 @@ export function images(...values: (number | Media | null | undefined)[]): Archiv
       url: url.pathname, alt: value.alt ?? '',
       width: value.sizes?.detail?.width ?? value.width,
       height: value.sizes?.detail?.height ?? value.height,
-      credit: value.credit,
+      credit: value.credit, section: value.gallerySection ?? undefined,
     }]
   })
 }
@@ -61,7 +61,7 @@ async function payloadArchive(locale: Locale): Promise<Archive> {
         type: 'artwork', slug: work.slug, title: work.title, date: work.dateValue ?? '',
         summary: work.summary ?? undefined, body: work.body, images: images(...(work.images ?? [])),
         genre: termSlugs(work.genre), medium: termSlugs(work.medium), support: termSlugs(work.support),
-        size: work.sizeBucket ?? 'unknown', area: (work.width ?? 0) * (work.height ?? 0),
+        size: work.sizeBucket ?? 'unknown', displayOrder: work.displayOrder ?? undefined, area: (work.width ?? 0) * (work.height ?? 0),
         details: compact([...termNames(work.medium), ...termNames(work.support)]), dimensions,
       }
     }),
@@ -96,7 +96,8 @@ async function payloadArchive(locale: Locale): Promise<Archive> {
     terms: { genre: terms('genre'), medium: terms('medium'), support: terms('support') },
     intro: home.introduction ?? undefined, featured: publishedSlugs([home.featuredArtwork ?? 0])[0],
     featuredExhibitions: publishedSlugs(home.featuredExhibitions), featuredQuotes: publishedSlugs(home.quotes),
-    biography: about.biography, portrait: images(about.portrait)[0], quote: about.quote ?? undefined,
+    aboutTitle: about.title ?? undefined, biography: about.biography, portrait: images(about.portrait)[0],
+    aboutPhotos: images(...(about.photos ?? [])), studioLogo: images(site.studioLogo)[0], quote: about.quote ?? undefined,
     collections: about.collections ?? undefined, studioEmail: site.studioEmail ?? undefined,
   }
 }

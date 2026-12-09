@@ -53,6 +53,6 @@ export const mediaReferences: Reference[] = [
   { collection: 'articles', fields: ['image', 'seo.image'] },
   { collection: 'publications', fields: ['cover', 'gallery', 'backCover', 'seo.image'] },
   { collection: 'biographyEvents', fields: ['image'] },
-  { global: 'aboutPage', fields: ['portrait'] },
-  { global: 'siteSettings', fields: ['seo.image'] },
+  { global: 'aboutPage', fields: ['portrait', 'photos'] },
+  { global: 'siteSettings', fields: ['seo.image', 'studioLogo'] },
 ]

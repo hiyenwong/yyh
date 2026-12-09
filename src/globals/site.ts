@@ -20,6 +20,7 @@ export const AboutPage: GlobalConfig = {
   fields: [
     { name: 'title', type: 'text', localized: true },
     { name: 'portrait', type: 'upload', relationTo: 'media' },
+    { name: 'photos', type: 'upload', relationTo: 'media', hasMany: true },
     { name: 'biography', type: 'richText', localized: true },
     { name: 'quote', type: 'textarea', localized: true },
     { name: 'collections', type: 'textarea', localized: true },
@@ -31,6 +32,7 @@ export const SiteSettings: GlobalConfig = {
   access: { read: () => true, update: isAdmin },
   fields: [
     { name: 'studioEmail', type: 'email' },
+    { name: 'studioLogo', type: 'upload', relationTo: 'media' },
     {
       name: 'socialLinks', type: 'array',
       fields: [{ name: 'label', type: 'text', localized: true }, { name: 'url', type: 'text' }],
