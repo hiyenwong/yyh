@@ -12,6 +12,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test": "pnpm test:coverage && pnpm test:e2e:admin && pnpm test:e2e:public",
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:int": "vitest run --config vitest.integration.config.ts",
     "test:e2e:admin": "playwright test --config playwright.admin.config.ts",

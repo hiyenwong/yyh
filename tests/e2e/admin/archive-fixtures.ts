@@ -1,0 +1,59 @@
+import { expect, test as base, type APIRequestContext, type APIResponse } from '@playwright/test'
+import sharp from 'sharp'
+
+async function savedId(response: APIResponse): Promise<number> {
+  const body = await response.text()
+  expect(response.ok(), body).toBeTruthy()
+  const { doc } = JSON.parse(body)
+  if (typeof doc?.id !== 'number') throw new Error('Payload did not return a saved record ID')
+  return doc.id
+}
+
+export const test = base.extend<{ cms: {
+  request: APIRequestContext
+  headers: { Origin: string }
+  create: (collection: string, data: Record<string, unknown>, query?: string) => Promise<number>
+  upload: (name: string, alt: string) => Promise<number>
+  update: (path: string, data: Record<string, unknown>) => Promise<void>
+  publish: (collection: string, data: Record<string, unknown>, titleZh: string) => Promise<number>
+} }>({
+  cms: async ({ playwright, baseURL }, provide) => {
+    if (!baseURL) throw new Error('Missing test server URL')
+    const headers = { Origin: baseURL }
+    const request = await playwright.request.newContext({ baseURL, extraHTTPHeaders: headers })
+    const create = async (collection: string, data: Record<string, unknown>, query = '') =>
+      savedId(await request.post(`/api/${collection}${query}`, { headers, data }))
+    const update = async (path: string, data: Record<string, unknown>) => {
+      const response = await request.patch(path, { headers, data })
+      expect(response.ok(), await response.text()).toBeTruthy()
+    }
+    try {
+      const login = await request.post('/api/users/login', {
+        data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
+      })
+      expect(login.ok()).toBeTruthy()
+      await provide({
+        request, headers, create, update,
+        async upload(name, alt) {
+          const buffer = await sharp({ create: { width: 640, height: 400, channels: 3, background: '#7a6d58' } }).webp().toBuffer()
+          return savedId(await request.post('/api/media', {
+            headers,
+            multipart: {
+              file: { name, mimeType: 'image/webp', buffer },
+              _payload: JSON.stringify({ alt, credit: 'Test studio', copyright: 'Test studio' }),
+            },
+          }))
+        },
+        async publish(collection, data, titleZh) {
+          const id = await create(collection, data, '?draft=true&locale=en')
+          const path = `/api/${collection}/${id}`
+          await update(`${path}?draft=true&locale=zh`, { title: titleZh })
+          await update(`${path}?locale=en`, { _status: 'published' })
+          return id
+        },
+      })
+    } finally {
+      await request.dispose()
+    }
+  },
+})

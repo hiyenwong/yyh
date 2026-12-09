@@ -38,3 +38,24 @@ test('returns public search results and date-filtered timeline data', async ({ r
   expect(timeline.status()).toBe(200)
   expect(await timeline.json()).toMatchObject([{ year: 1993, entries: [{ type: 'biography' }] }])
 })
+
+test('shows search validation, empty results and localized public API errors', async ({ page, request }) => {
+  await page.goto('/en/search?q=a')
+  await expect(page.getByText('Enter between 2 and 80 characters.')).toBeVisible()
+  await page.goto('/zh/search?q=absent-archive-query')
+  await expect(page.getByText('没有搜索结果。')).toBeVisible()
+  await page.goto('/en/timeline?types=none&brief=off')
+  await expect(page.getByText('No entries match these filters.')).toBeVisible()
+  await page.getByRole('link', { name: 'brief', exact: true }).click()
+  await expect(page).not.toHaveURL(/brief=off/)
+  await expect(page.getByText(/Shanghai artist/)).toBeVisible()
+
+  for (const path of ['/api/search?locale=fr&q=catalogue', '/api/search?q=catalogue&page=0', '/api/search?q=' + 'a'.repeat(81)]) {
+    const response = await request.get(path)
+    expect(response.status(), path).toBe(400)
+    expect(await response.json()).toEqual({ error: 'Invalid search parameters' })
+  }
+  const timeline = await request.get('/api/timeline?locale=fr')
+  expect(timeline.status()).toBe(400)
+  expect(await timeline.json()).toEqual({ error: 'Invalid locale' })
+})

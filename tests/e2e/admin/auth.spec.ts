@@ -9,6 +9,11 @@ test('an administrator can sign in and open user management', async ({ page }) =
   await expect(page.getByRole('link', { name: 'View Website / 查看官网' })).toHaveAttribute('href', '/zh')
   await page.goto('/admin/collections/users')
   await expect(page.getByText('admin@example.test', { exact: true })).toBeVisible()
+  await page.goto('/admin/logout')
+  await expect(page).toHaveURL(/\/admin\/login/)
+  await page.goto('/admin/collections/users')
+  await expect(page).toHaveURL(/\/admin\/login/)
+  expect((await page.request.get('/api/users')).status()).toBe(403)
 })
 
 test('an editor can sign in and cannot open user management', async ({ page }) => {

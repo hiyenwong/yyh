@@ -1,0 +1,25 @@
+import { expect } from '@playwright/test'
+import { test } from './archive-fixtures'
+
+test('creates a text draft in the admin form and finds it in the collection list', async ({ cms, page }) => {
+  await cms.create('articles', { title: 'Other admin draft' }, '?draft=true&locale=en')
+  await page.goto('/admin/login')
+  await page.getByLabel('Email').fill('editor@example.test')
+  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_EDITOR_PASSWORD ?? '')
+  await page.getByRole('button', { name: 'Login', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/?$/)
+  await page.goto('/admin/collections/articles')
+  await page.getByRole('link', { name: 'Create new Article' }).click()
+  await page.getByLabel(/^Title/).fill('Admin form draft proof')
+  await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/collections\/articles\/\d+/)
+  await page.goto('/admin/collections/articles')
+  const otherDraft = page.getByRole('link', { name: 'Other admin draft', exact: true })
+  await expect(otherDraft).toBeVisible()
+  const search = page.getByRole('textbox', { name: 'Search by Title' })
+  await search.fill('Admin form draft proof')
+  await expect(page.getByRole('link', { name: 'Admin form draft proof' })).toBeVisible()
+  await expect(otherDraft).toHaveCount(0)
+  const result = await page.request.get('/api/search?q=Admin+form+draft+proof')
+  expect(await result.json()).toMatchObject({ totalDocs: 0 })
+})

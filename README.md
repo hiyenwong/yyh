@@ -99,17 +99,16 @@ access to the dedicated backup root. Keep that root off the live volume.
 
 ```sh
 pnpm exec playwright install chromium firefox webkit
+pnpm test
 pnpm lint
 pnpm typecheck
-pnpm test:coverage
 pnpm build
-pnpm test:e2e:admin
-pnpm test:e2e:public
 pnpm test:performance http://127.0.0.1:3010
 ```
 
 Coverage enforces 80% for statements, branches, functions and lines in the
 business logic. The public browser suite runs in Chromium, Firefox and WebKit.
+See the [feature test matrix](docs/test-coverage.md) for the cases and scope.
 Lighthouse uses a running production build with the prototype data by default.
 The JSON results are written under `test-results/lighthouse`. Pass additional
 route paths after the base URL to audit a staging site with approved content.

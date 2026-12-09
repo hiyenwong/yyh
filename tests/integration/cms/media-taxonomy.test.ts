@@ -56,4 +56,29 @@ describe('managed media and taxonomy', () => {
       collection: 'taxonomyTerms', data: { ...data, kind: 'medium' },
     })).resolves.toMatchObject({ kind: 'medium', slug: 'oil' })
   })
+
+  it('updates derivatives and focal point without changing the linked media identity', async () => {
+    const data = await sharp({ create: { width: 640, height: 480, channels: 3, background: '#666' } })
+      .png().toBuffer()
+    const original = await cms.create({
+      collection: 'media',
+      file: { data, size: data.length, name: 'original.png', mimetype: 'image/png' },
+      data: { alt: 'Archive image', credit: 'Studio', copyright: 'Studio' },
+    })
+    const item = await cms.create({
+      collection: 'artworks', draft: true, data: { title: 'Work with replacement image', images: [original.id] },
+    })
+    const replacement = await sharp({ create: { width: 1000, height: 500, channels: 3, background: '#444' } })
+      .webp().toBuffer()
+    await cms.update({
+      collection: 'media', id: original.id,
+      file: { data: replacement, size: replacement.length, name: 'replacement.webp', mimetype: 'image/webp' },
+      data: { alt: 'Replacement image', focalX: 25, focalY: 75 },
+    })
+    const linked = await cms.findByID({ collection: 'artworks', id: item.id, draft: true, depth: 1 })
+    expect(linked.images).toMatchObject([{
+      id: original.id, alt: 'Replacement image', credit: 'Studio', copyright: 'Studio',
+      width: 1000, height: 500, focalX: 25, focalY: 75, sizes: { card: { width: 960, height: 480 } },
+    }])
+  })
 })
