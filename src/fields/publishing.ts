@@ -1,19 +1,25 @@
 import { randomUUID } from 'node:crypto'
-import type { Access, CollectionBeforeChangeHook, CollectionBeforeValidateHook, Field } from 'payload'
+import type { Access, CollectionBeforeChangeHook, CollectionBeforeValidateHook, Field, PayloadRequest, TextFieldSingleValidation } from 'payload'
 import { ValidationError } from 'payload'
+import { adminLabel, adminMessage } from '../i18n/admin'
 import { normalizeSlug } from '../lib/content/slug'
 
 export const readPublished: Access = ({ req }) => req.user ? true : { _status: { equals: 'published' } }
 
+export const slugDescription = adminLabel('Use lowercase letters, numbers and hyphens.', '请使用小写英文字母、数字和连字符。')
+
+export const validateSlug: TextFieldSingleValidation = (value, { req }) =>
+  Boolean(value && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) || req.t('validation:invalidInput')
+
 export const editorialFields: Field[] = [
-  { name: 'title', type: 'text', localized: true, required: true },
+  { name: 'title', label: adminLabel('Title', '标题'), type: 'text', localized: true, required: true },
   {
-    name: 'slug', type: 'text', unique: true, index: true, required: true,
-    validate: (value: string | null | undefined) =>
-      Boolean(value && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) || 'Use lowercase letters, numbers and hyphens.',
+    name: 'slug', label: adminLabel('Slug', '网址标识'), type: 'text', unique: true, index: true, required: true,
+    validate: validateSlug,
+    admin: { description: slugDescription },
   },
-  { name: 'summary', type: 'textarea', localized: true },
-  { name: 'body', type: 'richText', localized: true },
+  { name: 'summary', label: adminLabel('Summary', '摘要'), type: 'textarea', localized: true },
+  { name: 'body', label: adminLabel('Body', '正文'), type: 'richText', localized: true },
 ]
 
 export const setSlug: CollectionBeforeValidateHook = ({ data, operation }) => {
@@ -23,8 +29,8 @@ export const setSlug: CollectionBeforeValidateHook = ({ data, operation }) => {
   return data
 }
 
-export function failField(path: string, message: string): never {
-  throw new ValidationError({ errors: [{ path, message }] })
+export function failField(req: PayloadRequest, path: string, message: string): never {
+  throw new ValidationError({ errors: [{ path, message }] }, req.t)
 }
 
 export const requireBilingualTitle: CollectionBeforeChangeHook = async ({
@@ -46,7 +52,10 @@ export const requireBilingualTitle: CollectionBeforeChangeHook = async ({
         : existingTitle && typeof existingTitle === 'object' && locale in existingTitle
           ? Reflect.get(existingTitle, locale)
           : undefined
-    if (typeof value !== 'string' || !value.trim()) failField('title', `Enter a title in ${locale} before publishing.`)
+    if (typeof value !== 'string' || !value.trim()) failField(req, 'title', adminMessage(req.i18n.language,
+      `Enter a title in ${locale} before publishing.`,
+      `发布前请填写${locale === 'zh' ? '中文' : '英文'}标题。`,
+    ))
   }
   return data
 }

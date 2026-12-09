@@ -1,6 +1,8 @@
 import { resolve } from 'node:path'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { en } from '@payloadcms/translations/languages/en'
+import { zh } from '@payloadcms/translations/languages/zh'
 import { buildConfig } from 'payload'
 import sharp from 'sharp'
 import { mediaCollection } from './collections/Media'
@@ -33,10 +35,18 @@ export default buildConfig({
   csrf: [siteUrl.origin],
   admin: {
     user: Users.slug,
-    components: { actions: ['/components/admin/ViewWebsite#ViewWebsite'] },
+    components: {
+      actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage'],
+      beforeLogin: ['/components/admin/AdminLanguage#AdminLanguage'],
+    },
     importMap: { baseDir: resolve('src') },
   },
-  localization: { locales: ['en', 'zh'], defaultLocale: 'en', fallback: true },
+  i18n: { supportedLanguages: { en, zh }, fallbackLanguage: 'en' },
+  localization: {
+    locales: [{ code: 'en', label: 'English' }, { code: 'zh', label: '简体中文' }],
+    defaultLocale: 'en',
+    fallback: true,
+  },
   editor: lexicalEditor(),
   collections: [Users, mediaCollection(env.MEDIA_DIR), TaxonomyTerms, Artworks, Exhibitions, Articles, Publications, BiographyEvents],
   globals: [HomePage, AboutPage, SiteSettings],

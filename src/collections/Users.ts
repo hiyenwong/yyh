@@ -1,9 +1,11 @@
 import type { CollectionConfig } from 'payload'
+import { adminLabel, adminOption } from '../i18n/admin'
 import { isAdmin } from '../access/isAdmin'
 import { isAuthenticated } from '../access/isAuthenticated'
 
 export const Users: CollectionConfig = {
   slug: 'users',
+  labels: { singular: adminLabel('User', '用户'), plural: adminLabel('Users', '用户') },
   admin: { useAsTitle: 'email' },
   auth: {
     maxLoginAttempts: 5,
@@ -20,8 +22,9 @@ export const Users: CollectionConfig = {
   fields: [
     {
       name: 'role',
+      label: adminLabel('Role', '角色'),
       type: 'select',
-      options: ['admin', 'editor'],
+      options: [adminOption('admin', 'Admin', '管理员'), adminOption('editor', 'Editor', '编辑')],
       required: true,
       defaultValue: 'editor',
       saveToJWT: true,

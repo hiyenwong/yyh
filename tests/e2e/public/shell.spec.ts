@@ -18,3 +18,14 @@ test('rejects unknown locales and keeps navigation usable at 320 pixels', async 
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
+
+test('translates the catalogue and keeps its filters when switching languages', async ({ page }) => {
+  await page.goto('/en/works?genre=figure&sort=title-asc')
+  await expect(page.getByRole('heading', { name: 'Works', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: '中文', exact: true }).click()
+  await expect(page).toHaveURL(/\/zh\/works\?genre=figure&sort=title-asc$/)
+  await expect(page.getByRole('heading', { name: '作品', exact: true })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: '人物', exact: true })).toBeChecked()
+  await expect(page.getByLabel('排序')).toHaveValue('title-asc')
+  await expect(page.getByRole('button', { name: '应用', exact: true })).toBeVisible()
+})

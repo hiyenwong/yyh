@@ -17,6 +17,7 @@ pnpm test
 | 全站搜索、参数校验、结果分页、双语和草稿隔离 | 公开站的 `editorial`，真实数据库用例 `catalogue`、`versions`，SQLite 集成测试 `editorial`、`archive` |
 | 标题、canonical、hreflang、分享图、结构化数据、robots 和 sitemap | 公开站的 `metadata`，真实数据库用例 `archive-flows`、`versions`、`publishing` |
 | 后台登录、退出、会话、角色、账号锁定、权限控制 | 浏览器用例 `auth`、`archive-flows`、`versions`，集成测试 `auth-access` |
+| 后台界面语言、中英文表单、界面与文档语言独立、双语校验 | 浏览器用例 `language` |
 | 后台表单、双语草稿、发布、批量发布、版本恢复、删除 | 浏览器用例 `editing`、`archive-flows`、`publishing`、`versions`，集成测试 `artworks`、`editorial` |
 | 草稿预览、签名、有效期、语言绑定和缓存策略 | 浏览器用例及单元测试 `preview` |
 | 媒体校验、派生图、焦点、换图、版权和关联保护 | 浏览器用例 `media`，集成测试 `media-taxonomy`、`artworks` |

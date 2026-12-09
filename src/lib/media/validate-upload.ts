@@ -1,11 +1,12 @@
 import { ValidationError } from 'payload'
-import type { File } from 'payload'
+import type { File, PayloadRequest } from 'payload'
 import sharp from 'sharp'
+import { adminMessage } from '../../i18n/admin'
 
 export const maxUploadBytes = 20 * 1024 * 1024
 export const imageMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif']
 
-export async function validateUpload(file: File): Promise<File> {
+export async function validateUpload(file: File, req?: Pick<PayloadRequest, 'i18n' | 't'>): Promise<File> {
   try {
     if (
       !imageMimes.includes(file.mimetype) ||
@@ -24,7 +25,10 @@ export async function validateUpload(file: File): Promise<File> {
     return { ...file, data, size: data.length }
   } catch {
     throw new ValidationError({
-      errors: [{ path: 'file', message: 'Upload a valid JPEG, PNG, WebP or AVIF image up to 20 MiB.' }],
-    })
+      errors: [{ path: 'file', message: adminMessage(req?.i18n.language ?? 'en',
+        'Upload a valid JPEG, PNG, WebP or AVIF image up to 20 MiB.',
+        '请上传不超过 20 MiB 的有效 JPEG、PNG、WebP 或 AVIF 图片。',
+      ) }],
+    }, req?.t)
   }
 }

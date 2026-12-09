@@ -55,6 +55,11 @@ Use `http://127.0.0.1:3000/zh` or `/en` for the public site and
 `http://127.0.0.1:3000/admin` for editing. Both use the same SQLite database
 and media directory. Publish changes in Payload, then reload the public page.
 
+The public language switch keeps the current route and filters. In Payload,
+choose **Interface language / 界面语言** on the login page or in the top bar.
+The separate content locale selector chooses which language of the document
+you edit. Changing the interface does not change that content locale.
+
 To populate a local development database with the supplied design sample,
 configure the local environment and run:
 

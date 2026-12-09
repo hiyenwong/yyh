@@ -1,4 +1,5 @@
 import { APIError } from 'payload'
+import { adminMessage } from '../../i18n/admin'
 import type { CollectionBeforeDeleteHook, CollectionSlug, GlobalSlug, PayloadRequest } from 'payload'
 
 type Reference = { collection: CollectionSlug; fields: string[] } | { global: GlobalSlug; fields: string[] }
@@ -36,7 +37,10 @@ export async function assertUnreferenced(
       matching.push(`${reference.collection}/${item.id}`)
     }
   }
-  if (matching.length) throw new APIError(`Referenced by ${[...new Set(matching)].join(', ')}.`, 409)
+  if (matching.length) {
+    const links = [...new Set(matching)].join(', ')
+    throw new APIError(adminMessage(req.i18n.language, `Referenced by ${links}.`, `仍有内容引用此记录（${links}）。`), 409)
+  }
 }
 
 export function protectReferences(references: Reference[]): CollectionBeforeDeleteHook {

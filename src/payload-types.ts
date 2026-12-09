@@ -223,6 +223,9 @@ export interface Media {
 export interface TaxonomyTerm {
   id: number;
   kind: 'genre' | 'medium' | 'support';
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
   slug: string;
   name: string;
   updatedAt: string;
@@ -235,6 +238,9 @@ export interface TaxonomyTerm {
 export interface Artwork {
   id: number;
   title: string;
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
   slug: string;
   summary?: string | null;
   body?: {
@@ -285,6 +291,9 @@ export interface Artwork {
 export interface Exhibition {
   id: number;
   title: string;
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
   slug: string;
   summary?: string | null;
   body?: {
@@ -327,6 +336,9 @@ export interface Exhibition {
 export interface Article {
   id: number;
   title: string;
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
   slug: string;
   summary?: string | null;
   body?: {
@@ -367,6 +379,9 @@ export interface Article {
 export interface Publication {
   id: number;
   title: string;
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
   slug: string;
   summary?: string | null;
   body?: {
@@ -410,6 +425,9 @@ export interface Publication {
 export interface BiographyEvent {
   id: number;
   title: string;
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
   slug: string;
   summary?: string | null;
   body?: {

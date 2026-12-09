@@ -1,5 +1,11 @@
+'use client'
+
+import { useTranslation } from '@payloadcms/ui'
 import Link from 'next/link'
 
 export function ViewWebsite() {
-  return <Link href="/zh">View Website / 查看官网</Link>
+  const { i18n } = useTranslation()
+  return i18n.language === 'zh'
+    ? <Link href="/zh">查看官网</Link>
+    : <Link href="/en">View Website</Link>
 }

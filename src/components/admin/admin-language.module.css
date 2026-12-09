@@ -1,0 +1,15 @@
+.selector {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .65rem;
+  margin-block: .35rem;
+}
+.selector select {
+  font: inherit;
+  color: inherit;
+  background-color: var(--theme-input-bg, var(--theme-bg));
+  border: 1px solid var(--theme-elevation-250);
+  border-radius: 4px;
+  padding: .28rem .45rem;
+}
