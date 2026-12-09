@@ -46,3 +46,18 @@ test('returns to the same scroll position after closing an artwork', async ({ pa
   await expect(page).toHaveURL(/\/works$/)
   await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - previousScroll)).toBeLessThan(5)
 })
+
+test('recovers invalid catalogue pages and clears combined filters', async ({ page }) => {
+  await page.goto('/en/works?genre=abstract&sort=title-asc&page=0')
+  await expect(page.getByText('No works match these filters.')).toBeVisible()
+  await page.getByRole('link', { name: 'First page' }).click()
+  await expect(page).toHaveURL(/genre=abstract&sort=title-asc$/)
+  await expect(page.getByRole('checkbox', { name: 'Abstract', exact: true })).toBeChecked()
+  await page.getByRole('link', { name: 'All', exact: true }).click()
+  await expect(page).toHaveURL(/\/en\/works\?sort=title-asc$/)
+  await expect(page.getByRole('checkbox', { name: 'Abstract', exact: true })).not.toBeChecked()
+  await expect(page.getByRole('link', { name: /Landscape study/ })).toBeVisible()
+  await page.getByRole('link', { name: /Clear Filter/ }).click()
+  await expect(page).toHaveURL(/\/en\/works$/)
+  await expect(page.getByLabel('Sort by')).toHaveValue('date-desc')
+})

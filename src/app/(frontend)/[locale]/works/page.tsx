@@ -25,6 +25,8 @@ export default async function Works({ params, searchParams }: {
   const totalPages = Math.max(1, Math.ceil(result.length / 20))
   const shown = page > 0 ? result.slice((page - 1) * 20, page * 20) : []
   const route = `/${locale}/works`
+  const filterKey = queryString(state, { page: undefined })
+  const sort = values(state, 'sort')[0] ?? 'date-desc'
   const groups = [
     { key: 'genre', label: zh ? '题材' : 'Genre', terms: archive.terms.genre },
     { key: 'medium', label: zh ? '媒介' : 'Medium', terms: archive.terms.medium },
@@ -37,7 +39,7 @@ export default async function Works({ params, searchParams }: {
     <section data-archive-page="works" className={styles.catalogue}>
       <RestoreWorksScroll />
       <h1 className="sr-only">{zh ? '作品' : 'Works'}</h1>
-      <form action={route} className={styles.catalogueFilter} id="works-filter">
+      <form key={filterKey} action={route} className={styles.catalogueFilter} id="works-filter">
         <div className={styles.filterHeading}><span>{zh ? '作品筛选' : 'works search by'}</span><Link href={route}>{zh ? '清除筛选' : 'Clear Filter'} ×</Link></div>
         {groups.filter((group) => group.terms.length).map(({ key, label, terms }) => (
           <fieldset key={key}>
@@ -63,7 +65,7 @@ export default async function Works({ params, searchParams }: {
         </div>
       </form>
       <div className={styles.catalogueSort}>
-          <label>{zh ? '排序' : 'Sort by'} <select form="works-filter" name="sort" defaultValue={values(state, 'sort')[0] ?? 'date-desc'}>
+          <label>{zh ? '排序' : 'Sort by'} <select key={sort} form="works-filter" name="sort" defaultValue={sort}>
             <option value="date-desc">{zh ? '日期从新到旧' : 'Newest first'}</option>
             <option value="date-asc">{zh ? '日期从旧到新' : 'Oldest first'}</option>
             <option value="title-asc">{zh ? '标题' : 'Title'}</option>
