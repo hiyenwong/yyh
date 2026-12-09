@@ -46,7 +46,7 @@ export const Artworks: CollectionConfig = {
       { collection: 'exhibitions', fields: ['artworks'] },
       { collection: 'articles', fields: ['relatedArtworks'] },
       { collection: 'publications', fields: ['relatedArtworks'] },
-      { global: 'homePage', fields: ['featuredArtwork'] },
+      { global: 'homePage', fields: ['featuredArtwork', 'featuredWorks'] },
     ])],
   },
   fields: [

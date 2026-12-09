@@ -17,6 +17,7 @@ export type ArchiveEntry = {
   area?: number
   displayOrder?: number
   details?: string[]
+  location?: string[]
   dimensions?: string
   author?: string
   category?: string
@@ -26,6 +27,7 @@ export type ArchiveEntry = {
 export type Archive = {
   entries: ArchiveEntry[]
   intro?: string
+  homeIntro?: string
   aboutTitle?: string
   biography?: Artwork['body']
   bioText?: string
@@ -36,6 +38,8 @@ export type Archive = {
   collections?: string
   studioEmail?: string
   featured?: string
+  featuredWorks?: string[]
+  featuredPortrait?: ArchiveImage
   featuredExhibitions?: string[]
   featuredQuotes?: string[]
   terms: Record<'genre' | 'medium' | 'support', { name: string; slug: string }[]>

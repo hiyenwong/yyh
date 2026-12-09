@@ -13,6 +13,8 @@ const dimensions = {
   'spread-five': [1200, 900], 'spread-six': [1200, 900], 'closing-page': [1200, 900],
   'back-cover': [1200, 900],
   'landscape-study': [1395, 1400], blue: [1400, 598],
+  'ink-figure-study': [1400, 931], 'dark-abstraction': [1165, 1400], 'studio-portrait': [1077, 1400],
+  'multicolored-abstraction': [771, 900], 'hillside-landscape': [1400, 1121],
 }
 
 export function isPrototypeImage(name: string): boolean {
@@ -39,6 +41,10 @@ export function prototypeArchive(locale: Locale): Archive {
     ['village', 'Village study', '村景习作', 'landscape'],
     ['orchard', 'Trees', '树木', 'landscape'],
     ['street', 'Street scene', '街景', 'landscape'],
+    ['ink-figure-study', 'Ink figure study', '水墨人物习作', 'figure'],
+    ['dark-abstraction', 'Dark abstraction', '深色抽象', 'abstract'],
+    ['multicolored-abstraction', 'Multicolored abstraction', '多彩抽象', 'abstract'],
+    ['hillside-landscape', 'Hillside landscape', '山坡风景', 'landscape'],
   ]
   const bookImages = (section: string, names: (keyof typeof dimensions)[]) =>
     names.map((name) => ({ ...image(name, section), section }))
@@ -51,6 +57,7 @@ export function prototypeArchive(locale: Locale): Archive {
     {
       type: 'exhibition', slug: 'early-experience-and-last-style', title: exhibition, date: '2025-03-14',
       details: [local('Shenzhen Art Museum', '深圳美术馆'), local('Liu Ding and Carol Yinghua Lu', '刘鼎、卢迎华'), '2025-07-10'],
+      location: [local('Shenzhen Art Museum', '深圳美术馆'), local('Shenzhen, China', '中国深圳')],
       summary: local(
         'The exhibition follows the relationship between Yu Youhan’s early experiments and the visual language of his later work.',
         '展览梳理余友涵的早期绘画探索与晚期创作语言之间的联系。',
@@ -72,6 +79,26 @@ export function prototypeArchive(locale: Locale): Archive {
       title: local('Yu Youhan and His Mountains', '余友涵和他的山'),
       author: local('Zhao Chuan', '赵川'),
       summary: local('In my eyes, one thing particular about Yu Youhan, who already achieved a lot in Chinese contemporary art history, is that Yu still endeavors to find the most appropriate expression mode to face the vicissitudes around the world.', '在我看来，余友涵的独特之处，在于他已在中国当代艺术史上取得诸多成就，依然在寻找最恰当的表达方式来面对周遭世界的变迁。'),
+      images: [],
+    },
+    {
+      type: 'article', slug: 'edward-lucie-smith-excerpt', category: 'literature', date: '',
+      title: local('Edward Lucie-Smith on Yu Youhan', '爱德华·露西-史密斯论余友涵'),
+      author: local('Edward Lucie-Smith', '爱德华·露西-史密斯'),
+      summary: local(
+        'When the story of the development of art in China since the end of the Cultural Revolution in 1976 is at last told in detail, Yu Youhan will occupy a central role in the narrative. There are, I think, several aspects of the explosive development of Chinese art during the past twenty-five years which are still very little understood in the West, and perhaps not fully understood within China itself.',
+        '当人们终于详述自 1976 年文化大革命结束以来中国艺术的发展历程时，余友涵将在这段叙述中占据核心位置。我认为，中国艺术过去二十五年间迅猛发展的几个方面，西方至今仍鲜有了解，即使在中国或许也还没有得到充分理解。',
+      ),
+      images: [],
+    },
+    {
+      type: 'article', slug: 'maximilian-leopold-langefeld-excerpt', category: 'literature', date: '',
+      title: local('Maximilian Leopold Langefeld on political Pop', '马克西米利安·利奥波德·朗格费尔德论政治波普'),
+      author: local('Maximilian Leopold Langefeld', '马克西米利安·利奥波德·朗格费尔德'),
+      summary: local(
+        '…the artist gives birth to a contemporary form of history painting, or rather an anti-history painting, in the style of Political Pop that refashions the cultural memory of China’s past.',
+        '……艺术家以政治波普的方式创造出一种当代历史画，或者说反历史画，重塑了人们对中国往昔的文化记忆。',
+      ),
       images: [],
     },
     {
@@ -116,8 +143,15 @@ export function prototypeArchive(locale: Locale): Archive {
   return {
     entries,
     featured: 'circle',
+    featuredWorks: ['figure-study', 'ink-figure-study', 'figure', 'figure-collage', 'circle', 'dark-abstraction',
+      'multicolored-abstraction', 'circle-study', 'gold', 'village', 'hillside-landscape', 'street', 'landscape', 'orchard'],
+    featuredPortrait: image('studio-portrait', local('Yu Youhan studio portrait', '余友涵工作室照片')),
     featuredExhibitions: ['early-experience-and-last-style'],
-    featuredQuotes: ['yu-youhan-and-his-mountains', 'early-experience-exhibition-note'],
+    featuredQuotes: ['edward-lucie-smith-excerpt', 'maximilian-leopold-langefeld-excerpt'],
+    homeIntro: local(
+      'Graduated from Beijing Central Institute of Art and Design. From 1973 to 2003, he taught at Shanghai Institute of Art and Design. Before his death, he lived and worked in Shanghai. Yu Youhan is one of the first batch of contemporary Chinese artists to gain international recognition after the reform and opening up. He was a representative artist of abstract art and political pop art during the avant-garde art movement in China in the 1980s and 1990s.',
+      '毕业于北京中央工艺美术学院。1973 年至 2003 年，他在上海工艺美术学校任教，此后在上海生活和创作。余友涵是改革开放后最早获得国际关注的中国当代艺术家之一，也是中国二十世纪八九十年代前卫艺术运动中抽象艺术与政治波普的代表人物。',
+    ),
     intro: local(
       'Yu Youhan (1943–2023) was a Shanghai artist whose work moved between landscape, abstraction and political Pop.',
       '余友涵（1943–2023）是上海艺术家，创作横跨风景、抽象与政治波普。',

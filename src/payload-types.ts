@@ -811,6 +811,8 @@ export interface HomePage {
   id: number;
   introduction?: string | null;
   featuredArtwork?: (number | null) | Artwork;
+  featuredWorks?: (number | Artwork)[] | null;
+  featuredPortrait?: (number | null) | Media;
   featuredExhibitions?: (number | Exhibition)[] | null;
   quotes?: (number | Article)[] | null;
   updatedAt?: string | null;
@@ -875,6 +877,8 @@ export interface SiteSetting {
 export interface HomePageSelect<T extends boolean = true> {
   introduction?: T;
   featuredArtwork?: T;
+  featuredWorks?: T;
+  featuredPortrait?: T;
   featuredExhibitions?: T;
   quotes?: T;
   updatedAt?: T;

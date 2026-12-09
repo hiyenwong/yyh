@@ -22,4 +22,4 @@ a { color: inherit; }
 .site-footer a { text-decoration: none; }
 .site-footer a:hover { text-decoration: underline; }
 .archive:has([data-archive-page="works"]) > header { border-bottom: 0; }
-.archive:has([data-archive-page="home"]) > .site-footer { margin-top: 3rem; }
+.archive:has([data-home-section="studio"]) > .site-footer { display: none; }

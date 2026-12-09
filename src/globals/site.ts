@@ -9,6 +9,8 @@ export const HomePage: GlobalConfig = {
   fields: [
     { name: 'introduction', type: 'textarea', localized: true },
     { name: 'featuredArtwork', type: 'relationship', relationTo: 'artworks', filterOptions: { _status: { equals: 'published' } } },
+    { name: 'featuredWorks', type: 'relationship', relationTo: 'artworks', hasMany: true, filterOptions: { _status: { equals: 'published' } } },
+    { name: 'featuredPortrait', type: 'upload', relationTo: 'media' },
     { name: 'featuredExhibitions', type: 'relationship', relationTo: 'exhibitions', hasMany: true, filterOptions: { _status: { equals: 'published' } } },
     { name: 'quotes', type: 'relationship', relationTo: 'articles', hasMany: true, filterOptions: { _status: { equals: 'published' } } },
   ],

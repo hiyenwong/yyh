@@ -69,6 +69,7 @@ async function payloadArchive(locale: Locale): Promise<Archive> {
       type: 'exhibition', slug: item.slug, title: item.title, date: item.startDate?.slice(0, 10) ?? '',
       summary: item.summary ?? undefined, body: item.body, images: images(item.poster, ...(item.gallery ?? [])),
       details: compact([item.venue, item.city, item.country, item.curators, item.endDate?.slice(0, 10)]),
+      location: compact([item.venue, compact([item.city, item.country]).join(locale === 'zh' ? '，' : ', ')]),
       related: publishedSlugs(item.artworks),
     })),
     ...articles.docs.map((item): ArchiveEntry => ({
@@ -95,6 +96,7 @@ async function payloadArchive(locale: Locale): Promise<Archive> {
     entries,
     terms: { genre: terms('genre'), medium: terms('medium'), support: terms('support') },
     intro: home.introduction ?? undefined, featured: publishedSlugs([home.featuredArtwork ?? 0])[0],
+    featuredWorks: publishedSlugs(home.featuredWorks), featuredPortrait: images(home.featuredPortrait)[0],
     featuredExhibitions: publishedSlugs(home.featuredExhibitions), featuredQuotes: publishedSlugs(home.quotes),
     aboutTitle: about.title ?? undefined, biography: about.biography, portrait: images(about.portrait)[0],
     aboutPhotos: images(...(about.photos ?? [])), studioLogo: images(site.studioLogo)[0], quote: about.quote ?? undefined,

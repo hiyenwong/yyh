@@ -81,5 +81,26 @@ async function writeEditorial(cms: Payload, req: PayloadRequest) {
       }
     }
   }
-  return { events, articleLocales, publisherLocales }
+  const { docs: [exhibition] } = await cms.find({
+    req, collection: 'exhibitions', where: { slug: { equals: 'early-experience-and-last-style' } }, limit: 1, depth: 0,
+  })
+  let locationLocales = 0
+  if (exhibition?._status === 'published') {
+    const latest = await cms.findByID({ req, collection: 'exhibitions', id: exhibition.id, draft: true, depth: 0 })
+    if (latest._status === 'published') {
+      const locations = { en: { city: 'Shenzhen', country: 'China' }, zh: { city: '深圳', country: '中国' } }
+      for (const locale of locales) {
+        const doc = await cms.findByID({ req, collection: 'exhibitions', id: exhibition.id, locale, ...noFallback })
+        if (doc.city && doc.country) continue
+        await cms.update({ req, collection: 'exhibitions', id: exhibition.id, locale, draft: true, data: {
+          city: doc.city || locations[locale].city, country: doc.country || locations[locale].country,
+        } })
+        locationLocales++
+      }
+      if (locationLocales) {
+        await cms.update({ req, collection: 'exhibitions', id: exhibition.id, locale: 'en', data: { _status: 'published' } })
+      }
+    }
+  }
+  return { events, articleLocales, publisherLocales, locationLocales }
 }

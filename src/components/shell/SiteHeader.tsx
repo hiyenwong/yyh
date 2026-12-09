@@ -2,13 +2,28 @@
 
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
+import { Suspense } from 'react'
 import type { Locale } from '../../i18n/locale'
 import styles from './shell.module.css'
 
 export function SiteHeader({ locale }: { locale: Locale }) {
+  const chinese = locale === 'zh'
+  return <header className={styles.header}>
+    <Link href={`/${locale}`} className={styles.wordmark}>{chinese ? '余友涵档案' : 'YU YOUHAN ARCHIVE'}</Link>
+    <Suspense fallback={<Navigation locale={locale} pathname={`/${locale}`} query="" />}>
+      <CurrentNavigation locale={locale} />
+    </Suspense>
+  </header>
+}
+
+function CurrentNavigation({ locale }: { locale: Locale }) {
   const pathname = usePathname()
-  const params = useSearchParams()
-  const query = params.toString()
+  const query = useSearchParams().toString()
+  return <Navigation locale={locale} pathname={pathname} query={query} />
+}
+
+function Navigation({ locale, pathname, query }: { locale: Locale; pathname: string; query: string }) {
+  const params = new URLSearchParams(query)
   const chinese = locale === 'zh'
   const root = `/${locale}`
   const translated = `/${chinese ? 'en' : 'zh'}${pathname.slice(root.length)}${query ? `?${query}` : ''}`
@@ -21,9 +36,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
   ]
 
   return (
-    <header className={styles.header}>
-      <Link href={root} className={styles.wordmark}>{chinese ? '余友涵档案' : 'YU YOUHAN ARCHIVE'}</Link>
-      <div className={styles.navigation}>
+    <div className={styles.navigation}>
         <nav aria-label={chinese ? '主导航' : 'Main navigation'}>
           {links.map(([href, label]) => {
             const [path, filter] = href.split('?')
@@ -38,7 +51,6 @@ export function SiteHeader({ locale }: { locale: Locale }) {
           <Link className={styles.searchIcon} href={`${root}/search`} aria-label={chinese ? '搜索' : 'Search'} />
           <Link href={translated} lang={chinese ? 'en' : 'zh-Hans'}>{chinese ? 'EN' : '中文'}</Link>
         </div>
-      </div>
-    </header>
+    </div>
   )
 }

@@ -96,6 +96,9 @@ it('loads the design sample through Payload and preserves editorial changes when
   ]))
   expect(archive.studioLogo?.url).toContain('/api/media/file/')
   expect(archive.aboutPhotos).toHaveLength(2)
+  expect(archive.featuredWorks?.slice(0, 4)).toEqual(['figure-study', 'ink-figure-study', 'figure', 'figure-collage'])
+  expect(archive.featuredPortrait?.alt).toBe('余友涵工作室照片')
+  expect(archive.featuredQuotes).toEqual(['edward-lucie-smith-excerpt', 'maximilian-leopold-langefeld-excerpt'])
   const work = await cms.find({ collection: 'artworks', where: { slug: { equals: 'circle' } }, limit: 1 })
   const item = work.docs[0]
   expect(item).toBeDefined()
@@ -105,8 +108,8 @@ it('loads the design sample through Payload and preserves editorial changes when
   expect(await importLocalDesign(cms)).toBe(0)
   expect((await getArchive('zh')).entries.find((entry) => entry.slug === 'circle')?.title).toBe('已修改的作品')
   const { importDesignEditorial } = await import('../../../scripts/lib/import-design-editorial')
-  expect(await importDesignEditorial(cms)).toEqual({ events: 6, articleLocales: 2, publisherLocales: 2 })
-  expect(await importDesignEditorial(cms)).toEqual({ events: 0, articleLocales: 0, publisherLocales: 0 })
+  expect(await importDesignEditorial(cms)).toEqual({ events: 6, articleLocales: 2, publisherLocales: 2, locationLocales: 2 })
+  expect(await importDesignEditorial(cms)).toEqual({ events: 0, articleLocales: 0, publisherLocales: 0, locationLocales: 0 })
   const published = await getArchive('zh')
   expect(published.entries).toEqual(expect.arrayContaining([
     expect.objectContaining({ slug: 'huaiyin-1962', date: '1962', title: '在淮阴服役' }),
@@ -115,5 +118,6 @@ it('loads the design sample through Payload and preserves editorial changes when
       body: { root: expect.objectContaining({ children: expect.arrayContaining([expect.objectContaining({ type: 'paragraph' })]) }) },
     }),
     expect.objectContaining({ slug: 'exhibition-catalogue', details: ['上海人民美术出版社'] }),
+    expect.objectContaining({ slug: 'early-experience-and-last-style', location: ['深圳美术馆', '深圳，中国'] }),
   ]))
 }, 40_000)

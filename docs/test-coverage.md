@@ -9,7 +9,7 @@ pnpm test
 
 | 功能 | 自动用例 |
 | --- | --- |
-| 导航、首页、中英文、地址切换、自定义 404 | 公开站的 `shell`、`metadata`、`works`，后台的 `archive-flows`、`publishing` |
+| 导航、首页、中英文、地址切换、自定义 404 | 公开站的 `home`、`shell`、`metadata`、`works`，后台的 `archive-flows`、`publishing` |
 | 作品的题材、年代、媒介、基底、尺寸、排序、分页和空结果 | 单元测试 `queries`，公开站的 `works`，真实数据库用例 `catalogue` |
 | 作品详情、前后件、键盘、关闭、列表查询和滚动恢复 | 公开站的 `works`、`design`，真实数据库用例 `catalogue`、`publishing` |
 | 年表聚合、年代和类型、新闻与文献、展开收起、空结果 | 单元测试 `queries`，公开站的 `editorial`，真实数据库用例 `catalogue`、`archive-flows` |

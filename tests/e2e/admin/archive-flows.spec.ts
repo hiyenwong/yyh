@@ -69,6 +69,8 @@ test('publishes exhibition, article, publication and biography records from the 
 
 test('applies CMS site settings, About content and featured relationships to public pages', async ({ cms, page, request, baseURL }) => {
   const poster = await cms.upload('featured-archive-poster.webp', 'Featured archive poster')
+  const work = await cms.publish('artworks', { title: 'Homepage curated artwork', images: [poster] }, '首页精选作品')
+  await cms.publish('artworks', { title: 'Unselected homepage artwork', images: [poster] }, '未精选的首页作品')
   const exhibition = await cms.publish('exhibitions', {
     title: 'Featured archive exhibition', startDate: '2073-01-01', poster,
   }, '精选档案展览')
@@ -76,7 +78,7 @@ test('applies CMS site settings, About content and featured relationships to pub
     title: 'Featured archive essay', summary: 'A quote selected in the CMS.',
   }, '精选档案文章')
   const home = await cms.request.post('/api/globals/homePage?locale=en', {
-    headers: cms.headers, data: { featuredExhibitions: [exhibition], quotes: [article] },
+    headers: cms.headers, data: { featuredArtwork: work, featuredWorks: [work], featuredPortrait: poster, featuredExhibitions: [exhibition], quotes: [article] },
   })
   expect(home.ok(), await home.text()).toBeTruthy()
   const about = await cms.request.post('/api/globals/aboutPage?locale=zh', {
@@ -100,8 +102,13 @@ test('applies CMS site settings, About content and featured relationships to pub
   await page.context().clearCookies()
 
   await page.goto('/en')
+  const hero = page.getByRole('region', { name: 'Artist and featured work' })
+  await expect(hero.getByRole('link', { name: /Homepage curated artwork/ })).toHaveAttribute('href', '/en/works/homepage-curated-artwork')
+  const selectedWorks = page.getByRole('region', { name: 'Works', exact: true })
+  await expect(selectedWorks.getByRole('link', { name: /Homepage curated artwork/ })).toBeVisible()
+  await expect(selectedWorks.getByRole('link', { name: /Unselected homepage artwork/ })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /Featured archive exhibition/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Featured archive essay/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /A quote selected in the CMS/ }).first()).toHaveAttribute('href', '/en/articles/featured-archive-essay')
   await expect(page.getByText('A quote selected in the CMS.', { exact: true }).first()).toBeVisible()
   await page.goto('/zh/about')
   await expect(page.getByRole('heading', { name: '档案馆简介' })).toBeVisible()

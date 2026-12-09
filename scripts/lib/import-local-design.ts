@@ -155,22 +155,35 @@ export async function importLocalDesign(cms: Payload) {
     return id === undefined ? [] : [id]
   })
   const portrait = en.portrait && zh.portrait && await saveImage(en.portrait, zh.portrait)
+  const featuredPortrait = en.featuredPortrait && zh.featuredPortrait && await saveImage(en.featuredPortrait, zh.featuredPortrait)
   const photos: number[] = []
   for (const [index, image] of (en.aboutPhotos ?? []).entries()) {
     photos.push(await saveImage(image, zh.aboutPhotos?.[index] ?? image))
   }
   const logo = en.studioLogo && zh.studioLogo && await saveImage(en.studioLogo, zh.studioLogo)
 
+  const home = await cms.findGlobal({ slug: 'homePage', depth: 0 })
+  const previousQuotes = idsFor(['yu-youhan-and-his-mountains', 'early-experience-exhibition-note'])
+  const existingQuotes = home.quotes ?? []
+  const defaultQuotes = !existingQuotes.length || (existingQuotes.length === previousQuotes.length &&
+    existingQuotes.every((id, index) => id === previousQuotes[index]))
+  if (!home.featuredArtwork || !home.featuredWorks?.length || !home.featuredPortrait || !home.featuredExhibitions?.length || defaultQuotes) {
+    await cms.updateGlobal({ slug: 'homePage', data: {
+      featuredArtwork: home.featuredArtwork ?? entryIds.get(en.featured ?? ''),
+      featuredWorks: home.featuredWorks?.length ? home.featuredWorks : idsFor(en.featuredWorks),
+      featuredPortrait: home.featuredPortrait ?? featuredPortrait,
+      featuredExhibitions: home.featuredExhibitions?.length ? home.featuredExhibitions : idsFor(en.featuredExhibitions),
+      quotes: defaultQuotes ? idsFor(en.featuredQuotes) : existingQuotes,
+    } })
+  }
+
   for (const [locale, info] of [['en', en], ['zh', zh]] as const) {
     const query = { locale, fallbackLocale: false, depth: 0 } as const
-    const home = await cms.findGlobal({ slug: 'homePage', ...query })
-    if (home.introduction == null) {
+    const localizedHome = await cms.findGlobal({ slug: 'homePage', ...query })
+    if (localizedHome.introduction == null || localizedHome.introduction === info.bioText) {
       await cms.updateGlobal({
         slug: 'homePage', locale, data: {
-          introduction: info.bioText ?? info.intro,
-          featuredArtwork: home.featuredArtwork ?? entryIds.get(en.featured ?? ''),
-          featuredExhibitions: home.featuredExhibitions?.length ? home.featuredExhibitions : idsFor(en.featuredExhibitions),
-          quotes: home.quotes?.length ? home.quotes : idsFor(en.featuredQuotes),
+          introduction: info.homeIntro ?? info.intro,
         },
       })
     }

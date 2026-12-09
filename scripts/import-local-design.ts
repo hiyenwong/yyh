@@ -17,7 +17,7 @@ try {
   await cms.db.migrate()
   const created = await importLocalDesign(cms)
   const editorial = await importDesignEditorial(cms)
-  process.stdout.write(`Added ${created} local sample records, ${editorial.events} timeline events, ${editorial.articleLocales} article bodies and ${editorial.publisherLocales} publisher translations.\n`)
+  process.stdout.write(`Added ${created} local sample records, ${editorial.events} timeline events, ${editorial.articleLocales} article bodies, ${editorial.publisherLocales} publisher translations and ${editorial.locationLocales} exhibition locations.\n`)
 } finally {
   await cms.destroy()
 }

@@ -8,22 +8,11 @@
 .cardText { padding: .65rem 1rem 1rem; font-size: clamp(.72rem, 1.1vw, 1rem); overflow-wrap: anywhere; }
 .cardText strong { font-weight: 540; }
 .cardText p { margin-block: .45rem 0; color: var(--muted); }
-.hero { display: grid; grid-template-columns: 2fr 1fr; gap: clamp(.6rem, 1.1vw, 1.2rem); align-items: start; margin-block: .85rem clamp(2.5rem, 10vw, 10rem); }
-.heroArt { display: grid; grid-template-columns: 3fr 1fr; align-items: center; min-width: 0; padding: clamp(1.1rem, 6vw, 6rem); gap: 1rem; border-radius: .55rem; background: var(--surface); text-decoration: none; }
-.heroArt:hover span { text-decoration: underline; }
-.heroArt img { width: 100%; height: auto; display: block; }
-.heroArt span { font-size: .82rem; color: var(--muted); }
-.intro { border-radius: .55rem; background: var(--surface); padding: clamp(1rem, 3vw, 2.8rem); }
-.intro p { margin-top: 0; max-width: 36ch; font-family: Georgia, "Songti SC", serif; }
 .section { margin-block: clamp(2rem, 7vw, 6rem); }
 .sectionHeader { display: flex; flex-wrap: wrap; gap: .65rem 1.5rem; align-items: baseline; justify-content: space-between; margin-bottom: 1.2rem; }
 .sectionHeader h1, .sectionHeader h2 { margin: 0; font-weight: 500; line-height: 1.1; font-size: clamp(1.6rem, 4vw, 3.25rem); letter-spacing: -.04em; }
-.labelTile { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 8rem; text-decoration: none; }
-.labelTile strong { font-weight: 500; font-size: clamp(1.1rem, 3.1vw, 2.75rem); letter-spacing: -.045em; }
-.labelTile:hover { text-decoration: underline; }
 @media (max-width: 760px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero { grid-template-columns: 1fr; }
 }
 .contentSection { margin-block: clamp(1.5rem, 3vw, 3rem); }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 1.35rem; margin-block: 1rem 1.4rem; padding: .9rem 1rem; border-radius: .55rem; background: var(--surface); }
@@ -171,42 +160,10 @@
   .detailLead { gap: .55rem; }
 }
 
-.hero[data-archive-page] { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1vw; margin: 1vw 0 clamp(1.65rem, 8vw, 7rem); align-items: start; }
-.hero[data-archive-page] .heroArt { grid-column: 1 / 3; grid-row: 1 / 3; grid-template-columns: 1fr 22%; aspect-ratio: 1.19; padding: 10% 5% 10% 17.5%; gap: 14%; border-radius: .9rem; }
-.hero[data-archive-page] .heroArt img { width: 100%; max-height: 100%; object-fit: contain; }
-.hero[data-archive-page] .heroArt span { font-size: clamp(.68rem, .72vw, .9rem); line-height: 1.3; text-align: center; }
-.hero[data-archive-page] .intro { grid-area: 1 / 3; padding: 12% 5% 7%; border-radius: .9rem; font: clamp(.82rem, 1vw, 1.12rem)/1.31 Georgia, "Songti SC", serif; }
-.hero[data-archive-page] .intro h1 { font-size: 1.07em; margin: 0 0 1em; font-weight: 500; }
-.intro small { font-size: .85em; }
-.hero[data-archive-page] .intro a { display: inline-block; text-decoration: none; color: white; background: #606060; padding: .1em .35em; }
-.heroQuote, .heroReprise { max-width: 26ch; margin: 0; font: clamp(.95rem, 1.35vw, 1.4rem)/1.22 Georgia, "Songti SC", serif; }
-.heroQuote { grid-area: 2 / 3 / 3 / 5; justify-self: center; align-self: center; }
-.heroExcerpt { grid-area: 3 / 3 / 4 / 5; justify-self: end; max-width: 32ch; padding: .7em .85em; margin: 0; background: #646464; color: white; border-radius: .75rem; font: clamp(.95rem, 1.25vw, 1.35rem)/1.4 Georgia, serif; }
-.heroReprise { grid-area: 4 / 1 / 5 / 3; justify-self: center; margin-top: 1.15vw; }
-.genreBand + .genreBand { margin-top: 1vw; }
-.genreBand[data-band="1"] > .labelTile { grid-area: 1 / 3; }
-.genreBand[data-band="2"] > .labelTile { grid-area: 1 / 4; }
-.genreBand .artCard { min-width: 0; border-radius: .9rem; }
-.homeExhibitions > .labelTile { grid-column: 1 / 3; }
-.homeExhibitions > .card:first-of-type { grid-column: span 2; }
-.homeExhibitions > .card { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
-.homeExhibitions > .card .cardImage { grid-column: 2; grid-row: 1; }
-.homeExhibitions > .card .cardText { grid-column: 1; grid-row: 1; }
-.homeLiterature > .labelTile { grid-column: 3 / 5; }
-.homeLiterature > .card { grid-column: span 2; background: #646464; color: white; }
-.homeLiterature > .card p { color: white; }
 .aboutPhoto { grid-column: 2; margin: 0; padding: 4.5vw 3vw; text-align: center; background: var(--surface); border-radius: .85rem; }
 .aboutPhoto img { display: block; max-width: 70%; max-height: 24rem; width: auto; height: auto; margin: 1rem auto 0; }
 .detailImages > :only-child { grid-column: 1 / -1; }
 @media (max-width: 760px) {
-  .hero[data-archive-page] { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; }
-  .hero[data-archive-page] .heroArt { grid-area: auto; grid-column: 1 / -1; }
-  .hero[data-archive-page] .intro, .heroQuote, .heroExcerpt, .heroReprise { grid-area: auto; }
-  .hero[data-archive-page] .intro { padding: 1rem; }
-  .heroQuote { margin: .5rem; }
-  .heroReprise { display: none; }
-  .genreBand[data-band] > .labelTile { grid-area: auto; }
-  .homeLiterature > .labelTile, .homeExhibitions > .labelTile { grid-column: 1 / -1; }
   .aboutPhoto { grid-column: auto; }
 }
 @media (min-width: 761px) {
@@ -221,14 +178,10 @@
 .historyRows [data-timeline-type="publication"] .card { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
 .historyRows [data-timeline-type="exhibition"] .cardImage { grid-area: 1 / 2; }
 .historyRows [data-timeline-type="exhibition"] .cardText { grid-area: 1 / 1; }
-.homeStudio { width: min(46.375vw, 58rem); margin: 17vw auto 3vw; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1vw; }
-.homeStudio a { display: flex; align-items: flex-end; justify-content: center; aspect-ratio: .94; border-radius: .9rem; background: var(--surface); padding: 9% 15%; color: var(--muted); text-decoration: none; }
-.homeStudio img { width: 100%; height: auto; mix-blend-mode: multiply; }
 @media (max-width: 760px) {
   .historyRows [data-timeline-type="exhibition"] .grid,
   .historyRows [data-timeline-type="publication"] .grid,
   .historyRows [data-timeline-type="article"] .grid { grid-template-columns: 1fr; max-width: none; }
-  .homeStudio { width: 78%; margin-top: 3rem; }
 }
 .catalogueYears { display: inline; }
 .catalogueYears a { display: inline-block; border: 1px solid #d0d0cc; border-radius: .3rem; padding: .17rem .35rem; margin: .15rem .25rem .15rem 0; text-decoration: none; }

@@ -3,6 +3,7 @@ import * as migration_20261208_163654_media_taxonomy from './20261208_163654_med
 import * as migration_20261208_163945_artworks from './20261208_163945_artworks';
 import * as migration_20261208_164102_editorial from './20261208_164102_editorial';
 import * as migration_20261209_000034_connect_archive_design from './20261209_000034_connect_archive_design';
+import * as migration_20261209_122801_curate_home_page from './20261209_122801_curate_home_page';
 
 export const migrations = [
   {
@@ -28,6 +29,11 @@ export const migrations = [
   {
     up: migration_20261209_000034_connect_archive_design.up,
     down: migration_20261209_000034_connect_archive_design.down,
-    name: '20261209_000034_connect_archive_design'
+    name: '20261209_000034_connect_archive_design',
+  },
+  {
+    up: migration_20261209_122801_curate_home_page.up,
+    down: migration_20261209_122801_curate_home_page.down,
+    name: '20261209_122801_curate_home_page'
   },
 ];
