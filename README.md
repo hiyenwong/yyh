@@ -49,6 +49,44 @@ On a private application listener, set `TRUST_REVERSE_PROXY=true` when the
 reverse proxy replaces `X-Real-IP` with the client's address on every
 request. With the default setting, requests share the direct traffic quota.
 
+To build and release on the server, put the production variables in
+`.env.production` and run the deploy script from the checkout:
+
+```sh
+./scripts/deploy.sh --pull
+```
+
+The script validates the production environment, installs locked
+dependencies, snapshots an existing SQLite database and media directory into
+`BACKUP_ROOT`, runs `payload migrate`, builds the Next.js bundle, restarts
+the `yyh` service (`SERVICE_MANAGER=auto|systemd|pm2|none`), and polls
+`/api/health`. Use `./scripts/deploy.sh --help` for all flags.
+
+### Automatic updates from GitHub
+
+`.github/workflows/deploy.yml` runs lint, typecheck and the unit/integration
+coverage suite on every pull request and push to `main`. Once a push to `main`
+passes verification, the workflow connects to the server over SSH and runs
+`./scripts/deploy.sh --pull`. Deployments are serialized so two pushes never
+migrate or restart the service at the same time.
+
+One-time setup:
+
+1. On the server, clone the repository into a dedicated deploy checkout (for
+   example `/srv/yyh`), switch it to the release branch and make sure the
+   service account can pull over HTTPS or with a read-only GitHub deploy key.
+2. Create a dedicated SSH key pair for GitHub Actions and add the public key
+   to `~/.ssh/authorized_keys` of the deploy user on the server.
+3. In the GitHub repository, open **Settings → Environments → production**
+   (or **Settings → Secrets and variables → Actions**) and add the secrets:
+   `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH`, `DEPLOY_SSH_KEY` (private key)
+   and `DEPLOY_KNOWN_HOSTS` (from `ssh-keyscan -p 22 <host>`). Optionally set
+   the variable `DEPLOY_PORT` if SSH does not listen on port 22.
+
+If the release branch is not `main`, update `branches` in the workflow file to
+match. You can also trigger a run manually from the **Actions** tab with
+**Run workflow**.
+
 ## Review the connected site locally
 
 Use `http://127.0.0.1:3000/zh` or `/en` for the public site and
