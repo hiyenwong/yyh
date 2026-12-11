@@ -77,11 +77,11 @@ One-time setup:
    service account can pull over HTTPS or with a read-only GitHub deploy key.
 2. Create a dedicated SSH key pair for GitHub Actions and add the public key
    to `~/.ssh/authorized_keys` of the deploy user on the server.
-3. In the GitHub repository, open **Settings → Environments → production**
-   (or **Settings → Secrets and variables → Actions**) and add the secrets:
-   `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH`, `DEPLOY_SSH_KEY` (private key)
-   and `DEPLOY_KNOWN_HOSTS` (from `ssh-keyscan -p 22 <host>`). Optionally set
-   the variable `DEPLOY_PORT` if SSH does not listen on port 22.
+3. In the GitHub repository, open **Settings → Environments → test** (the
+   environment used by the workflow) and add the secrets: `DEPLOY_HOST`,
+   `DEPLOY_USER`, `DEPLOY_PATH`, `DEPLOY_SSH_KEY` (private key), optional
+   `DEPLOY_PORT` (defaults to 22), and optional `DEPLOY_KNOWN_HOSTS` (from
+   `ssh-keyscan -p 22 <host>`; scanned at runtime when omitted).
 
 If the release branch is not `main`, update `branches` in the workflow file to
 match. You can also trigger a run manually from the **Actions** tab with
