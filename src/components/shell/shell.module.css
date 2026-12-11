@@ -1,12 +1,11 @@
 .header { border-bottom: 1px solid var(--line); padding-bottom: .5rem; }
 .wordmark { display: inline-block; font-size: clamp(1.6rem, 3.9vw, 5rem); font-weight: 750; letter-spacing: -.025em; line-height: .98; text-decoration: none; }
-.navigation { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .15rem; max-width: 41.5vw; font-size: clamp(.75rem, 1.35vw, 1.3rem); }
+.navigation { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .15rem; max-width: max(41.5vw, 29rem); font-size: clamp(.75rem, 1.35vw, 1.3rem); }
 .navigation nav, .tools { display: flex; align-items: center; gap: .3rem clamp(.6rem, 1.6vw, 1.65rem); flex-wrap: wrap; }
 .tools { flex-wrap: nowrap; gap: .6rem; }
 .navigation a { color: var(--muted); text-decoration: none; }
 .navigation a:hover, .navigation a[aria-current] { color: var(--ink); }
-.navigation nav a { text-transform: lowercase; }
-.homeLink:not(:focus) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.navigation nav a { text-transform: lowercase; white-space: nowrap; }
 .searchIcon { display: block; width: .8em; height: .8em; border: 1px solid; border-radius: 50%; position: relative; margin-right: .1em; }
 .searchIcon::after { content: ''; position: absolute; width: .32em; border-top: 1px solid; transform: rotate(45deg); right: -.22em; bottom: -.12em; }
 @media (max-width: 760px) { .navigation { max-width: none; flex-wrap: wrap; } }

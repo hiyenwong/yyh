@@ -4,10 +4,16 @@ test('redirects to English and preserves the current route while switching langu
   await page.goto('/?source=test')
   await expect(page).toHaveURL(/\/en\?source=test$/)
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('banner').getByRole('link', { name: 'YU YOUHAN ARCHIVE' })).toHaveAttribute('aria-current', 'page')
+  const nav = page.getByRole('navigation', { name: 'Main navigation' })
+  await expect(nav.getByRole('link')).toHaveCount(4)
+  await expect(nav.getByRole('link', { name: 'Biography' })).toHaveAttribute('href', '/en/timeline')
+  await expect(nav.getByRole('link', { name: 'About' })).toHaveAttribute('href', '/en/about')
   await page.getByRole('link', { name: '中文' }).click()
   await expect(page).toHaveURL(/\/zh\?source=test$/)
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans')
+  await expect(page.getByRole('navigation', { name: '主导航' }).getByRole('link')).toHaveCount(4)
+  await expect(page.getByRole('banner').getByRole('link', { name: '余友涵档案' })).toHaveAttribute('aria-current', 'page')
 })
 
 test('rejects unknown locales and keeps navigation usable at 320 pixels', async ({ page, browserName }) => {

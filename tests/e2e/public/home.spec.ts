@@ -34,7 +34,9 @@ test('renders the MoDao homepage composition and its published navigation target
   const literature = home.getByRole('region', { name: 'Literature', exact: true })
   await expect(literature.getByRole('link', { name: /Edward Lucie-Smith/ }).first()).toHaveAttribute('href', '/en/articles/edward-lucie-smith-excerpt')
   await expect(literature.getByRole('link', { name: /Maximilian Leopold Langefeld/ }).first()).toBeVisible()
-  await expect(home.getByRole('region', { name: 'Studio', exact: true }).getByRole('img')).toBeVisible()
+  const studioLogo = home.getByRole('region', { name: 'Studio', exact: true }).getByRole('img', { name: 'Yu Youhan Studio' })
+  await studioLogo.scrollIntoViewIfNeeded()
+  await expect.poll(() => studioLogo.evaluate((image) => image instanceof HTMLImageElement && image.naturalWidth)).toBeGreaterThan(0)
 
   await page.getByRole('link', { name: '中文', exact: true }).click()
   await expect(page).toHaveURL(/\/zh$/)
