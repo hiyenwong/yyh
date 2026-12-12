@@ -21,8 +21,8 @@ if (!secret || secret.length < 32) throw new Error('PAYLOAD_SECRET must contain 
 if (!previewSecret || previewSecret.length < 32) throw new Error('PREVIEW_SECRET must contain at least 32 characters')
 
 const siteUrl = new URL(process.env.SITE_URL ?? 'http://localhost:3000')
-if (!['https:', 'http:'].includes(siteUrl.protocol) || siteUrl.href !== siteUrl.origin + '/') {
-  throw new Error('SITE_URL must be an HTTP or HTTPS origin')
+if (!['https:', 'http:'].includes(siteUrl.protocol) || siteUrl.search || siteUrl.hash || (siteUrl.pathname !== '/' && siteUrl.pathname.endsWith('/'))) {
+  throw new Error('SITE_URL must be an HTTP or HTTPS origin with an optional base path')
 }
 const isIpAddress = /^\d{1,3}(\.\d{1,3}){3}$/.test(siteUrl.hostname)
   || siteUrl.hostname === 'localhost'

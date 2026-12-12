@@ -3,17 +3,19 @@ import type { Locale } from '../../i18n/locale'
 import type { Artwork, Media, TaxonomyTerm } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
 import type { Archive, ArchiveEntry, ArchiveImage } from './types'
-import { siteOrigin } from './metadata'
+import { siteBasePath, siteOrigin } from './metadata'
 import { prototypeArchive } from './prototype'
 
 export function images(...values: (number | Media | null | undefined)[]): ArchiveImage[] {
   return values.flatMap((value) => {
     if (!value || typeof value === 'number' || !value.url || !value.width || !value.height) return []
     const origin = siteOrigin()
+    const basePath = siteBasePath()
     const url = new URL(value.sizes?.detail?.url ?? value.url, origin)
-    if (url.origin !== origin || !url.pathname.startsWith('/api/media/file/')) return []
+    const mediaPath = basePath && url.pathname.startsWith(`${basePath}/`) ? url.pathname.slice(basePath.length) : url.pathname
+    if (url.origin !== origin || !mediaPath.startsWith('/api/media/file/')) return []
     return [{
-      url: url.pathname, alt: value.alt ?? '',
+      url: `${basePath}${mediaPath}`, alt: value.alt ?? '',
       width: value.sizes?.detail?.width ?? value.width,
       height: value.sizes?.detail?.height ?? value.height,
       credit: value.credit, section: value.gallerySection ?? undefined,

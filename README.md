@@ -42,9 +42,11 @@ the restored files before switching the live service to them.
 ## Production traffic
 
 Set `APP_ENV=production`, `CONTENT_SOURCE=payload` and an HTTPS `SITE_URL`
-(or an `http://` IP address when the server has no domain). With a domain,
-run a single application process behind a TLS reverse proxy and keep the
-database and media on a persistent volume.
+(or an `http://` IP address when the server has no domain). A path on
+`SITE_URL` such as `http://203.0.113.10/yyh` serves the site, admin and API
+under that subpath via Next.js `basePath`. With a domain, run a single
+application process behind a TLS reverse proxy and keep the database and
+media on a persistent volume.
 
 On a private application listener, set `TRUST_REVERSE_PROXY=true` when the
 reverse proxy replaces `X-Real-IP` with the client's address on every

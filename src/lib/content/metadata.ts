@@ -6,9 +6,15 @@ export function siteOrigin(): string {
   return new URL(process.env.SITE_URL ?? 'http://localhost:3000').origin
 }
 
+export function siteBasePath(): string {
+  const { pathname } = new URL(process.env.SITE_URL ?? 'http://localhost:3000')
+  return pathname === '/' ? '' : pathname.replace(/\/+$/, '')
+}
+
 export function pageMetadata(locale: Locale, path: string, title: string, description?: string, entry?: ArchiveEntry): Metadata {
   const origin = siteOrigin()
-  const url = (language: Locale) => `${origin}/${language}${path}`
+  const basePath = siteBasePath()
+  const url = (language: Locale) => `${origin}${basePath}/${language}${path}`
   const image = entry?.images[0]
   return {
     title: `${title} | ${locale === 'zh' ? '余友涵档案' : 'Yu Youhan Archive'}`,

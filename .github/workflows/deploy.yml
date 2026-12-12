@@ -83,4 +83,4 @@ jobs:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
           ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_PATH' && git fetch origin && ./scripts/deploy.sh --pull"
+            "cd '$DEPLOY_PATH' && git pull --ff-only && ./scripts/deploy.sh --pull"
