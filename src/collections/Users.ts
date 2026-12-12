@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { adminLabel, adminOption } from '../i18n/admin'
 import { isAdmin } from '../access/isAdmin'
 import { isAuthenticated } from '../access/isAuthenticated'
+import { sameOriginCookieStrategy } from '../lib/payload/same-origin-cookie'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -14,6 +15,7 @@ export const Users: CollectionConfig = {
       sameSite: 'Lax',
       secure: process.env.APP_ENV === 'production' && (process.env.SITE_URL ?? '').startsWith('https:'),
     },
+    strategies: [sameOriginCookieStrategy],
   },
   access: {
     admin: isAuthenticated,
