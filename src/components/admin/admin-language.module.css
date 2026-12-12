@@ -1,9 +1,13 @@
 .selector {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: .4rem .65rem;
-  margin-block: .35rem;
+  gap: .5rem;
+  margin: 0;
+  white-space: nowrap;
+}
+.label {
+  flex-shrink: 0;
 }
 .selector select {
   font: inherit;
@@ -12,4 +16,18 @@
   border: 1px solid var(--theme-elevation-250);
   border-radius: 4px;
   padding: .28rem .45rem;
+}
+
+@media (max-width: 1600px) {
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
 }
