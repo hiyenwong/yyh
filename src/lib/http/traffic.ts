@@ -19,6 +19,7 @@ export class MinuteBudget {
 }
 
 export function publicCsp(nonce: string): string {
+  const upgradeInsecure = (process.env.SITE_URL ?? '').startsWith('https:')
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
@@ -29,6 +30,6 @@ export function publicCsp(nonce: string): string {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    'upgrade-insecure-requests',
+    ...(upgradeInsecure ? ['upgrade-insecure-requests'] : []),
   ].join(';')
 }
