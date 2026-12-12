@@ -9,4 +9,6 @@ export function generateMetadata({ params, searchParams }: RouteProps) {
   return generatePageMetadata({ config, params, searchParams })
 }
 
-export default RootPage
+export default async function AdminPage(props: RouteProps) {
+  return RootPage({ ...props, config, importMap })
+}
