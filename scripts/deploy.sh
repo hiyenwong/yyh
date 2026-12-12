@@ -99,7 +99,10 @@ NODE_VERSION="$(pnpm exec node -p 'process.versions.node')"
 
 [[ "$APP_ENV" == "production" ]] || die "APP_ENV must be production"
 [[ "$CONTENT_SOURCE" == "payload" ]] || die "CONTENT_SOURCE must be payload in production"
-[[ "${SITE_URL:-}" == https://* ]] || die "SITE_URL must be an HTTPS origin (e.g. https://example.com)"
+if [[ "${SITE_URL:-}" != https://* ]]; then
+  [[ "${SITE_URL:-}" =~ ^http://([0-9]{1,3}\.){3}[0-9]{1,3}(/|$) ]] \
+    || die "SITE_URL must use HTTPS, or an IP address such as http://203.0.113.10"
+fi
 PAYLOAD_SECRET="${PAYLOAD_SECRET:-}"
 PREVIEW_SECRET="${PREVIEW_SECRET:-}"
 [[ "${#PAYLOAD_SECRET}" -ge 32 ]] || die "PAYLOAD_SECRET must contain at least 32 characters"

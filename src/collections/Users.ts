@@ -10,7 +10,10 @@ export const Users: CollectionConfig = {
   auth: {
     maxLoginAttempts: 5,
     lockTime: 900_000,
-    cookies: { sameSite: 'Lax', secure: process.env.APP_ENV === 'production' },
+    cookies: {
+      sameSite: 'Lax',
+      secure: process.env.APP_ENV === 'production' && (process.env.SITE_URL ?? '').startsWith('https:'),
+    },
   },
   access: {
     admin: isAuthenticated,

@@ -41,8 +41,9 @@ the restored files before switching the live service to them.
 
 ## Production traffic
 
-Set `APP_ENV=production`, `CONTENT_SOURCE=payload` and an HTTPS `SITE_URL`.
-Run a single application process behind a TLS reverse proxy and keep the
+Set `APP_ENV=production`, `CONTENT_SOURCE=payload` and an HTTPS `SITE_URL`
+(or an `http://` IP address when the server has no domain). With a domain,
+run a single application process behind a TLS reverse proxy and keep the
 database and media on a persistent volume.
 
 On a private application listener, set `TRUST_REVERSE_PROXY=true` when the
