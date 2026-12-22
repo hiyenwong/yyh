@@ -1,14 +1,11 @@
 import { withPayload } from '@payloadcms/next/withPayload'
 import type { NextConfig } from 'next'
-import packageInfo from './package.json' with { type: 'json' }
-import { shortCommit } from './src/lib/release'
 
 const siteUrl = process.env.SITE_URL ? new URL(process.env.SITE_URL) : null
 const basePath = process.env.BASE_PATH ?? (siteUrl && siteUrl.pathname !== '/' ? siteUrl.pathname.replace(/\/+$/, '') : '')
 
 const config: NextConfig = {
   ...(basePath ? { basePath } : {}),
-  env: { SITE_VERSION: packageInfo.version, SITE_COMMIT: shortCommit(process.cwd()) },
   images: { imageSizes: [32, 48, 64, 96, 128, 256, 384, 480], deviceSizes: [640, 704, 750, 828, 1080, 1200, 1920, 2048, 3840] },
   async headers() {
     return [{

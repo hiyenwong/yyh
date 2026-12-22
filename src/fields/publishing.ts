@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { Access, CollectionBeforeChangeHook, CollectionBeforeValidateHook, CollectionSlug, Field, PayloadRequest, TextFieldSingleValidation } from 'payload'
-import { isolateObjectProperty, ValidationError } from 'payload'
+import type { Access, CollectionBeforeChangeHook, CollectionBeforeValidateHook, Field, PayloadRequest, TextFieldSingleValidation } from 'payload'
+import { ValidationError } from 'payload'
 import { adminLabel, adminMessage } from '../i18n/admin'
 import { normalizeSlug } from '../lib/content/slug'
 
@@ -33,20 +33,14 @@ export function failField(req: PayloadRequest, path: string, message: string): n
   throw new ValidationError({ errors: [{ path, message }] }, req.t)
 }
 
-// A nested query sets the locale on the request it receives. Sharing the original
-// request would make Payload discard the text submitted in the current language.
-export function findSavedLocales(req: PayloadRequest, collection: CollectionSlug, id: number | string) {
-  return req.payload.findByID({
-    collection, id, locale: 'all', fallbackLocale: false, draft: true, depth: 0,
-    req: isolateObjectProperty(req, ['locale', 'fallbackLocale']),
-  })
-}
-
 export const requireBilingualTitle: CollectionBeforeChangeHook = async ({
   collection, data, originalDoc, req,
 }) => {
   if (data._status !== 'published') return data
-  const previous = originalDoc && await findSavedLocales(req, collection.slug, originalDoc.id)
+  const previous = originalDoc && await req.payload.findByID({
+    collection: collection.slug, id: originalDoc.id, locale: 'all',
+    fallbackLocale: false, draft: true, depth: 0, req,
+  })
   const submitted = data.title
   const current = req.locale ?? 'en'
   for (const locale of ['en', 'zh']) {
