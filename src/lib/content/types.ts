@@ -24,6 +24,7 @@ export type ArchiveEntry = {
   related?: string[]
   contents?: string
 }
+export type ArchiveQuote = { key: string; text: string; author?: string; href?: string }
 export type Archive = {
   entries: ArchiveEntry[]
   intro?: string
@@ -41,7 +42,7 @@ export type Archive = {
   featuredWorks?: string[]
   featuredPortrait?: ArchiveImage
   featuredExhibitions?: string[]
-  featuredQuotes?: string[]
+  featuredQuotes?: ArchiveQuote[]
   terms: Record<'genre' | 'medium' | 'support', { name: string; slug: string }[]>
 }
 

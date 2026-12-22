@@ -1,5 +1,5 @@
 import type { Locale } from '../../i18n/locale'
-import type { Archive, ArchiveEntry, ArchiveImage } from './types'
+import { entryHref, type Archive, type ArchiveEntry, type ArchiveImage } from './types'
 
 const dimensions = {
   'studio-logo': [310, 106],
@@ -147,7 +147,12 @@ export function prototypeArchive(locale: Locale): Archive {
       'multicolored-abstraction', 'circle-study', 'gold', 'village', 'hillside-landscape', 'street', 'landscape', 'orchard'],
     featuredPortrait: image('studio-portrait', local('Yu Youhan studio portrait', '余友涵工作室照片')),
     featuredExhibitions: ['early-experience-and-last-style'],
-    featuredQuotes: ['edward-lucie-smith-excerpt', 'maximilian-leopold-langefeld-excerpt'],
+    featuredQuotes: ['edward-lucie-smith-excerpt', 'maximilian-leopold-langefeld-excerpt'].flatMap((slug) => {
+      const article = entries.find((entry) => entry.type === 'article' && entry.slug === slug)
+      return article?.summary
+        ? [{ key: slug, text: article.summary, author: article.author, href: entryHref(locale, article) }]
+        : []
+    }),
     homeIntro: local(
       'Graduated from Beijing Central Institute of Art and Design. From 1973 to 2003, he taught at Shanghai Institute of Art and Design. Before his death, he lived and worked in Shanghai. Yu Youhan is one of the first batch of contemporary Chinese artists to gain international recognition after the reform and opening up. He was a representative artist of abstract art and political pop art during the avant-garde art movement in China in the 1980s and 1990s.',
       '毕业于北京中央工艺美术学院。1973 年至 2003 年，他在上海工艺美术学校任教，此后在上海生活和创作。余友涵是改革开放后最早获得国际关注的中国当代艺术家之一，也是中国二十世纪八九十年代前卫艺术运动中抽象艺术与政治波普的代表人物。',

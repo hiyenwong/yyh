@@ -31,12 +31,22 @@ test('publishing makes bilingual catalogue content visible without exposing the 
   const published = await request.patch(endpoint + '?locale=en', { headers, data: { _status: 'published' } })
   expect(published.ok(), await published.text()).toBeTruthy()
   const home = await request.post('/api/globals/homePage?locale=en', {
-    headers, data: { introduction: 'Updated from the CMS', featuredArtwork: work.id },
+    headers, data: { introduction: 'Updated from the CMS', featuredArtwork: work.id, _status: 'published' },
   })
   expect(home.ok(), await home.text()).toBeTruthy()
   await page.goto('/en')
   await expect(page.getByText('Updated from the CMS').first()).toBeVisible()
   await expect(page.getByRole('link', { name: /Archive publication check/ }).first()).toBeVisible()
+  const homeDraft = await request.post('/api/globals/homePage?locale=en&draft=true', {
+    headers, data: { introduction: 'Home page still in draft', _status: 'draft' },
+  })
+  expect(homeDraft.ok(), await homeDraft.text()).toBeTruthy()
+  await page.reload()
+  await expect(page.getByText('Updated from the CMS').first()).toBeVisible()
+  for (const query of ['', '&draft=true']) {
+    const visitor = await page.request.get(`/api/globals/homePage?locale=en${query}`)
+    expect(await visitor.text()).not.toContain('Home page still in draft')
+  }
   await page.goto('/zh/works/archive-publication-check')
   await expect(page.getByRole('heading', { name: '档案发布验证' })).toBeVisible()
   await page.goto('/en/works/archive-publication-check')

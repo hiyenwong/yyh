@@ -49,7 +49,7 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
   })
   await cms.update({ collection: 'biographyEvents', id: biography.id, draft: true, locale: 'zh', data: { title: '工作室开设' } })
   await cms.update({ collection: 'biographyEvents', id: biography.id, locale: 'en', data: { _status: 'published' } })
-  await cms.updateGlobal({ slug: 'homePage', data: { introduction: 'Studio archive', featuredArtwork: artwork.id, featuredExhibitions: [exhibition.id] } })
+  await cms.updateGlobal({ slug: 'homePage', data: { introduction: 'Studio archive', featuredArtwork: artwork.id, featuredExhibitions: [exhibition.id], _status: 'published' } })
   await cms.updateGlobal({ slug: 'aboutPage', data: { portrait: media.id, quote: 'From the archive' } })
   await cms.updateGlobal({ slug: 'siteSettings', data: { studioEmail: 'studio@example.test' } })
   const result = await getArchive('en')
@@ -98,7 +98,10 @@ it('loads the design sample through Payload and preserves editorial changes when
   expect(archive.aboutPhotos).toHaveLength(2)
   expect(archive.featuredWorks?.slice(0, 4)).toEqual(['figure-study', 'ink-figure-study', 'figure', 'figure-collage'])
   expect(archive.featuredPortrait?.alt).toBe('余友涵工作室照片')
-  expect(archive.featuredQuotes).toEqual(['edward-lucie-smith-excerpt', 'maximilian-leopold-langefeld-excerpt'])
+  expect(archive.featuredQuotes).toMatchObject([
+    { author: '爱德华·露西-史密斯', href: '/zh/articles/edward-lucie-smith-excerpt' },
+    { author: '马克西米利安·利奥波德·朗格费尔德', href: '/zh/articles/maximilian-leopold-langefeld-excerpt' },
+  ])
   const work = await cms.find({ collection: 'artworks', where: { slug: { equals: 'circle' } }, limit: 1 })
   const item = work.docs[0]
   expect(item).toBeDefined()

@@ -11,6 +11,7 @@ import { maxUploadBytes } from './lib/media/validate-upload'
 import { Articles, BiographyEvents, Exhibitions, Publications } from './collections/Editorial'
 import { AboutPage, HomePage, SiteSettings } from './globals/site'
 import { Artworks } from './collections/Artworks'
+import { Quotes } from './collections/Quotes'
 import { Users } from './collections/Users'
 import { getEnv } from './lib/env'
 
@@ -52,7 +53,7 @@ export default buildConfig({
     fallback: true,
   },
   editor: lexicalEditor(),
-  collections: [Users, mediaCollection(env.MEDIA_DIR), TaxonomyTerms, Artworks, Exhibitions, Articles, Publications, BiographyEvents],
+  collections: [Users, mediaCollection(env.MEDIA_DIR), TaxonomyTerms, Artworks, Exhibitions, Articles, Quotes, Publications, BiographyEvents],
   globals: [HomePage, AboutPage, SiteSettings],
   sharp,
   upload: { limits: { fileSize: maxUploadBytes }, abortOnLimit: true },

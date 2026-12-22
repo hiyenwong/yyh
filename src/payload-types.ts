@@ -73,6 +73,7 @@ export interface Config {
     artworks: Artwork;
     exhibitions: Exhibition;
     articles: Article;
+    quotes: Quote;
     publications: Publication;
     biographyEvents: BiographyEvent;
     'payload-kv': PayloadKv;
@@ -88,6 +89,7 @@ export interface Config {
     artworks: ArtworksSelect<false> | ArtworksSelect<true>;
     exhibitions: ExhibitionsSelect<false> | ExhibitionsSelect<true>;
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
+    quotes: QuotesSelect<false> | QuotesSelect<true>;
     publications: PublicationsSelect<false> | PublicationsSelect<true>;
     biographyEvents: BiographyEventsSelect<false> | BiographyEventsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -374,6 +376,29 @@ export interface Article {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "quotes".
+ */
+export interface Quote {
+  id: number;
+  /**
+   * Shown on the home page only in the languages filled in here.
+   */
+  text?: string | null;
+  author?: string | null;
+  /**
+   * The quote links to this article once it is published.
+   */
+  sourceArticle?: (number | null) | Article;
+  /**
+   * Used when no published article is selected.
+   */
+  sourceUrl?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "publications".
  */
 export interface Publication {
@@ -501,6 +526,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'articles';
         value: number | Article;
+      } | null)
+    | ({
+        relationTo: 'quotes';
+        value: number | Quote;
       } | null)
     | ({
         relationTo: 'publications';
@@ -735,6 +764,19 @@ export interface ArticlesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "quotes_select".
+ */
+export interface QuotesSelect<T extends boolean = true> {
+  text?: T;
+  author?: T;
+  sourceArticle?: T;
+  sourceUrl?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "publications_select".
  */
 export interface PublicationsSelect<T extends boolean = true> {
@@ -832,7 +874,8 @@ export interface HomePage {
   featuredWorks?: (number | Artwork)[] | null;
   featuredPortrait?: (number | null) | Media;
   featuredExhibitions?: (number | Exhibition)[] | null;
-  quotes?: (number | Article)[] | null;
+  quotes?: (number | Quote)[] | null;
+  _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -899,6 +942,7 @@ export interface HomePageSelect<T extends boolean = true> {
   featuredPortrait?: T;
   featuredExhibitions?: T;
   quotes?: T;
+  _status?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

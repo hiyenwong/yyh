@@ -154,6 +154,30 @@ export async function importLocalDesign(cms: Payload) {
     const id = entryIds.get(slug)
     return id === undefined ? [] : [id]
   })
+  async function saveQuotes(): Promise<number[]> {
+    const ids: number[] = []
+    for (const [index, quote] of (en.featuredQuotes ?? []).entries()) {
+      const sourceArticle = entryIds.get(quote.key)
+      const { docs: [existing] } = await cms.find({
+        collection: 'quotes', where: { sourceArticle: { equals: sourceArticle ?? 0 } }, limit: 1, depth: 0,
+      })
+      if (existing) {
+        ids.push(existing.id)
+        continue
+      }
+      const translated = zh.featuredQuotes?.[index]
+      const doc = await cms.create({
+        collection: 'quotes', locale: 'en', draft: true, data: { text: quote.text, author: quote.author, sourceArticle },
+      })
+      await cms.update({
+        collection: 'quotes', id: doc.id, locale: 'zh',
+        data: { text: translated?.text, author: translated?.author, _status: 'published' },
+      })
+      ids.push(doc.id)
+    }
+    return ids
+  }
+
   const portrait = en.portrait && zh.portrait && await saveImage(en.portrait, zh.portrait)
   const featuredPortrait = en.featuredPortrait && zh.featuredPortrait && await saveImage(en.featuredPortrait, zh.featuredPortrait)
   const photos: number[] = []
@@ -163,17 +187,14 @@ export async function importLocalDesign(cms: Payload) {
   const logo = en.studioLogo && zh.studioLogo && await saveImage(en.studioLogo, zh.studioLogo)
 
   const home = await cms.findGlobal({ slug: 'homePage', depth: 0 })
-  const previousQuotes = idsFor(['yu-youhan-and-his-mountains', 'early-experience-exhibition-note'])
-  const existingQuotes = home.quotes ?? []
-  const defaultQuotes = !existingQuotes.length || (existingQuotes.length === previousQuotes.length &&
-    existingQuotes.every((id, index) => id === previousQuotes[index]))
-  if (!home.featuredArtwork || !home.featuredWorks?.length || !home.featuredPortrait || !home.featuredExhibitions?.length || defaultQuotes) {
+  if (!home.featuredArtwork || !home.featuredWorks?.length || !home.featuredPortrait || !home.featuredExhibitions?.length || !home.quotes?.length) {
     await cms.updateGlobal({ slug: 'homePage', data: {
       featuredArtwork: home.featuredArtwork ?? entryIds.get(en.featured ?? ''),
       featuredWorks: home.featuredWorks?.length ? home.featuredWorks : idsFor(en.featuredWorks),
       featuredPortrait: home.featuredPortrait ?? featuredPortrait,
       featuredExhibitions: home.featuredExhibitions?.length ? home.featuredExhibitions : idsFor(en.featuredExhibitions),
-      quotes: defaultQuotes ? idsFor(en.featuredQuotes) : existingQuotes,
+      quotes: home.quotes?.length ? home.quotes : await saveQuotes(),
+      _status: 'published',
     } })
   }
 
@@ -184,6 +205,7 @@ export async function importLocalDesign(cms: Payload) {
       await cms.updateGlobal({
         slug: 'homePage', locale, data: {
           introduction: info.homeIntro ?? info.intro,
+          _status: 'published',
         },
       })
     }

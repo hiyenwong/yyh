@@ -18,8 +18,9 @@ export async function assertUnreferenced(
   const matching: string[] = []
   for (const reference of references) {
     if ('global' in reference) {
-      const global = await req.payload.findGlobal({ slug: reference.global, depth: 0, req })
-      const links = reference.fields.flatMap((path) => fieldAt(global, path))
+      const published = await req.payload.findGlobal({ slug: reference.global, depth: 0, draft: false, req })
+      const latest = await req.payload.findGlobal({ slug: reference.global, depth: 0, draft: true, req })
+      const links = [published, latest].flatMap((global) => reference.fields.flatMap((path) => fieldAt(global, path)))
       if (links.includes(id)) matching.push(reference.global)
       continue
     }

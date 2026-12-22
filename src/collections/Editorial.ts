@@ -56,7 +56,7 @@ export const Articles: CollectionConfig = {
   labels: { singular: adminLabel('Article', '文章'), plural: adminLabel('Articles', '文章') }, admin: { useAsTitle: 'title', preview: previewLink('articles') }, access, versions: drafts,
   hooks: {
     beforeValidate: [setSlug], beforeChange: [requireBilingualTitle],
-    beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
+    beforeDelete: [protectReferences([{ collection: 'quotes', fields: ['sourceArticle'] }])],
   },
   fields: [
     ...editorialFields,

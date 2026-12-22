@@ -3,7 +3,7 @@ import { WorkImage } from '../../../components/archive/WorkImage'
 import { assertLocale, type Locale } from '../../../i18n/locale'
 import { getArchive } from '../../../lib/content/archive'
 import { pageMetadata, typeLabel } from '../../../lib/content/metadata'
-import { entryHref, type ArchiveEntry, type ArchiveImage } from '../../../lib/content/types'
+import { entryHref, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from '../../../lib/content/types'
 import styles from './home.module.css'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
@@ -51,12 +51,15 @@ function WorkTile({ entry, locale, area }: { entry: ArchiveEntry; locale: Locale
   </Link>
 }
 
-function Excerpt({ entry, locale, area, tone, repeat }: { entry: ArchiveEntry; locale: Locale; area: string; tone?: string; repeat?: boolean }) {
+function Excerpt({ quote, area, tone, repeat }: { quote: ArchiveQuote; area: string; tone?: string; repeat?: boolean }) {
+  const content = <>
+    <span>{quote.text}</span>
+    {quote.author && <cite>{quote.author}</cite>}
+  </>
   return <blockquote className={styles.excerpt} style={{ gridArea: area }} data-tone={tone} data-repeat={repeat}>
-    <Link href={entryHref(locale, entry)} prefetch={false}>
-      <span>{entry.summary ?? entry.title}</span>
-      {entry.author && <cite>{entry.author}</cite>}
-    </Link>
+    {!quote.href ? <div>{content}</div>
+      : quote.href.startsWith('/') ? <Link href={quote.href} prefetch={false}>{content}</Link>
+        : <a href={quote.href} rel="noreferrer">{content}</a>}
   </blockquote>
 }
 
@@ -82,7 +85,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const exhibitions = archive.entries.filter((entry) => entry.type === 'exhibition')
   const featuredExhibitions = selection(exhibitions, archive.featuredExhibitions)
   const shownExhibitions = featuredExhibitions.length ? featuredExhibitions : exhibitions
-  const quotes = selection(archive.entries.filter((entry) => entry.type === 'article'), archive.featuredQuotes)
+  const quotes = archive.featuredQuotes ?? []
   const [firstQuote, secondQuote] = quotes
   const [leadExhibition] = shownExhibitions
   const galleryLayout = shownExhibitions.length === 1 && leadExhibition.images.length >= 3
@@ -123,9 +126,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         orderedWorks.filter((entry) => !entry.genre?.some((genre) => Object.hasOwn(workSlots, genre))).slice(0, 4)
           .map((entry) => <WorkTile key={entry.slug} entry={entry} locale={locale} />)}
       {!orderedWorks.length && <Link href={`/${locale}/works`}>{zh ? '浏览作品' : 'Browse works'}</Link>}
-      {firstQuote && secondQuote && <Excerpt entry={firstQuote} locale={locale} area="mosaicLong" tone="mid" />}
-      {secondQuote && <Excerpt entry={secondQuote} locale={locale} area="mosaicShort" tone="mid" />}
-      {secondQuote && <Excerpt entry={secondQuote} locale={locale} area="mosaicClose" tone="mid" repeat />}
+      {firstQuote && secondQuote && <Excerpt quote={firstQuote} area="mosaicLong" tone="mid" />}
+      {secondQuote && <Excerpt quote={secondQuote} area="mosaicShort" tone="mid" />}
+      {secondQuote && <Excerpt quote={secondQuote} area="mosaicClose" tone="mid" repeat />}
       {archive.quote && <blockquote className={styles.mosaicQuote}>{archive.quote}</blockquote>}
     </section>
 
@@ -147,8 +150,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
       {archive.quote && <blockquote className={styles.literatureQuote}>{archive.quote}</blockquote>}
       <Link className={styles.literatureLabel} href={`/${locale}/timeline?types=article`}>{zh ? '文献' : 'literature'}</Link>
       {literatureSlots.map(({ area, long, tone }, index) => {
-        const entry = quotes.length === 2 ? (long ? firstQuote : secondQuote) : quotes[index]
-        return entry && <Excerpt key={area} entry={entry} locale={locale} area={area} tone={tone} repeat={quotes.length === 2 && index > 1} />
+        const quote = quotes.length === 2 ? (long ? firstQuote : secondQuote) : quotes[index]
+        return quote && <Excerpt key={area} quote={quote} area={area} tone={tone} repeat={quotes.length === 2 && index > 1} />
       })}
     </section>}
 
