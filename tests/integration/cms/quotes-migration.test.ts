@@ -32,6 +32,7 @@ it('turns home page articles into quotes, keeps the page public, and can be undo
   await run(`INSERT INTO taxonomy_terms (id, kind, slug) VALUES (1, 'genre', 'figure'), (2, 'genre', 'abstract'), (3, 'genre', 'still-life')`)
   await run(`INSERT INTO artworks (id, slug, _status) VALUES (1, 'abstract-a', 'published'), (2, 'figure-a', 'published'),
     (3, 'both', 'published'), (4, 'still', 'published'), (5, 'abstract-b', 'published'), (6, 'none', 'published')`)
+  await run(`INSERT INTO artworks_locales (title, _locale, _parent_id) SELECT slug, 'en', id FROM artworks UNION ALL SELECT slug, 'zh', id FROM artworks`)
   await run(`INSERT INTO artworks_rels (parent_id, path, taxonomy_terms_id) VALUES
     (1, 'genre', 2), (2, 'genre', 1), (3, 'genre', 2), (3, 'genre', 1), (4, 'genre', 3), (5, 'genre', 2)`)
   await run(`INSERT INTO home_page_rels ("order", parent_id, path, artworks_id) VALUES

@@ -1,6 +1,6 @@
 import type { Field, GlobalConfig } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
-import { homeWorkLabels, publishedOnly, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
+import { homeWorkLabels, publishedOnly, publishedWorks, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
 import { readPublished } from '../fields/publishing'
 import { adminLabel } from '../i18n/admin'
 import { blockDirectRestore, keepHomePublished, restoreHomeAsDraft } from './home-versions'
@@ -60,7 +60,7 @@ export const HomePage: GlobalConfig = {
           section('hero'),
           {
             name: 'featuredArtwork', label: adminLabel('Featured Artwork', '首屏代表作'), type: 'relationship', relationTo: 'artworks',
-            filterOptions: publishedOnly, validate: validateFeaturedArtwork,
+            filterOptions: publishedWorks, validate: validateFeaturedArtwork,
             admin: { appearance: 'drawer', description: adminLabel(
               'One artwork. It may also appear in the works section. If none is selected, the first published artwork is shown.',
               '选 1 件，也可以同时出现在作品区。不选时，自动显示第一件已发布的作品。',

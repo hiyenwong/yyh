@@ -36,6 +36,15 @@ function useSelection(collection: Props['collection'], key: string) {
   return state
 }
 
+// Why a selected item is missing from one or both pages.
+function notes({ name, published }: SelectionItem): { en: string; zh: string }[] {
+  if (!published.length) return [{ en: 'Not published', zh: '未发布' }]
+  return [
+    ...(!published.includes('zh') ? [{ en: 'Chinese not published', zh: '中文未发布' }] : !name.zh ? [{ en: 'No Chinese', zh: '缺中文' }] : []),
+    ...(!published.includes('en') ? [{ en: 'English not published', zh: '英文未发布' }] : !name.en ? [{ en: 'No English', zh: '缺英文' }] : []),
+  ]
+}
+
 export function HomeSelection({ path, collection, limit }: Props) {
   const { i18n } = useTranslation()
   const language = i18n.language === 'zh' ? 'zh' : 'en'
@@ -71,9 +80,7 @@ export function HomeSelection({ path, collection, limit }: Props) {
             : <span className={styles.blank} aria-hidden="true" />)}
           <span className={styles.title}>{item ? item.name[language] ?? item.name[language === 'zh' ? 'en' : 'zh'] ?? `#${id}` : `#${id}`}</span>
           <span className={styles.meta}>{item?.meta.join(' · ')}</span>
-          {item && !item.isPublished && <span className={styles.warning}>{adminMessage(language, 'Not published', '未发布')}</span>}
-          {item?.isPublished && !item.name.zh && <span className={styles.warning}>{adminMessage(language, 'No Chinese', '缺中文')}</span>}
-          {item?.isPublished && !item.name.en && <span className={styles.warning}>{adminMessage(language, 'No English', '缺英文')}</span>}
+          {item && notes(item).map((note) => <span key={note.en} className={styles.warning}>{adminMessage(language, note.en, note.zh)}</span>)}
         </li>
       })}
     </ol>}

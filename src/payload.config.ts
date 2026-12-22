@@ -13,6 +13,7 @@ import { HomePage } from './globals/home'
 import { AboutPage, SiteSettings } from './globals/site'
 import { Artworks } from './collections/Artworks'
 import { Quotes } from './collections/Quotes'
+import { TranslationReviews } from './collections/TranslationReviews'
 import { Users } from './collections/Users'
 import { getEnv } from './lib/env'
 
@@ -53,8 +54,10 @@ export default buildConfig({
     defaultLocale: 'en',
     fallback: true,
   },
+  // Lets a collection publish each language separately (versions.drafts.localizeStatus).
+  experimental: { localizeStatus: true },
   editor: lexicalEditor(),
-  collections: [Users, mediaCollection(env.MEDIA_DIR), TaxonomyTerms, Artworks, Exhibitions, Articles, Quotes, Publications, BiographyEvents],
+  collections: [Users, mediaCollection(env.MEDIA_DIR), TaxonomyTerms, Artworks, Exhibitions, Articles, Quotes, Publications, BiographyEvents, TranslationReviews],
   globals: [HomePage, AboutPage, SiteSettings],
   sharp,
   upload: { limits: { fileSize: maxUploadBytes }, abortOnLimit: true },

@@ -3,6 +3,7 @@ import { protectReferences } from '../lib/content/references'
 import { previewLink } from '../lib/content/preview'
 import type { CollectionConfig, Field } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
+import { limitVisitorQueries } from '../access/visitorQueries'
 import { dateFields } from '../fields/date'
 import { editorialFields, failField, readPublished, requireBilingualTitle, setSlug } from '../fields/publishing'
 import { seoField } from '../fields/seo'
@@ -26,6 +27,7 @@ export const Exhibitions: CollectionConfig = {
   slug: 'exhibitions',
   labels: { singular: adminLabel('Exhibition', '展览'), plural: adminLabel('Exhibitions', '展览') }, admin: { useAsTitle: 'title', preview: previewLink('exhibitions') }, access, versions: drafts,
   hooks: {
+    beforeOperation: [limitVisitorQueries],
     beforeValidate: [setSlug],
     beforeDelete: [protectReferences([
       { collection: 'articles', fields: ['relatedExhibitions'] },
@@ -55,6 +57,7 @@ export const Articles: CollectionConfig = {
   slug: 'articles',
   labels: { singular: adminLabel('Article', '文章'), plural: adminLabel('Articles', '文章') }, admin: { useAsTitle: 'title', preview: previewLink('articles') }, access, versions: drafts,
   hooks: {
+    beforeOperation: [limitVisitorQueries],
     beforeValidate: [setSlug], beforeChange: [requireBilingualTitle],
     beforeDelete: [protectReferences([{ collection: 'quotes', fields: ['sourceArticle'] }])],
   },
@@ -72,6 +75,7 @@ export const Publications: CollectionConfig = {
   slug: 'publications',
   labels: { singular: adminLabel('Publication', '出版物'), plural: adminLabel('Publications', '出版物') }, admin: { useAsTitle: 'title', preview: previewLink('publications') }, access, versions: drafts,
   hooks: {
+    beforeOperation: [limitVisitorQueries],
     beforeValidate: [setSlug, ({ data }) => {
       if (typeof data?.isbn === 'string') data.isbn = data.isbn.replace(/[\s-]+/g, '').toUpperCase() || null
       return data
@@ -94,6 +98,7 @@ export const BiographyEvents: CollectionConfig = {
   slug: 'biographyEvents',
   labels: { singular: adminLabel('Biography Event', '生平事件'), plural: adminLabel('Biography Events', '生平事件') }, admin: { useAsTitle: 'title', preview: previewLink('biographyEvents') }, access, versions: drafts,
   hooks: {
+    beforeOperation: [limitVisitorQueries],
     beforeValidate: [setSlug],
     beforeChange: [({ data, originalDoc, req }) => {
       const value = { ...originalDoc, ...data }

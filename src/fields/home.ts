@@ -2,6 +2,7 @@ import type { PayloadRequest, RelationshipFieldManyValidation, RelationshipField
 import { adminLabel, adminMessage } from '../i18n/admin'
 import { nestedRequest } from './publishing'
 import { belongsToGroup, homeGenres, homeLimits, homeWorkFields, homeWorkGroups, type HomeListField, type HomeWorkGroup } from '../lib/content/home'
+import { asLanguage, otherLanguage, publishedInAny, publishedLanguages, readPath, type Language } from '../lib/content/languages'
 import { selectedIds } from '../lib/content/home-selection'
 
 export const homeWorkLabels = {
@@ -15,18 +16,25 @@ type SelectedCollection = 'artworks' | 'exhibitions' | 'quotes'
 type Selected = { id: number; name: string; isPublished: boolean; genres: string[] }
 
 export const publishedOnly: Where = { _status: { equals: 'published' } }
+// The home page is shared by both languages, so a work published in either can be chosen. Each
+// page shows only the works published in its own language.
+export const publishedWorks = publishedInAny()
 
+function nameOf(doc: object, language: Language): string | undefined {
+  const text = readPath(doc, `${'title' in doc ? 'title' : 'text'}.${language}`)
+  return typeof text === 'string' ? text.trim().slice(0, 30) : undefined
+}
 
 async function findSelected(req: PayloadRequest, collection: SelectedCollection, ids: number[]): Promise<Map<number, Selected>> {
   const { docs } = await req.payload.find({
     collection, where: { id: { in: ids } }, pagination: false, depth: 1, draft: false,
-    locale: req.i18n.language === 'zh' ? 'zh' : 'en', fallbackLocale: req.i18n.language === 'zh' ? 'en' : 'zh',
-    req: nestedRequest(req),
+    locale: 'all', req: nestedRequest(req),
   })
+  const language = asLanguage(req.i18n.language)
   return new Map(docs.map((doc) => [doc.id, {
     id: doc.id,
-    name: ('title' in doc ? doc.title : 'text' in doc ? doc.text?.slice(0, 30) : undefined) || `#${doc.id}`,
-    isPublished: doc._status === 'published',
+    name: nameOf(doc, language) || nameOf(doc, otherLanguage(language)) || `#${doc.id}`,
+    isPublished: publishedLanguages(doc._status).length > 0,
     genres: 'genre' in doc ? (doc.genre ?? []).flatMap((term) => typeof term === 'number' ? [] : [term.slug]) : [],
   }]))
 }
@@ -113,11 +121,11 @@ export const validateFeaturedArtwork: RelationshipFieldSingleValidation = async 
 }
 
 export function worksInGroup(group: HomeWorkGroup) {
-  if (group !== 'other') return { and: [publishedOnly, { 'genre.slug': { equals: group } }] }
+  if (group !== 'other') return { and: [publishedWorks, { 'genre.slug': { equals: group } }] }
   return async ({ req }: { req: PayloadRequest }): Promise<Where> => {
     const { docs } = await req.payload.find({
       collection: 'artworks', where: { 'genre.slug': { in: [...homeGenres] } }, pagination: false, depth: 0, select: {}, req: nestedRequest(req),
     })
-    return { and: [publishedOnly, { id: { not_in: docs.map(({ id }) => id) } }] }
+    return { and: [publishedWorks, { id: { not_in: docs.map(({ id }) => id) } }] }
   }
 }

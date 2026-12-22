@@ -76,6 +76,7 @@ export interface Config {
     quotes: Quote;
     publications: Publication;
     biographyEvents: BiographyEvent;
+    translationReviews: TranslationReview;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -92,6 +93,7 @@ export interface Config {
     quotes: QuotesSelect<false> | QuotesSelect<true>;
     publications: PublicationsSelect<false> | PublicationsSelect<true>;
     biographyEvents: BiographyEventsSelect<false> | BiographyEventsSelect<true>;
+    translationReviews: TranslationReviewsSelect<false> | TranslationReviewsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -240,10 +242,6 @@ export interface TaxonomyTerm {
 export interface Artwork {
   id: number;
   title: string;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
   summary?: string | null;
   body?: {
     root: {
@@ -260,6 +258,11 @@ export interface Artwork {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
   catalogueNumber?: string | null;
   dateValue?: string | null;
   datePrecision?: ('day' | 'month' | 'year') | null;
@@ -282,6 +285,10 @@ export interface Artwork {
     description?: string | null;
     image?: (number | null) | Media;
   };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -481,6 +488,16 @@ export interface BiographyEvent {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translationReviews".
+ */
+export interface TranslationReview {
+  id: number;
+  entry: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -538,6 +555,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'biographyEvents';
         value: number | BiographyEvent;
+      } | null)
+    | ({
+        relationTo: 'translationReviews';
+        value: number | TranslationReview;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -678,9 +699,10 @@ export interface TaxonomyTermsSelect<T extends boolean = true> {
  */
 export interface ArtworksSelect<T extends boolean = true> {
   title?: T;
-  slug?: T;
   summary?: T;
   body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
   catalogueNumber?: T;
   dateValue?: T;
   datePrecision?: T;
@@ -702,6 +724,7 @@ export interface ArtworksSelect<T extends boolean = true> {
         description?: T;
         image?: T;
       };
+  slug?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -822,6 +845,15 @@ export interface BiographyEventsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translationReviews_select".
+ */
+export interface TranslationReviewsSelect<T extends boolean = true> {
+  entry?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

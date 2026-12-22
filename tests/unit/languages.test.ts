@@ -1,0 +1,33 @@
+import { expect, it } from 'vitest'
+import type { Field } from 'payload'
+import { publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath } from '../../src/lib/content/languages'
+import { pageMetadata } from '../../src/lib/content/metadata'
+
+const fields: Field[] = [
+  { name: 'title', type: 'text', localized: true },
+  { type: 'collapsible', label: 'More', fields: [{ name: 'slug', type: 'text' }, { name: 'year', type: 'number', admin: { readOnly: true } }] },
+  { name: 'seo', type: 'group', fields: [{ name: 'title', type: 'text', localized: true }, { name: 'image', type: 'upload', relationTo: 'media' }] },
+  { name: 'note', type: 'ui', admin: {} }, { name: '_status', type: 'select', options: [] }, { name: 'updatedAt', type: 'date' },
+]
+
+it('separates shared fields from the text of each language', () => {
+  expect(textPaths(fields)).toEqual(['title', 'seo.title'])
+  expect(sharedFields(fields).map(({ path, isReadOnly }) => [path, isReadOnly])).toEqual([['slug', false], ['year', true], ['seo.image', false]])
+})
+
+it('reads one status for all languages or one for each', () => {
+  expect([publishedLanguages('published'), publishedLanguages('draft'), publishedLanguages(null)]).toEqual([['en', 'zh'], [], []])
+  expect(publishedLanguages({ en: 'draft', zh: 'published' })).toEqual(['zh'])
+})
+
+it('compares saved and submitted values by meaning and writes without changing the original', () => {
+  expect([sameValue(null, ''), sameValue([], undefined), sameValue([{ id: 3 }], [3]), sameValue([1, 2], [2, 1]), sameValue(0, null)]).toEqual([true, true, true, false, false])
+  const original = { seo: { title: 'a' } }
+  expect(readPath(writePath(original, 'seo.image', 4), 'seo')).toEqual({ title: 'a', image: 4 })
+  expect(original).toEqual({ seo: { title: 'a' } })
+})
+
+it('lists only published languages for search engines', () => {
+  expect(Object.keys(pageMetadata('zh', '/works/a', 'A', undefined, undefined, ['zh']).alternates?.languages ?? {})).toEqual(['zh-Hans'])
+  expect(Object.keys(pageMetadata('en', '/works', 'A').alternates?.languages ?? {})).toEqual(['en', 'zh-Hans'])
+})

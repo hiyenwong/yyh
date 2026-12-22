@@ -2,7 +2,7 @@ import { pageMetadata } from '../../../../../lib/content/metadata'
 import { EntryJsonLd } from '../../../../../components/archive/EntryJsonLd'
 import { notFound } from 'next/navigation'
 import { assertLocale } from '../../../../../i18n/locale'
-import { getArchive } from '../../../../../lib/content/archive'
+import { getArchive, workLanguages } from '../../../../../lib/content/archive'
 import { listWorks, queryString, type SearchParams } from '../../../../../lib/content/queries'
 import { WorkImage } from '../../../../../components/archive/ArchiveCard'
 import { ViewerNav } from '../../../../../components/archive/ViewerNav'
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const archive = await getArchive(locale)
   const entry = archive.entries.find((item) => item.type === 'artwork' && item.slug === slug)
   if (!entry) return {}
-  return pageMetadata(locale, `/works/${slug}`, entry.title, entry.summary, entry)
+  return pageMetadata(locale, `/works/${slug}`, entry.title, entry.summary, entry, await workLanguages(slug))
 }
 
 export default async function Viewer({ params, searchParams }: {

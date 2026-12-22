@@ -48,7 +48,7 @@ export const test = base.extend<{ cms: {
           const id = await create(collection, data, '?draft=true&locale=en')
           const path = `/api/${collection}/${id}`
           await update(`${path}?draft=true&locale=zh`, { title: titleZh })
-          await update(`${path}?locale=en`, { _status: 'published' })
+          await update(`${path}?locale=en&publishAllLocales=true`, { _status: 'published' })
           return id
         },
       })

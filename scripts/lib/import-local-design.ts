@@ -144,7 +144,7 @@ export async function importLocalDesign(cms: Payload) {
         ...(entry.type === 'exhibition' ? { venue: localized.details?.[0], curators: localized.details?.[1] } : {}),
       },
     })
-    await cms.update({ collection, id: doc.id, locale: 'en', data: { _status: 'published' } })
+    await cms.update({ collection, id: doc.id, locale: 'en', publishAllLocales: true, data: { _status: 'published' } })
     entryIds.set(entry.slug, doc.id)
     created++
   }

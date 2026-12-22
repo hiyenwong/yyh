@@ -1,10 +1,11 @@
-type Language = 'en' | 'zh'
+import { publishedLanguages, type Language } from './languages'
+
 export type SelectionItem = {
   id: number
   name: Partial<Record<Language, string>>
   meta: string[]
   thumbnail?: string
-  isPublished: boolean
+  published: Language[]
 }
 
 export function selectedIds(value: unknown): number[] {
@@ -40,7 +41,7 @@ export function selectionItem(collection: 'artworks' | 'exhibitions' | 'quotes',
     name: { en: filled(read(names, 'en')), zh: filled(read(names, 'zh')) },
     meta: meta.flatMap((value) => value == null || value === '' ? [] : [String(value)]),
     thumbnail: thumbnail(collection === 'exhibitions' ? doc.poster : Array.isArray(images) ? images[0] : undefined),
-    isPublished: doc._status === 'published',
+    published: publishedLanguages(doc._status),
   }
 }
 
@@ -48,6 +49,6 @@ export function selectionItem(collection: 'artworks' | 'exhibitions' | 'quotes',
 export function countShown(ids: number[], items: Map<number, SelectionItem>, locale: Language, limit: number): number {
   return Math.min(limit, ids.filter((id) => {
     const item = items.get(id)
-    return item?.isPublished && item.name[locale]
+    return item?.published.includes(locale) && item.name[locale]
   }).length)
 }

@@ -26,7 +26,7 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
     data: { title: 'Studio Landscape', dateValue: '1989', datePrecision: 'year', height: 25, width: 40, depth: 2, images: [media.id], medium: [term.id] },
   })
   await cms.update({ collection: 'artworks', id: artwork.id, draft: true, locale: 'zh', data: { title: '工作室风景' } })
-  await cms.update({ collection: 'artworks', id: artwork.id, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'artworks', id: artwork.id, publishAllLocales: true, data: { _status: 'published' } })
   const exhibition = await cms.create({
     collection: 'exhibitions', draft: true, locale: 'en', data: {
       title: 'Studio Survey', startDate: '2000-01-01', endDate: '2000-01-02',
@@ -105,7 +105,7 @@ it('loads the design sample through Payload and preserves editorial changes when
   const item = work.docs[0]
   expect(item).toBeDefined()
   await cms.update({ collection: 'artworks', id: item.id, locale: 'zh', draft: true, data: { title: '已修改的作品' } })
-  await cms.update({ collection: 'artworks', id: item.id, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'artworks', id: item.id, publishAllLocales: true, data: { _status: 'published' } })
   expect(await cms.findByID({ collection: 'artworks', id: item.id, locale: 'zh', draft: false })).toMatchObject({ title: '已修改的作品' })
   expect(await importLocalDesign(cms)).toBe(0)
   expect((await getArchive('zh')).entries.find((entry) => entry.slug === 'circle')?.title).toBe('已修改的作品')

@@ -23,7 +23,7 @@ afterAll(async () => { await cms?.destroy() })
 
 async function work(title: string, ...genre: string[]) {
   const { id } = await cms.create({ collection: 'artworks', locale: 'en', draft: true, data: { title, images: [image], genre: genre.map((slug) => genres[slug]) } })
-  await cms.update({ collection: 'artworks', id, locale: 'zh', data: { title: `${title}中文`, _status: 'published' } })
+  await cms.update({ collection: 'artworks', id, locale: 'zh', publishAllLocales: true, data: { title: `${title}中文`, _status: 'published' } })
   return id
 }
 

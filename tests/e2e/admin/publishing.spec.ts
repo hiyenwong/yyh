@@ -28,7 +28,7 @@ test('publishing makes bilingual catalogue content visible without exposing the 
   expect((await request.patch(endpoint + '?draft=true&locale=zh', {
     headers, data: { title: '档案发布验证' },
   })).ok()).toBeTruthy()
-  const published = await request.patch(endpoint + '?locale=en', { headers, data: { _status: 'published' } })
+  const published = await request.patch(endpoint + '?locale=en&publishAllLocales=true', { headers, data: { _status: 'published' } })
   expect(published.ok(), await published.text()).toBeTruthy()
   const home = await request.post('/api/globals/homePage?locale=en', {
     headers, data: { introduction: 'Updated from the CMS', featuredArtwork: work.id, _status: 'published' },

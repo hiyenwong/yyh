@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import type { Locale } from '../../i18n/locale'
+import { languages as locales } from './languages'
 import type { Artwork, Media, Quote, TaxonomyTerm, User } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
 import { homeWorkFields } from './home'
@@ -149,4 +150,14 @@ export const getArchive = cache(async (locale: Locale): Promise<Archive> => {
 // The home page as it would look if the saved draft were published now.
 export function getHomeDraft(locale: Locale, editor: User): Promise<Archive> {
   return payloadArchive(locale, editor)
+}
+
+// The languages in which visitors can open a work.
+export async function workLanguages(slug: string): Promise<Locale[]> {
+  if (process.env.CONTENT_SOURCE === 'fixture') return [...locales]
+  const cms = await getPayloadClient()
+  const found = await Promise.all(locales.map((locale) => cms.count({
+    collection: 'artworks', locale, overrideAccess: false, where: { slug: { equals: slug }, _status: { equals: 'published' } },
+  })))
+  return locales.filter((_, index) => found[index].totalDocs > 0)
 }

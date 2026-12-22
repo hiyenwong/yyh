@@ -1,5 +1,6 @@
 import type { CollectionBeforeChangeHook, CollectionConfig, TextFieldSingleValidation } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
+import { limitVisitorQueries } from '../access/visitorQueries'
 import { failField, findSavedLocales, readPublished } from '../fields/publishing'
 import { adminLabel, adminMessage } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
@@ -40,6 +41,7 @@ export const Quotes: CollectionConfig = {
     create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
   },
   hooks: {
+    beforeOperation: [limitVisitorQueries],
     beforeChange: [requireQuoteText],
     beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
   },
