@@ -141,6 +141,24 @@ selecting an editorial maintenance window.
 The service account needs read access to the SQLite and media paths and write
 access to the dedicated backup root. Keep that root off the live volume.
 
+## Version numbers
+
+`version` in `package.json` is the only place the site version is set. The
+build adds the Git commit, and the admin dashboard shows both, for example
+`网站版本 v1.0.0 · 7a9cf8d`. The number changes only when a new build is
+deployed. Content edits have their own history under each record's
+**Versions** tab.
+
+For every release, before merging to `main`:
+
+1. Raise `version`: the last number for fixes, the middle one for new
+   features, the first for changes that alter how editors work or need manual
+   migration steps.
+2. Add a `## x.y.z - YYYY-MM-DD` section at the top of `CHANGELOG.md`. A unit
+   test fails when the latest entry and `package.json` differ.
+3. After deployment, tag the released commit: `git tag vX.Y.Z` and
+   `git push origin vX.Y.Z`.
+
 ## Release checks
 
 ```sh

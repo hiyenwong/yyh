@@ -1,0 +1,10 @@
+.version {
+  margin: 1.5rem 6px 0;
+  color: var(--theme-elevation-650);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.version span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

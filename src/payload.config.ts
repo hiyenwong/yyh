@@ -40,6 +40,7 @@ export default buildConfig({
     user: Users.slug,
     components: {
       actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage'],
+      afterDashboard: ['/components/admin/SiteVersion#SiteVersion'],
       beforeLogin: ['/components/admin/AdminLanguage#AdminLanguage'],
     },
     importMap: { baseDir: resolve('src') },
