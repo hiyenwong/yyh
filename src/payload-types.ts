@@ -300,10 +300,6 @@ export interface Artwork {
 export interface Exhibition {
   id: number;
   title: string;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
   summary?: string | null;
   body?: {
     root: {
@@ -320,6 +316,11 @@ export interface Exhibition {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
   startDate?: string | null;
   endDate?: string | null;
   venue?: string | null;
@@ -334,6 +335,10 @@ export interface Exhibition {
     description?: string | null;
     image?: (number | null) | Media;
   };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -345,10 +350,6 @@ export interface Exhibition {
 export interface Article {
   id: number;
   title: string;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
   summary?: string | null;
   body?: {
     root: {
@@ -365,6 +366,11 @@ export interface Article {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
   type: 'literature' | 'news';
   author?: string | null;
   source?: string | null;
@@ -377,6 +383,10 @@ export interface Article {
     description?: string | null;
     image?: (number | null) | Media;
   };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -411,10 +421,6 @@ export interface Quote {
 export interface Publication {
   id: number;
   title: string;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
   summary?: string | null;
   body?: {
     root: {
@@ -431,6 +437,11 @@ export interface Publication {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
   isbn?: string | null;
   publishedAt?: string | null;
   authors?: string | null;
@@ -446,6 +457,10 @@ export interface Publication {
     description?: string | null;
     image?: (number | null) | Media;
   };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -457,10 +472,6 @@ export interface Publication {
 export interface BiographyEvent {
   id: number;
   title: string;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
   summary?: string | null;
   body?: {
     root: {
@@ -477,11 +488,20 @@ export interface BiographyEvent {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
   dateValue?: string | null;
   datePrecision?: ('day' | 'month' | 'year') | null;
   year?: number | null;
   image?: (number | null) | Media;
   sortOrder?: number | null;
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -735,9 +755,10 @@ export interface ArtworksSelect<T extends boolean = true> {
  */
 export interface ExhibitionsSelect<T extends boolean = true> {
   title?: T;
-  slug?: T;
   summary?: T;
   body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
   startDate?: T;
   endDate?: T;
   venue?: T;
@@ -754,6 +775,7 @@ export interface ExhibitionsSelect<T extends boolean = true> {
         description?: T;
         image?: T;
       };
+  slug?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -764,9 +786,10 @@ export interface ExhibitionsSelect<T extends boolean = true> {
  */
 export interface ArticlesSelect<T extends boolean = true> {
   title?: T;
-  slug?: T;
   summary?: T;
   body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
   type?: T;
   author?: T;
   source?: T;
@@ -781,6 +804,7 @@ export interface ArticlesSelect<T extends boolean = true> {
         description?: T;
         image?: T;
       };
+  slug?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -804,9 +828,10 @@ export interface QuotesSelect<T extends boolean = true> {
  */
 export interface PublicationsSelect<T extends boolean = true> {
   title?: T;
-  slug?: T;
   summary?: T;
   body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
   isbn?: T;
   publishedAt?: T;
   authors?: T;
@@ -824,6 +849,7 @@ export interface PublicationsSelect<T extends boolean = true> {
         description?: T;
         image?: T;
       };
+  slug?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -834,14 +860,16 @@ export interface PublicationsSelect<T extends boolean = true> {
  */
 export interface BiographyEventsSelect<T extends boolean = true> {
   title?: T;
-  slug?: T;
   summary?: T;
   body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
   dateValue?: T;
   datePrecision?: T;
   year?: T;
   image?: T;
   sortOrder?: T;
+  slug?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;

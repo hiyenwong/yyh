@@ -55,6 +55,14 @@ export const entryRoutes: Record<EntryType, string> = {
   biography: 'timeline',
 }
 
+export const entryCollections = {
+  artwork: 'artworks',
+  exhibition: 'exhibitions',
+  article: 'articles',
+  publication: 'publications',
+  biography: 'biographyEvents',
+} as const satisfies Record<EntryType, string>
+
 export function entryHref(locale: string, entry: ArchiveEntry): string {
   if (entry.type === 'biography') return `/${locale}/timeline#${entry.slug}`
   return `/${locale}/${entryRoutes[entry.type]}/${entry.slug}`

@@ -28,7 +28,7 @@ it('requires text in one language to publish and accepts only web source address
 })
 
 it('shows quotes in the chosen order, only in their languages, with a safe destination', async () => {
-  const article = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Source essay', type: 'literature' } })
+  const article = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Source essay', summary: 'Excerpt', type: 'literature' } })
   const linked = await cms.create({
     collection: 'quotes', locale: 'zh', data: { text: '只有中文', author: '作者', sourceArticle: article.id, sourceUrl: 'https://example.test/review', _status: 'published' },
   })
@@ -44,8 +44,11 @@ it('shows quotes in the chosen order, only in their languages, with a safe desti
   ])
   expect((await getArchive('en')).featuredQuotes?.map(({ text }) => text)).toEqual(['Both'])
 
-  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', draft: true, data: { title: '出处文章' } })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', draft: true, data: { title: '出处文章', summary: '摘录' } })
   await cms.update({ collection: 'articles', id: article.id, locale: 'en', data: { _status: 'published' } })
+  // The article is not public in Chinese yet, so the Chinese quote keeps its other source.
+  expect((await getArchive('zh')).featuredQuotes?.[0].href).toBe('https://example.test/review')
+  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', data: { _status: 'published' } })
   expect((await getArchive('zh')).featuredQuotes?.[0].href).toBe('/zh/articles/source-essay')
 
   await expect(cms.delete({ collection: 'quotes', id: both.id })).rejects.toThrow(/homePage/)

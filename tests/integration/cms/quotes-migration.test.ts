@@ -24,6 +24,7 @@ it('turns home page articles into quotes, keeps the page public, and can be undo
     ('Only a title', NULL, NULL, 'en', 2), ('只有标题', '', NULL, 'zh', 2),
     ('Hidden', 'Hidden excerpt', NULL, 'en', 3), ('未发布', '未发布摘录', NULL, 'zh', 3)`)
   await run(`INSERT INTO exhibitions (id, slug, _status) VALUES (7, 'show', 'published')`)
+  await run(`INSERT INTO exhibitions_locales (title, _locale, _parent_id) VALUES ('Show', 'en', 7), ('展览', 'zh', 7)`)
   await run(`INSERT INTO home_page (id) VALUES (1)`)
   await run(`INSERT INTO home_page_locales (introduction, _locale, _parent_id) VALUES ('Existing introduction', 'en', 1)`)
   await run(`INSERT INTO home_page_rels ("order", parent_id, path, articles_id, exhibitions_id) VALUES

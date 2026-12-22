@@ -104,3 +104,43 @@ test('publishes a new work without saving a draft first, and duplicates it priva
   const copy = Number(/artworks\/(\d+)/.exec(page.url())?.[1])
   for (const locale of ['zh', 'en']) expect((await request.get(`/api/artworks/${copy}?locale=${locale}`)).status()).toBe(404)
 })
+
+test('publishes the other types of content one language at a time', async ({ cms, page, request }) => {
+  test.setTimeout(60_000)
+  page.setDefaultTimeout(10_000)
+  const poster = await cms.upload('one-language-poster.webp', 'One language poster')
+  const contents = [
+    { collection: 'exhibitions', missing: '未发布，缺海报、开始日期', data: { poster, startDate: '2081-01-01' } },
+    { collection: 'articles', missing: '未发布，缺正文或摘要', data: { summary: '只有摘要的节选', publishedAt: '2081-01-01' } },
+    { collection: 'publications', missing: '未发布', data: { publishedAt: '2081-01-01' } },
+    { collection: 'biographyEvents', missing: '未发布，缺日期', data: { dateValue: '2081', datePrecision: 'year' } },
+  ]
+  await signIn(page)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/admin')
+  await page.getByLabel(/界面语言|Interface language/).selectOption('zh')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh')
+  for (const { collection, missing, data } of contents) {
+    const id = await cms.create(collection, { title: `逐语言${collection}` }, '?draft=true&locale=zh')
+    const address = `/admin/collections/${collection}/${id}?locale=zh`
+    await page.goto(address)
+    await expect(page.getByRole('listitem').filter({ hasText: `中文 ${missing}` })).toBeVisible()
+    if (missing !== '未发布') {
+      await page.locator('#action-save').click()
+      await page.getByRole('dialog').getByRole('button', { name: '发布中文' }).click()
+      await expect(page.getByText(/^发布前请(添加|填写)/).first()).toBeVisible()
+    }
+    await page.screenshot({ path: `test-results/languages-${collection}.png` })
+    await cms.update(`/api/${collection}/${id}?locale=zh&draft=true`, data)
+    await page.goto(address)
+    await page.locator('#action-save').click()
+    await page.getByRole('dialog').getByRole('button', { name: '发布中文' }).click()
+    await expect(page.getByRole('listitem').filter({ hasText: '中文 已发布' })).toBeVisible()
+    expect((await request.get(`/api/${collection}/${id}?locale=zh`)).status(), collection).toBe(200)
+    expect((await request.get(`/api/${collection}/${id}?locale=en`)).status(), collection).toBe(404)
+  }
+  await page.goto('/zh/timeline?from=2081&to=2081&types=biography,exhibition,article,publication')
+  await expect(page.getByText(/逐语言/)).toHaveCount(4)
+  await page.goto('/en/timeline?from=2081&to=2081&types=biography,exhibition,article,publication')
+  await expect(page.getByText(/逐语言/)).toHaveCount(0)
+})

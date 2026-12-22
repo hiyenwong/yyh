@@ -3,7 +3,7 @@ import type { Payload } from 'payload'
 import sharp from 'sharp'
 import { DELETE, GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
 import sitemap from '../../../src/app/sitemap'
-import { getArchive, workLanguages } from '../../../src/lib/content/archive'
+import { entryLanguages, getArchive } from '../../../src/lib/content/archive'
 import type { LanguageStatus } from '../../../src/lib/content/languages'
 import { searchArchive } from '../../../src/lib/content/search'
 import { getPayloadClient } from '../../../src/lib/payload/server'
@@ -67,7 +67,7 @@ it('publishes Chinese alone and keeps every trace of the English draft private',
   const urls = (await sitemap()).map(({ url }) => url)
   expect(urls.some((url) => url.endsWith('/zh/works/solo'))).toBe(true)
   expect(urls.some((url) => url.endsWith('/en/works/solo'))).toBe(false)
-  expect(await workLanguages('solo')).toEqual(['zh'])
+  expect(await entryLanguages({ type: 'artwork', slug: 'solo' })).toEqual(['zh'])
 
   for (const locale of ['', 'locale=en', 'locale=zh', 'locale=all', 'locale=zh&fallback-locale=en', 'locale=en&draft=true', 'locale=all&draft=true']) {
     for (const path of [`/artworks?${locale}`, `/artworks/${id}?${locale}`, `/artworks?${locale}&select[summary]=true`]) {
@@ -86,8 +86,9 @@ it('publishes Chinese alone and keeps every trace of the English draft private',
   await cms.update({ collection: 'artworks', id, locale: 'en', data: { _status: 'draft' } })
   const { id: hidden } = await cms.create({ collection: 'artworks', locale: 'en', draft: true, data: { title: 'Secret from the start', slug: 'hidden', images: [image] } })
   await publish(hidden, 'zh', { title: '隐藏' })
-  const article = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Linking', relatedArtworks: [id, hidden] } })
-  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', data: { title: '关联', _status: 'published' } })
+  const article = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Linking', summary: 'About both', relatedArtworks: [id, hidden] } })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', draft: true, data: { title: '关联', summary: '两件作品' } })
+  await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
   expect((await api('GET', '/articles?locale=en', { signedIn: false })).json.docs).toMatchObject([{ id: article.id }])
   expect(await visit('/articles?locale=zh&depth=2')).not.toContain('Secret')
   // Guessing hidden text through a filter or an order must not work, on related records either.
@@ -244,8 +245,9 @@ it('lets the home page use a work published in one language and shows it only th
   await cms.updateGlobal({ slug: 'homePage', data: { featuredArtwork: id, otherWorks: [id], _status: 'published' } })
   expect((await getArchive('zh'))).toMatchObject({ featured: 'home-solo', homeWorks: { other: ['home-solo'] } })
   expect((await getArchive('en'))).toMatchObject({ featured: undefined, homeWorks: { other: [] } })
-  const article = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '文', slug: 'linked', relatedArtworks: [id] } })
-  await cms.update({ collection: 'articles', id: article.id, locale: 'en', data: { title: 'Text', _status: 'published' } })
+  const article = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '文', summary: '摘要', slug: 'linked', relatedArtworks: [id] } })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'en', draft: true, data: { title: 'Text', summary: 'Summary' } })
+  await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
   expect(await shown('linked')).toMatchObject({ en: { related: [] }, zh: { related: ['home-solo'] } })
 })
 

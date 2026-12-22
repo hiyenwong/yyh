@@ -4,7 +4,7 @@ import { test } from './archive-fixtures'
 test('restores an older content version and removes deleted records from public pages and queries', async ({ cms, page, request }) => {
   const slug = 'version-control-proof'
   const detail = `/en/articles/${slug}`
-  const data = { title: 'Version Control Proof', type: 'news', publishedAt: '2074-04-08' }
+  const data = { title: 'Version Control Proof', summary: 'Excerpt.', type: 'news', publishedAt: '2074-04-08' }
   const id = await cms.create('articles', data, '?draft=true&locale=en')
   const endpoint = `/api/articles/${id}`
   const versions = '/api/articles/versions'
@@ -15,8 +15,8 @@ test('restores an older content version and removes deleted records from public 
   expect(await (await request.get(search)).json()).toMatchObject({ totalDocs: 0 })
   expect(await (await request.get(timeline)).json()).toEqual([])
   expect(await (await request.get('/sitemap.xml')).text()).not.toContain(detail)
-  await cms.update(`${endpoint}?draft=true&locale=zh`, { title: '版本恢复验证' })
-  await cms.update(`${endpoint}?locale=en`, { _status: 'published' })
+  await cms.update(`${endpoint}?draft=true&locale=zh`, { title: '版本恢复验证', summary: '摘录。' })
+  await cms.update(`${endpoint}?locale=en&publishAllLocales=true`, { _status: 'published' })
 
   const history = await cms.request.get(`${versions}?locale=en&where[parent][equals]=${id}`)
   expect(history.ok(), await history.text()).toBeTruthy()
@@ -30,6 +30,10 @@ test('restores an older content version and removes deleted records from public 
 
   const restored = await cms.request.post(`${versions}/${published.id}?locale=en`, { headers: cms.headers })
   expect(restored.ok(), await restored.text()).toBeTruthy()
+  // Restoring creates a draft. The public page changes once an editor publishes it.
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Version Control Revised' })).toBeVisible()
+  await cms.update(`${endpoint}?locale=en`, { _status: 'published' })
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Version Control Proof' })).toBeVisible()
   await page.goto(`/zh/articles/${slug}`)
@@ -48,7 +52,7 @@ test('restores an older content version and removes deleted records from public 
 test('bulk publishes selected content while leaving other records in draft', async ({ cms, request }) => {
   const selected = []
   for (const label of ['First', 'Second', 'Unselected']) {
-    const id = await cms.create('articles', { title: `Bulk Proof ${label}` }, '?draft=true&locale=en')
+    const id = await cms.create('articles', { title: `Bulk Proof ${label}`, summary: 'Excerpt.' }, '?draft=true&locale=en')
     await cms.update(`/api/articles/${id}?locale=zh&draft=true`, { title: `批量发布 ${label}` })
     if (label !== 'Unselected') selected.push(id)
   }

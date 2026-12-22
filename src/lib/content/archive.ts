@@ -1,10 +1,10 @@
 import { cache } from 'react'
 import type { Locale } from '../../i18n/locale'
-import { languages as locales } from './languages'
+import { isBlank, languages as locales } from './languages'
 import type { Artwork, Media, Quote, TaxonomyTerm, User } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
 import { homeWorkFields } from './home'
-import { entryRoutes, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from './types'
+import { entryCollections, entryRoutes, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from './types'
 import { siteBasePath, siteOrigin } from './metadata'
 import { prototypeArchive } from './prototype'
 
@@ -101,7 +101,8 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
     })),
     ...articles.docs.map((item): ArchiveEntry => ({
       type: 'article', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
-      summary: item.summary ?? undefined, body: item.body, images: images(item.image),
+      // The page shows the summary only without a body, and a cleared body is still stored.
+      summary: item.summary ?? undefined, body: isBlank(item.body) ? null : item.body, images: images(item.image),
       category: item.type, author: item.author ?? undefined, details: compact([item.source]),
       related: publishedSlugs(item.relatedArtworks),
     })),
@@ -152,12 +153,12 @@ export function getHomeDraft(locale: Locale, editor: User): Promise<Archive> {
   return payloadArchive(locale, editor)
 }
 
-// The languages in which visitors can open a work.
-export async function workLanguages(slug: string): Promise<Locale[]> {
+// The languages in which visitors can open an entry.
+export async function entryLanguages({ slug, type }: Pick<ArchiveEntry, 'slug' | 'type'>): Promise<Locale[]> {
   if (process.env.CONTENT_SOURCE === 'fixture') return [...locales]
   const cms = await getPayloadClient()
   const found = await Promise.all(locales.map((locale) => cms.count({
-    collection: 'artworks', locale, overrideAccess: false, where: { slug: { equals: slug }, _status: { equals: 'published' } },
+    collection: entryCollections[type], locale, overrideAccess: false, where: { slug: { equals: slug }, _status: { equals: 'published' } },
   })))
   return locales.filter((_, index) => found[index].totalDocs > 0)
 }

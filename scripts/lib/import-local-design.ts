@@ -3,15 +3,7 @@ import { join } from 'node:path'
 import type { Payload } from 'payload'
 import { prototypeArchive } from '../../src/lib/content/prototype'
 import { homeWorkFields } from '../../src/lib/content/home'
-import type { ArchiveEntry, ArchiveImage } from '../../src/lib/content/types'
-
-const collectionFor = {
-  artwork: 'artworks',
-  exhibition: 'exhibitions',
-  article: 'articles',
-  publication: 'publications',
-  biography: 'biographyEvents',
-} as const
+import { entryCollections, type ArchiveEntry, type ArchiveImage } from '../../src/lib/content/types'
 
 function imageName(image: ArchiveImage): string {
   return image.url.split('/').at(-1) ?? ''
@@ -90,7 +82,7 @@ export async function importLocalDesign(cms: Payload) {
   async function saveEntry(entry: ArchiveEntry) {
     const localized = localizedWorks.get(entry.slug)
     if (!localized) throw new Error(`Missing Chinese sample: ${entry.slug}`)
-    const collection = collectionFor[entry.type]
+    const collection = entryCollections[entry.type]
     const { docs: [existing] } = await cms.find({
       collection, where: { slug: { equals: entry.slug } }, limit: 1, depth: 0,
     })
@@ -103,7 +95,7 @@ export async function importLocalDesign(cms: Payload) {
       images.push(await saveImage(image, localized.images[index] ?? image))
     }
     const [first, ...remaining] = images
-    const data = { title: entry.title, slug: entry.slug, summary: entry.summary }
+    const data = { title: entry.title, slug: entry.slug, summary: entry.summary, baseLocale: 'zh' as const }
     const genre = (entry.genre ?? []).flatMap((slug) => {
       const id = genres.get(slug)
       return id === undefined ? [] : [id]

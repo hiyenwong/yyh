@@ -45,9 +45,11 @@ export const test = base.extend<{ cms: {
           }))
         },
         async publish(collection, data, titleZh) {
-          const id = await create(collection, data, '?draft=true&locale=en')
+          // An article needs text in each language before it can be published.
+          const isArticle = collection === 'articles'
+          const id = await create(collection, { ...(isArticle && { summary: 'Excerpt.' }), ...data }, '?draft=true&locale=en')
           const path = `/api/${collection}/${id}`
-          await update(`${path}?draft=true&locale=zh`, { title: titleZh })
+          await update(`${path}?draft=true&locale=zh`, { title: titleZh, ...(isArticle && { summary: '摘录。' }) })
           await update(`${path}?locale=en&publishAllLocales=true`, { _status: 'published' })
           return id
         },

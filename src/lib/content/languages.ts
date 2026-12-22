@@ -35,8 +35,8 @@ export function writePath(value: Record<string, unknown>, path: string, next: un
   return { ...value, [key]: writePath({ ...(value[key] as Record<string, unknown> | undefined) }, rest.join('.'), next) }
 }
 
-// Status is one value for most content and one value per language for artworks. When a record
-// has a single status, it counts for both languages.
+// Quotes have one status for both languages. Other content has one per language, which Payload
+// returns as a single value when only one language is requested.
 export function publishedLanguages(status: unknown): Language[] {
   if (typeof status === 'string') return status === 'published' ? [...languages] : []
   return languages.filter((language) => read(status, language) === 'published')
@@ -72,6 +72,19 @@ function plain(value: unknown): unknown {
   if (Array.isArray(value)) return value.length ? value.map(plain) : null
   const id = read(value, 'id')
   return typeof id === 'number' ? id : value
+}
+
+// Rich text counts as empty when it holds neither words nor anything else, such as an image.
+export function isBlank(value: unknown): boolean {
+  if (typeof value === 'string') return !value.trim()
+  const root = read(value, 'root')
+  return root ? isEmptyNode(root) : plain(value) === null
+}
+
+function isEmptyNode(node: unknown): boolean {
+  const children = read(node, 'children')
+  if (Array.isArray(children)) return children.every(isEmptyNode)
+  return ['text', 'linebreak', 'tab'].includes(String(read(node, 'type'))) && isBlank(read(node, 'text') ?? '')
 }
 
 export function sameValue(left: unknown, right: unknown): boolean {

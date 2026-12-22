@@ -5,10 +5,10 @@ import type {
 import { APIError, Forbidden, isolateObjectProperty, NotFound } from 'payload'
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import {
-  asLanguage, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
+  asLanguage, isBlank, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
   type Language, type LanguageStatus,
 } from '../lib/content/languages'
-import { failField, findSavedLocales, nestedRequest, requireTitles } from './publishing'
+import { failField, findSavedLocales, nestedRequest } from './publishing'
 
 type Doc = Record<string, unknown>
 type Change = { live: Doc; draft?: Doc }
@@ -44,7 +44,37 @@ export function publishingLanguages(req: PayloadRequest, status: unknown): Langu
   return publicationOf(req)?.publishAll || req.locale === 'all' ? [...languages] : [asLanguage(req.locale)]
 }
 
-export const requirePublishedTitles = requireTitles((req, data) => publishingLanguages(req, data._status))
+// "alternative" is a field that can be filled in instead.
+export type Requirement = { path: string; label: { en: string; zh: string }; alternative?: string }
+
+function missingFrom(required: Requirement[], valueAt: (path: string) => unknown): Requirement[] {
+  return required.filter(({ path, alternative }) => isBlank(valueAt(path)) && (!alternative || isBlank(valueAt(alternative))))
+}
+
+// Checks the text saved for each language itself, never a value borrowed from the other one.
+export function requireForPublication(required: Requirement[]): CollectionBeforeChangeHook {
+  return async ({ collection, data, originalDoc, req }) => {
+    const publishing = publishingLanguages(req, data._status)
+    if (!publishing.length) return data
+    // Payload passes an empty original when a record is created.
+    const saved = originalDoc?.id !== undefined ? await findSavedLocales(req, collection.slug as CollectionSlug, originalDoc.id) : undefined
+    const texts = textPaths(collection.fields)
+    for (const language of publishing) {
+      const [missing] = missingFrom(required, (path) => {
+        const submitted = readPath(data, path)
+        if (!texts.includes(path)) return submitted === undefined ? readPath(originalDoc, path) : submitted
+        const own = req.locale === 'all' ? readPath(submitted, language) : asLanguage(req.locale) === language ? submitted : undefined
+        return own === undefined ? readPath(saved, `${path}.${language}`) : own
+      })
+      if (!missing) continue
+      const { path, label } = missing
+      failField(req, path, texts.includes(path)
+        ? adminMessage(req.i18n.language, `Fill in the ${language === 'zh' ? 'Chinese' : 'English'} ${label.en} before publishing.`, `发布前请填写${language === 'zh' ? '中文' : '英文'}${label.zh}。`)
+        : adminMessage(req.i18n.language, `Add the ${label.en} before publishing.`, `发布前请添加${label.zh}。`))
+    }
+    return data
+  }
+}
 
 // Visitors may only receive the languages that are published. Text in the other language is
 // removed here, before Payload could use it to fill an empty field.
@@ -128,19 +158,25 @@ async function draftWith(req: PayloadRequest, collection: SanitizedCollectionCon
   }, latest)
 }
 
+// Such a request may name only one language, and Payload fills in the other from its draft.
+function refuseBothLanguages(req: PayloadRequest): never {
+  throw new APIError(adminMessage(req.i18n.language,
+    'Publish or take down with locale=en or locale=zh, or add publishAllLocales or unpublishAllLocales. locale=all can only save drafts.',
+    '发布或撤回时请指明一种语言；同时提交两种语言只能保存草稿。'), 400)
+}
+
 // Taking down one language would save the draft of the shared fields to the public record, where
 // the other language shows them. They stay as they were. The draft itself is kept below.
 export const prepareLanguageChange: CollectionBeforeChangeHook = async ({ collection, data, operation, originalDoc, req }) => {
   const publication = publicationOf(req)
   const publishing = publishingLanguages(req, data._status)
-  if (operation === 'create') return { ...data, publishedOnce: publishing.join(',') || null }
-  if (!publication || (publication.isDraft && !publishing.length)) return data
-  // Such a request may name only one language, and Payload fills in the other from its draft.
-  if (req.locale === 'all') {
-    throw new APIError(adminMessage(req.i18n.language,
-      'Publish or take down with locale=en or locale=zh, or add publishAllLocales or unpublishAllLocales. locale=all can only save drafts.',
-      '发布或撤回时请指明一种语言；同时提交两种语言只能保存草稿。'), 400)
+  if (operation === 'create') {
+    // Payload would answer that the record was created, but keep both languages as drafts.
+    if (req.locale === 'all' && data._status === 'published' && !publication?.publishAll) refuseBothLanguages(req)
+    return { ...data, publishedOnce: publishing.join(',') || null }
   }
+  if (!publication || (publication.isDraft && !publishing.length)) return data
+  if (req.locale === 'all') refuseBothLanguages(req)
   const live = await findLive(req, collection.slug, originalDoc.id)
   const published = publishedLanguages(live._status)
   // The omitted status comes from the latest draft, so saving would take the page offline.
@@ -153,8 +189,10 @@ export const prepareLanguageChange: CollectionBeforeChangeHook = async ({ collec
   const next: Doc = { ...data, publishedOnce: publishedOnce(live, publishing).join(',') || null }
   const removed = publication.unpublishAll ? languages : [asLanguage(req.locale)]
   if (publishing.length || !published.some((language) => !removed.includes(language))) return next
-  return sharedFields(collection.fields).reduce<Doc>((result, { path }) => writePath(result, path, readPath(live, path) ?? null), {
-    ...next, seo: { ...originalDoc.seo, ...data.seo },
+  const shared = sharedFields(collection.fields)
+  const hasSeo = shared.some(({ path }) => path.startsWith('seo.'))
+  return shared.reduce<Doc>((result, { path }) => writePath(result, path, readPath(live, path) ?? null), {
+    ...next, ...(hasSeo && { seo: { ...originalDoc.seo, ...data.seo } }),
   })
 }
 
@@ -234,8 +272,6 @@ async function idFrom(req: PayloadRequest): Promise<number> {
   return id
 }
 
-type Requirement = { path: string; label: { en: string; zh: string } }
-
 function languageStatusEndpoint(collection: CollectionSlug, required: Requirement[]): Endpoint {
   return {
     path: '/:id/languages', method: 'get',
@@ -252,10 +288,7 @@ function languageStatusEndpoint(collection: CollectionSlug, required: Requiremen
       const describe = (language: Language) => ({
         isPublished: published.includes(language),
         hasChanges: (published.includes(language) && hasSharedChanges) || texts.some((path) => !sameValue(readPath(live, `${path}.${language}`), readPath(latest, `${path}.${language}`))),
-        missing: required.filter(({ path }) => {
-          const value = readPath(latest, texts.includes(path) ? `${path}.${language}` : path)
-          return typeof value === 'string' ? !value.trim() : sameValue(value, null)
-        }),
+        missing: missingFrom(required, (path) => readPath(latest, texts.includes(path) ? `${path}.${language}` : path)),
       })
       const status: LanguageStatus = {
         baseLocale, needsReview: needsReview && published.length === languages.length,

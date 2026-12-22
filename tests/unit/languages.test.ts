@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Field } from 'payload'
-import { publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath } from '../../src/lib/content/languages'
+import { isBlank, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath } from '../../src/lib/content/languages'
 import { pageMetadata } from '../../src/lib/content/metadata'
 
 const fields: Field[] = [
@@ -30,4 +30,14 @@ it('compares saved and submitted values by meaning and writes without changing t
 it('lists only published languages for search engines', () => {
   expect(Object.keys(pageMetadata('zh', '/works/a', 'A', undefined, undefined, ['zh']).alternates?.languages ?? {})).toEqual(['zh-Hans'])
   expect(Object.keys(pageMetadata('en', '/works', 'A').alternates?.languages ?? {})).toEqual(['en', 'zh-Hans'])
+})
+
+it('treats rich text without words or images as empty', () => {
+  const body = (...children: unknown[]) => ({ root: { type: 'root', children: [{ type: 'paragraph', children }] } })
+  for (const value of [null, undefined, '', '  ', [], { root: { type: 'root', children: [] } }, body(), body({ type: 'text', text: ' ' }, { type: 'linebreak' })]) {
+    expect(isBlank(value), JSON.stringify(value)).toBe(true)
+  }
+  for (const value of ['a', 0, [1], body({ type: 'text', text: 'Essay' }), body({ type: 'upload', value: 1 }), body({ type: 'link', children: [{ type: 'text', text: 'Link' }] })]) {
+    expect(isBlank(value), JSON.stringify(value)).toBe(false)
+  }
 })

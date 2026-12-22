@@ -25,7 +25,7 @@ export default async function DraftPreview({ params, searchParams }: {
   const cms = await getPayloadClient()
   const { user } = await cms.auth({ headers: await headers() })
   if (!user || !verifyPreview(secret, previewScope(locale, collection, id, user.id), token)) notFound()
-  const doc = await cms.findByID({ collection, id, locale, depth: 1, draft: true, overrideAccess: false, user, disableErrors: true })
+  const doc = await cms.findByID({ collection, id, locale, fallbackLocale: false, depth: 1, draft: true, overrideAccess: false, user, disableErrors: true })
   if (!doc) notFound()
   const media = 'images' in doc ? doc.images?.[0]
     : 'poster' in doc ? doc.poster : 'cover' in doc ? doc.cover : 'image' in doc ? doc.image : null

@@ -1,6 +1,6 @@
 import type { Field, GlobalConfig } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
-import { homeWorkLabels, publishedOnly, publishedWorks, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
+import { homeWorkLabels, publishedEntries, publishedQuotes, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
 import { readPublished } from '../fields/publishing'
 import { adminLabel } from '../i18n/admin'
 import { blockDirectRestore, keepHomePublished, restoreHomeAsDraft } from './home-versions'
@@ -60,7 +60,7 @@ export const HomePage: GlobalConfig = {
           section('hero'),
           {
             name: 'featuredArtwork', label: adminLabel('Featured Artwork', '首屏代表作'), type: 'relationship', relationTo: 'artworks',
-            filterOptions: publishedWorks, validate: validateFeaturedArtwork,
+            filterOptions: publishedEntries, validate: validateFeaturedArtwork,
             admin: { appearance: 'drawer', description: adminLabel(
               'One artwork. It may also appear in the works section. If none is selected, the first published artwork is shown.',
               '选 1 件，也可以同时出现在作品区。不选时，自动显示第一件已发布的作品。',
@@ -100,7 +100,7 @@ export const HomePage: GlobalConfig = {
           section('exhibitions'),
           {
             name: 'featuredExhibitions', label: adminLabel('Featured Exhibitions', '精选展览'), type: 'relationship', relationTo: 'exhibitions', hasMany: true,
-            filterOptions: publishedOnly, validate: validateHomeList('featuredExhibitions', 'exhibitions'),
+            filterOptions: publishedEntries, validate: validateHomeList('featuredExhibitions', 'exhibitions'),
             admin: listAdmin('featuredExhibitions', 'exhibitions'),
           },
         ],
@@ -115,7 +115,7 @@ export const HomePage: GlobalConfig = {
           section('literature'),
           {
             name: 'quotes', label: adminLabel('Quotes', '金句'), type: 'relationship', relationTo: 'quotes', hasMany: true,
-            filterOptions: publishedOnly, validate: validateHomeList('quotes', 'quotes'), admin: listAdmin('quotes', 'quotes'),
+            filterOptions: publishedQuotes, validate: validateHomeList('quotes', 'quotes'), admin: listAdmin('quotes', 'quotes'),
           },
         ],
       },

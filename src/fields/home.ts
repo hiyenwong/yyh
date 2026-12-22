@@ -15,10 +15,10 @@ export const homeWorkLabels = {
 type SelectedCollection = 'artworks' | 'exhibitions' | 'quotes'
 type Selected = { id: number; name: string; isPublished: boolean; genres: string[] }
 
-export const publishedOnly: Where = { _status: { equals: 'published' } }
-// The home page is shared by both languages, so a work published in either can be chosen. Each
-// page shows only the works published in its own language.
-export const publishedWorks = publishedInAny()
+export const publishedQuotes: Where = { _status: { equals: 'published' } }
+// The home page is shared by both languages, so an entry published in either can be chosen. Each
+// page shows only the entries published in its own language.
+export const publishedEntries = publishedInAny()
 
 function nameOf(doc: object, language: Language): string | undefined {
   const text = readPath(doc, `${'title' in doc ? 'title' : 'text'}.${language}`)
@@ -121,11 +121,11 @@ export const validateFeaturedArtwork: RelationshipFieldSingleValidation = async 
 }
 
 export function worksInGroup(group: HomeWorkGroup) {
-  if (group !== 'other') return { and: [publishedWorks, { 'genre.slug': { equals: group } }] }
+  if (group !== 'other') return { and: [publishedEntries, { 'genre.slug': { equals: group } }] }
   return async ({ req }: { req: PayloadRequest }): Promise<Where> => {
     const { docs } = await req.payload.find({
       collection: 'artworks', where: { 'genre.slug': { in: [...homeGenres] } }, pagination: false, depth: 0, select: {}, req: nestedRequest(req),
     })
-    return { and: [publishedWorks, { id: { not_in: docs.map(({ id }) => id) } }] }
+    return { and: [publishedEntries, { id: { not_in: docs.map(({ id }) => id) } }] }
   }
 }

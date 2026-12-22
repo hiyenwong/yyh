@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { Access, CollectionBeforeChangeHook, CollectionBeforeValidateHook, CollectionSlug, Field, PayloadRequest, TextFieldSingleValidation } from 'payload'
+import type { Access, CollectionBeforeValidateHook, CollectionSlug, Field, PayloadRequest, TextFieldSingleValidation } from 'payload'
 import { isolateObjectProperty, ValidationError } from 'payload'
-import { adminLabel, adminMessage } from '../i18n/admin'
+import { adminLabel } from '../i18n/admin'
 import { normalizeSlug } from '../lib/content/slug'
 
 export const readPublished: Access = ({ req }) => req.user ? true : { _status: { equals: 'published' } }
@@ -50,34 +50,3 @@ export function findSavedLocales(req: PayloadRequest, collection: CollectionSlug
     collection, id, locale: 'all', fallbackLocale: false, draft: true, depth: 0, req: nestedRequest(req),
   })
 }
-
-type LanguagesToCheck = (req: PayloadRequest, data: Record<string, unknown>) => readonly ('en' | 'zh')[]
-
-// Checks the text saved for each language itself, never a value borrowed from the other one.
-export function requireTitles(languagesToCheck: LanguagesToCheck): CollectionBeforeChangeHook {
-  return async ({ collection, data, originalDoc, req }) => {
-    const required = languagesToCheck(req, data)
-    if (!required.length) return data
-    // Payload passes an empty original when a record is created.
-    const previous = originalDoc?.id !== undefined && await findSavedLocales(req, collection.slug, originalDoc.id)
-    const submitted = data.title
-    const current = req.locale ?? 'en'
-    for (const locale of required) {
-      const existingTitle = previous && 'title' in previous && previous.title
-      const value = submitted && typeof submitted === 'object' && locale in submitted
-        ? submitted[locale]
-        : current === locale && typeof submitted === 'string'
-          ? submitted
-          : existingTitle && typeof existingTitle === 'object' && locale in existingTitle
-            ? Reflect.get(existingTitle, locale)
-            : undefined
-      if (typeof value !== 'string' || !value.trim()) failField(req, 'title', adminMessage(req.i18n.language,
-        `Enter a title in ${locale} before publishing.`,
-        `发布前请填写${locale === 'zh' ? '中文' : '英文'}标题。`,
-      ))
-    }
-    return data
-  }
-}
-
-export const requireBilingualTitle = requireTitles((_, data) => data._status === 'published' ? ['en', 'zh'] : [])
