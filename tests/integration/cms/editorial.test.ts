@@ -51,3 +51,19 @@ it('searches locale-specific public fields in SQLite and excludes unpublished ed
   expect((await searchArchive('en', 'revisions', 1)).totalDocs).toBe(0)
   expect((await searchArchive('en', 'curator', 2)).docs).toEqual([])
 })
+
+it('keeps text submitted together with a publish request in the language being edited', async () => {
+  const draft = await cms.create({
+    collection: 'articles', locale: 'zh', draft: true, data: { title: '旧标题', summary: '旧摘要', type: 'literature' },
+  })
+  await cms.update({ collection: 'articles', id: draft.id, locale: 'en', draft: true, data: { title: 'English title' } })
+  await cms.update({
+    collection: 'articles', id: draft.id, locale: 'zh', data: { title: '新标题', summary: '新摘要', _status: 'published' },
+  })
+  expect(await cms.findByID({ collection: 'articles', id: draft.id, locale: 'all' })).toMatchObject({
+    title: { zh: '新标题', en: 'English title' }, summary: { zh: '新摘要' },
+  })
+  await expect(cms.update({
+    collection: 'articles', id: draft.id, locale: 'zh', data: { title: '   ', _status: 'published' },
+  })).rejects.toThrow()
+})

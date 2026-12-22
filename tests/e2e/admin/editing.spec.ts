@@ -23,3 +23,16 @@ test('creates a text draft in the admin form and finds it in the collection list
   const result = await page.request.get('/api/search?q=Admin+form+draft+proof')
   expect(await result.json()).toMatchObject({ totalDocs: 0 })
 })
+
+test('keeps a title changed in the admin form when it is published straight away', async ({ cms, page }) => {
+  const id = await cms.publish('articles', { title: 'Before the edit' }, '修改前')
+  await page.goto('/admin/login')
+  await page.getByLabel('Email').fill('editor@example.test')
+  await page.getByLabel('Password').fill(process.env.E2E_EDITOR_PASSWORD ?? '')
+  await page.getByRole('button', { name: 'Login', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/?$/)
+  await page.goto(`/admin/collections/articles/${id}?locale=zh`)
+  await page.getByRole('textbox', { name: /^Title\s*\*/ }).fill('修改后')
+  await page.getByRole('button', { name: /^Publish/ }).first().click()
+  await expect.poll(async () => (await (await page.request.get(`/api/articles/${id}?locale=zh`)).json()).title).toBe('修改后')
+})
