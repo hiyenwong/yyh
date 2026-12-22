@@ -1,7 +1,8 @@
 import { cache } from 'react'
 import type { Locale } from '../../i18n/locale'
-import type { Artwork, Media, Quote, TaxonomyTerm } from '../../payload-types'
+import type { Artwork, Media, Quote, TaxonomyTerm, User } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
+import { homeWorkFields } from './home'
 import { entryRoutes, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from './types'
 import { siteBasePath, siteOrigin } from './metadata'
 import { prototypeArchive } from './prototype'
@@ -35,6 +36,15 @@ function publishedSlugs(values: (number | { _status?: string | null; slug: strin
   return (values ?? []).flatMap((value) => typeof value !== 'number' && value._status === 'published' ? [value.slug] : [])
 }
 
+type Selected = (number | { id: number })[] | null | undefined
+
+// Selected records are looked up among the published ones. In a draft preview Payload
+// would otherwise return their unpublished versions.
+function selectedSlugs(published: { id: number; slug: string }[], selected: Selected): string[] {
+  const byId = new Map(published.map(({ id, slug }) => [id, slug]))
+  return (selected ?? []).flatMap((value) => byId.get(typeof value === 'number' ? value : value.id) ?? [])
+}
+
 function compact(values: (string | null | undefined)[]): string[] {
   return values.filter((value): value is string => Boolean(value))
 }
@@ -53,11 +63,11 @@ function selectedQuotes(quotes: Quote[], selected: (number | Quote)[] | null | u
   })
 }
 
-async function payloadArchive(locale: Locale): Promise<Archive> {
+async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
   const cms = await getPayloadClient()
   const options = { locale, depth: 1, draft: false, fallbackLocale: 'en' as const, overrideAccess: false }
   const list = { ...options, pagination: false, where: { _status: { equals: 'published' } } }
-  const [works, exhibitions, articles, publications, biography, taxonomy, quotes, home, about, site] = await Promise.all([
+  const [works, exhibitions, articles, publications, biography, taxonomy, quotes, home, about] = await Promise.all([
     cms.find({ collection: 'artworks', ...list }),
     cms.find({ collection: 'exhibitions', ...list }),
     cms.find({ collection: 'articles', ...list }),
@@ -65,9 +75,8 @@ async function payloadArchive(locale: Locale): Promise<Archive> {
     cms.find({ collection: 'biographyEvents', ...list }),
     cms.find({ collection: 'taxonomyTerms', ...options, depth: 0, pagination: false, sort: 'name' }),
     cms.find({ collection: 'quotes', ...list, fallbackLocale: false }),
-    cms.findGlobal({ slug: 'homePage', ...options }),
+    cms.findGlobal({ slug: 'homePage', ...options, ...(editor && { draft: true, user: editor }) }),
     cms.findGlobal({ slug: 'aboutPage', ...options }),
-    cms.findGlobal({ slug: 'siteSettings', ...options }),
   ])
   const entries: ArchiveEntry[] = [
     ...works.docs.map((work): ArchiveEntry => {
@@ -112,12 +121,20 @@ async function payloadArchive(locale: Locale): Promise<Archive> {
   return {
     entries,
     terms: { genre: terms('genre'), medium: terms('medium'), support: terms('support') },
-    intro: home.introduction ?? undefined, featured: publishedSlugs([home.featuredArtwork ?? 0])[0],
-    featuredWorks: publishedSlugs(home.featuredWorks), featuredPortrait: images(home.featuredPortrait)[0],
-    featuredExhibitions: publishedSlugs(home.featuredExhibitions), featuredQuotes: selectedQuotes(quotes.docs, home.quotes, locale),
+    intro: home.introduction ?? undefined,
+    featured: selectedSlugs(works.docs, home.featuredArtwork ? [home.featuredArtwork] : [])[0],
+    homeWorks: {
+      figure: selectedSlugs(works.docs, home[homeWorkFields.figure]),
+      abstract: selectedSlugs(works.docs, home[homeWorkFields.abstract]),
+      landscape: selectedSlugs(works.docs, home[homeWorkFields.landscape]),
+      other: selectedSlugs(works.docs, home[homeWorkFields.other]),
+    },
+    featuredPortrait: images(home.featuredPortrait)[0],
+    featuredExhibitions: selectedSlugs(exhibitions.docs, home.featuredExhibitions),
+    featuredQuotes: selectedQuotes(quotes.docs, home.quotes, locale),
     aboutTitle: about.title ?? undefined, biography: about.biography, portrait: images(about.portrait)[0],
-    aboutPhotos: images(...(about.photos ?? [])), studioLogo: images(site.studioLogo)[0], quote: about.quote ?? undefined,
-    collections: about.collections ?? undefined, studioEmail: site.studioEmail ?? undefined,
+    aboutPhotos: images(...(about.photos ?? [])), studioLogo: images(home.studioLogo)[0], quote: about.quote ?? undefined,
+    collections: about.collections ?? undefined, studioEmail: home.studioEmail ?? undefined,
   }
 }
 
@@ -128,3 +145,8 @@ export const getArchive = cache(async (locale: Locale): Promise<Archive> => {
   }
   return payloadArchive(locale)
 })
+
+// The home page as it would look if the saved draft were published now.
+export function getHomeDraft(locale: Locale, editor: User): Promise<Archive> {
+  return payloadArchive(locale, editor)
+}

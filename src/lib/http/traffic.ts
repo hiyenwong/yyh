@@ -18,7 +18,7 @@ export class MinuteBudget {
   }
 }
 
-export function publicCsp(nonce: string): string {
+export function publicCsp(nonce: string, frameAncestors: "'none'" | "'self'" = "'none'"): string {
   const upgradeInsecure = (process.env.SITE_URL ?? '').startsWith('https:')
   return [
     "default-src 'self'",
@@ -29,7 +29,7 @@ export function publicCsp(nonce: string): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameAncestors}`,
     ...(upgradeInsecure ? ['upgrade-insecure-requests'] : []),
   ].join(';')
 }

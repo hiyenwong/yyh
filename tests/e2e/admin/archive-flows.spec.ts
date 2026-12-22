@@ -81,7 +81,7 @@ test('applies CMS site settings, About content and featured relationships to pub
     text: 'A quote selected in the CMS.', sourceArticle: article, _status: 'published',
   }, '?locale=en')
   const home = await cms.request.post('/api/globals/homePage?locale=en', {
-    headers: cms.headers, data: { featuredArtwork: work, featuredWorks: [work], featuredPortrait: poster, featuredExhibitions: [exhibition], quotes: [quote], _status: 'published' },
+    headers: cms.headers, data: { featuredArtwork: work, otherWorks: [work], studioEmail: 'studio@example.test', featuredPortrait: poster, featuredExhibitions: [exhibition], quotes: [quote], _status: 'published' },
   })
   expect(home.ok(), await home.text()).toBeTruthy()
   const about = await cms.request.post('/api/globals/aboutPage?locale=zh', {
@@ -94,7 +94,7 @@ test('applies CMS site settings, About content and featured relationships to pub
   })
   expect(about.ok(), await about.text()).toBeTruthy()
   const settings = '/api/globals/siteSettings'
-  const data = { studioEmail: 'studio@example.test' }
+  const data = { seo: { title: 'Archive' } }
   expect((await cms.request.post(settings, { headers: cms.headers, data })).status()).toBe(403)
   const login = await page.request.post('/api/users/login', {
     data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD },

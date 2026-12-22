@@ -869,12 +869,32 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  */
 export interface HomePage {
   id: number;
-  introduction?: string | null;
+  /**
+   * One artwork. It may also appear in the works section. If none is selected, the first published artwork is shown.
+   */
   featuredArtwork?: (number | null) | Artwork;
-  featuredWorks?: (number | Artwork)[] | null;
+  /**
+   * Also shown at the top of the timeline page.
+   */
+  introduction?: string | null;
+  figureWorks?: (number | Artwork)[] | null;
+  abstractWorks?: (number | Artwork)[] | null;
+  landscapeWorks?: (number | Artwork)[] | null;
+  otherWorks?: (number | Artwork)[] | null;
+  /**
+   * One image, shown next to the figure group. It is hidden when that group has no works.
+   */
   featuredPortrait?: (number | null) | Media;
   featuredExhibitions?: (number | Exhibition)[] | null;
   quotes?: (number | Quote)[] | null;
+  /**
+   * The studio section is hidden without a logo.
+   */
+  studioLogo?: (number | null) | Media;
+  /**
+   * Also used for the contact link on the About page.
+   */
+  studioEmail?: string | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -914,8 +934,6 @@ export interface AboutPage {
  */
 export interface SiteSetting {
   id: number;
-  studioEmail?: string | null;
-  studioLogo?: (number | null) | Media;
   socialLinks?:
     | {
         label?: string | null;
@@ -936,12 +954,17 @@ export interface SiteSetting {
  * via the `definition` "homePage_select".
  */
 export interface HomePageSelect<T extends boolean = true> {
-  introduction?: T;
   featuredArtwork?: T;
-  featuredWorks?: T;
+  introduction?: T;
+  figureWorks?: T;
+  abstractWorks?: T;
+  landscapeWorks?: T;
+  otherWorks?: T;
   featuredPortrait?: T;
   featuredExhibitions?: T;
   quotes?: T;
+  studioLogo?: T;
+  studioEmail?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -967,8 +990,6 @@ export interface AboutPageSelect<T extends boolean = true> {
  * via the `definition` "siteSettings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
-  studioEmail?: T;
-  studioLogo?: T;
   socialLinks?:
     | T
     | {

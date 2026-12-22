@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Payload } from 'payload'
 import { prototypeArchive } from '../../src/lib/content/prototype'
+import { homeWorkFields } from '../../src/lib/content/home'
 import type { ArchiveEntry, ArchiveImage } from '../../src/lib/content/types'
 
 const collectionFor = {
@@ -187,13 +188,18 @@ export async function importLocalDesign(cms: Payload) {
   const logo = en.studioLogo && zh.studioLogo && await saveImage(en.studioLogo, zh.studioLogo)
 
   const home = await cms.findGlobal({ slug: 'homePage', depth: 0 })
-  if (!home.featuredArtwork || !home.featuredWorks?.length || !home.featuredPortrait || !home.featuredExhibitions?.length || !home.quotes?.length) {
+  const hasWorks = Object.values(homeWorkFields).some((field) => home[field]?.length)
+  if (!home.featuredArtwork || !hasWorks || !home.featuredPortrait || !home.featuredExhibitions?.length || !home.quotes?.length || !home.studioLogo) {
     await cms.updateGlobal({ slug: 'homePage', data: {
       featuredArtwork: home.featuredArtwork ?? entryIds.get(en.featured ?? ''),
-      featuredWorks: home.featuredWorks?.length ? home.featuredWorks : idsFor(en.featuredWorks),
+      ...(!hasWorks && {
+        figureWorks: idsFor(en.homeWorks?.figure), abstractWorks: idsFor(en.homeWorks?.abstract),
+        landscapeWorks: idsFor(en.homeWorks?.landscape), otherWorks: idsFor(en.homeWorks?.other),
+      }),
       featuredPortrait: home.featuredPortrait ?? featuredPortrait,
       featuredExhibitions: home.featuredExhibitions?.length ? home.featuredExhibitions : idsFor(en.featuredExhibitions),
       quotes: home.quotes?.length ? home.quotes : await saveQuotes(),
+      studioLogo: home.studioLogo ?? logo,
       _status: 'published',
     } })
   }
@@ -222,8 +228,5 @@ export async function importLocalDesign(cms: Payload) {
       })
     }
   }
-
-  const site = await cms.findGlobal({ slug: 'siteSettings', depth: 0 })
-  if (!site.studioLogo && logo) await cms.updateGlobal({ slug: 'siteSettings', data: { studioLogo: logo } })
   return created
 }

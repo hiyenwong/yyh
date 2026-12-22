@@ -1,4 +1,5 @@
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
+import { homeWorkFields } from '../lib/content/home'
 import { protectReferences } from '../lib/content/references'
 import { previewLink } from '../lib/content/preview'
 import type { CollectionBeforeChangeHook, CollectionConfig, Field } from 'payload'
@@ -36,7 +37,7 @@ const validateArtwork: CollectionBeforeChangeHook = ({ data, originalDoc, req })
 export const Artworks: CollectionConfig = {
   slug: 'artworks',
   labels: { singular: adminLabel('Artwork', '作品'), plural: adminLabel('Artworks', '作品') },
-  admin: { useAsTitle: 'title', preview: previewLink('artworks'), defaultColumns: ['title', 'year', 'sizeBucket', '_status'] },
+  admin: { useAsTitle: 'title', preview: previewLink('artworks'), defaultColumns: ['title', 'images', 'year', 'catalogueNumber', '_status'] },
   versions: { drafts: true, maxPerDoc: 25 },
   access: {
     read: readPublished, readVersions: isAuthenticated,
@@ -48,7 +49,7 @@ export const Artworks: CollectionConfig = {
       { collection: 'exhibitions', fields: ['artworks'] },
       { collection: 'articles', fields: ['relatedArtworks'] },
       { collection: 'publications', fields: ['relatedArtworks'] },
-      { global: 'homePage', fields: ['featuredArtwork', 'featuredWorks'] },
+      { global: 'homePage', fields: ['featuredArtwork', ...Object.values(homeWorkFields)] },
     ])],
   },
   fields: [

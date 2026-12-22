@@ -1,0 +1,14 @@
+.badge {
+  position: fixed;
+  inset-block-end: 16px;
+  inset-inline-start: 50%;
+  z-index: 100;
+  margin: 0;
+  padding: 6px 14px;
+  transform: translateX(-50%);
+  color: #fff;
+  background: rgb(20 20 20 / 0.86);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}

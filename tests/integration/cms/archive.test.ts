@@ -49,9 +49,8 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
   })
   await cms.update({ collection: 'biographyEvents', id: biography.id, draft: true, locale: 'zh', data: { title: '工作室开设' } })
   await cms.update({ collection: 'biographyEvents', id: biography.id, locale: 'en', data: { _status: 'published' } })
-  await cms.updateGlobal({ slug: 'homePage', data: { introduction: 'Studio archive', featuredArtwork: artwork.id, featuredExhibitions: [exhibition.id], _status: 'published' } })
+  await cms.updateGlobal({ slug: 'homePage', data: { introduction: 'Studio archive', studioEmail: 'studio@example.test', featuredArtwork: artwork.id, featuredExhibitions: [exhibition.id], _status: 'published' } })
   await cms.updateGlobal({ slug: 'aboutPage', data: { portrait: media.id, quote: 'From the archive' } })
-  await cms.updateGlobal({ slug: 'siteSettings', data: { studioEmail: 'studio@example.test' } })
   const result = await getArchive('en')
   expect(result).toMatchObject({
     featured: 'studio-landscape', featuredExhibitions: ['studio-survey'],
@@ -96,7 +95,7 @@ it('loads the design sample through Payload and preserves editorial changes when
   ]))
   expect(archive.studioLogo?.url).toContain('/api/media/file/')
   expect(archive.aboutPhotos).toHaveLength(2)
-  expect(archive.featuredWorks?.slice(0, 4)).toEqual(['figure-study', 'ink-figure-study', 'figure', 'figure-collage'])
+  expect(archive.homeWorks?.figure).toEqual(['figure-study', 'ink-figure-study', 'figure', 'figure-collage'])
   expect(archive.featuredPortrait?.alt).toBe('余友涵工作室照片')
   expect(archive.featuredQuotes).toMatchObject([
     { author: '爱德华·露西-史密斯', href: '/zh/articles/edward-lucie-smith-excerpt' },

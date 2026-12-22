@@ -11,7 +11,7 @@ beforeAll(async () => {
 afterAll(async () => { await cms?.destroy() })
 
 it('renders an empty archive before the home page is first published', async () => {
-  expect(await getArchive('en')).toMatchObject({ entries: [], featuredWorks: [], featuredQuotes: [] })
+  expect(await getArchive('en')).toMatchObject({ entries: [], homeWorks: { figure: [], abstract: [], landscape: [], other: [] }, featuredQuotes: [] })
 })
 
 it('requires text in one language to publish and accepts only web source addresses', async () => {

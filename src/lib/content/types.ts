@@ -1,4 +1,5 @@
 import type { Artwork } from '../../payload-types'
+import type { HomeWorkGroup } from './home'
 
 export type EntryType = 'artwork' | 'exhibition' | 'article' | 'publication' | 'biography'
 export type ArchiveImage = { url: string; alt: string; width: number; height: number; credit?: string; section?: string }
@@ -39,7 +40,7 @@ export type Archive = {
   collections?: string
   studioEmail?: string
   featured?: string
-  featuredWorks?: string[]
+  homeWorks?: Record<HomeWorkGroup, string[]>
   featuredPortrait?: ArchiveImage
   featuredExhibitions?: string[]
   featuredQuotes?: ArchiveQuote[]

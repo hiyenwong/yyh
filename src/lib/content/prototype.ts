@@ -143,8 +143,12 @@ export function prototypeArchive(locale: Locale): Archive {
   return {
     entries,
     featured: 'circle',
-    featuredWorks: ['figure-study', 'ink-figure-study', 'figure', 'figure-collage', 'circle', 'dark-abstraction',
-      'multicolored-abstraction', 'circle-study', 'gold', 'village', 'hillside-landscape', 'street', 'landscape', 'orchard'],
+    homeWorks: {
+      figure: ['figure-study', 'ink-figure-study', 'figure', 'figure-collage'],
+      abstract: ['circle', 'dark-abstraction', 'multicolored-abstraction', 'circle-study', 'gold'],
+      landscape: ['village', 'hillside-landscape', 'street', 'landscape', 'orchard'],
+      other: [],
+    },
     featuredPortrait: image('studio-portrait', local('Yu Youhan studio portrait', '余友涵工作室照片')),
     featuredExhibitions: ['early-experience-and-last-style'],
     featuredQuotes: ['edward-lucie-smith-excerpt', 'maximilian-leopold-langefeld-excerpt'].flatMap((slug) => {

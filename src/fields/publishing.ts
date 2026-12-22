@@ -33,12 +33,19 @@ export function failField(req: PayloadRequest, path: string, message: string): n
   throw new ValidationError({ errors: [{ path, message }] }, req.t)
 }
 
-// A nested query sets the locale on the request it receives. Sharing the original
-// request would make Payload discard the text submitted in the current language.
+// A nested query sets the locale and depth on the request it receives, and related records
+// are loaded through a loader tied to that request. Sharing any of them with the save in
+// progress would store the submitted text in the wrong language or drop it.
+export function nestedRequest(req: PayloadRequest): PayloadRequest {
+  const nested = isolateObjectProperty(req, ['locale', 'fallbackLocale', 'payloadDataLoader', 'query'])
+  Reflect.deleteProperty(nested, 'payloadDataLoader')
+  nested.query = { ...req.query }
+  return nested
+}
+
 export function findSavedLocales(req: PayloadRequest, collection: CollectionSlug, id: number | string) {
   return req.payload.findByID({
-    collection, id, locale: 'all', fallbackLocale: false, draft: true, depth: 0,
-    req: isolateObjectProperty(req, ['locale', 'fallbackLocale']),
+    collection, id, locale: 'all', fallbackLocale: false, draft: true, depth: 0, req: nestedRequest(req),
   })
 }
 
