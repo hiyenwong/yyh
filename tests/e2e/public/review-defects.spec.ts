@@ -40,4 +40,19 @@ for (const locale of ['en', 'zh'] as const) {
     expect(byline).toContain(`${zh ? '日期' : 'Dates'}: 2025-03-14 – 2025-07-10`)
     expect(byline.match(zh ? /场馆/g : /Venue/g)).toHaveLength(1)
   })
+
+  test(`About panels follow the 890:790 design ratio and the quotes top meets the photograph midpoint in ${locale}`, async ({ page }) => {
+    for (const width of [768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`/${locale}/about`)
+      const quote = (await page.locator('[class*=aboutQuote]').boundingBox())!
+      const photo = (await page.locator('main figure').first().boundingBox())!
+      const collection = (await page.locator('main figure').nth(1).boundingBox())!
+      expect(Math.abs(photo.width / photo.height - 890 / 790)).toBeLessThan(0.01)
+      expect(Math.abs(quote.height - photo.height)).toBeLessThan(2)
+      expect(Math.abs(collection.height - photo.height)).toBeLessThan(2)
+      expect(Math.abs(quote.y - (photo.y + photo.height / 2))).toBeLessThan(2)
+      expect(collection.y).toBeGreaterThanOrEqual(photo.y + photo.height)
+    }
+  })
 }

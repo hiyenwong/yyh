@@ -220,8 +220,8 @@
 @media(min-width:761px) { .aboutQuote img { display: block; margin-inline: auto; width: auto; max-height: 10vw; } }
 @media(min-width:1024px) { .aboutQuote img { max-height: 12vw; } }
 @media(min-width:761px) {
-.aboutGrid { grid-template-rows: auto auto auto; --panel-half: calc((100vw - 2 * clamp(1rem, 3.125vw, 4rem) - 1vw) / 6); }
-.aboutGrid .portrait, .aboutGrid .aboutQuote, .aboutGrid .aboutPhoto { width: 100%; min-height: 30vw; padding: 2vw; aspect-ratio: 1.5; overflow-wrap: anywhere; }
+.aboutGrid { grid-template-rows: auto auto auto; --panel-half: calc((100vw - 2 * clamp(1rem, 3.125vw, 4rem) - 1vw) / 4 * 790 / 890); }
+.aboutGrid .portrait, .aboutGrid .aboutQuote, .aboutGrid .aboutPhoto { width: 100%; min-height: 30vw; padding: 2vw; aspect-ratio: 890 / 790; overflow-wrap: anywhere; }
 /* Quote text of any length stays inside its panel: the panel grows with the content (equal size only holds while it fits). */
 .aboutGrid .aboutQuote { min-height: auto; }
 .aboutGrid .portrait { display: grid; place-items: center; }
