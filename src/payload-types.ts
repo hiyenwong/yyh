@@ -73,8 +73,10 @@ export interface Config {
     artworks: Artwork;
     exhibitions: Exhibition;
     articles: Article;
+    quotes: Quote;
     publications: Publication;
     biographyEvents: BiographyEvent;
+    translationReviews: TranslationReview;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -88,8 +90,10 @@ export interface Config {
     artworks: ArtworksSelect<false> | ArtworksSelect<true>;
     exhibitions: ExhibitionsSelect<false> | ExhibitionsSelect<true>;
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
+    quotes: QuotesSelect<false> | QuotesSelect<true>;
     publications: PublicationsSelect<false> | PublicationsSelect<true>;
     biographyEvents: BiographyEventsSelect<false> | BiographyEventsSelect<true>;
+    translationReviews: TranslationReviewsSelect<false> | TranslationReviewsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -238,10 +242,6 @@ export interface TaxonomyTerm {
 export interface Artwork {
   id: number;
   title: string;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
   summary?: string | null;
   body?: {
     root: {
@@ -258,6 +258,11 @@ export interface Artwork {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
   catalogueNumber?: string | null;
   dateValue?: string | null;
   datePrecision?: ('day' | 'month' | 'year') | null;
@@ -280,6 +285,10 @@ export interface Artwork {
     description?: string | null;
     image?: (number | null) | Media;
   };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -291,10 +300,6 @@ export interface Artwork {
 export interface Exhibition {
   id: number;
   title: string;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
   summary?: string | null;
   body?: {
     root: {
@@ -311,6 +316,11 @@ export interface Exhibition {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
   startDate?: string | null;
   endDate?: string | null;
   venue?: string | null;
@@ -327,6 +337,10 @@ export interface Exhibition {
     description?: string | null;
     image?: (number | null) | Media;
   };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -338,10 +352,6 @@ export interface Exhibition {
 export interface Article {
   id: number;
   title: string;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
   summary?: string | null;
   body?: {
     root: {
@@ -358,6 +368,11 @@ export interface Article {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
   type: 'literature' | 'news';
   author?: string | null;
   source?: string | null;
@@ -370,6 +385,33 @@ export interface Article {
     description?: string | null;
     image?: (number | null) | Media;
   };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "quotes".
+ */
+export interface Quote {
+  id: number;
+  /**
+   * Shown on the home page only in the languages filled in here.
+   */
+  text?: string | null;
+  author?: string | null;
+  /**
+   * The quote links to this article once it is published.
+   */
+  sourceArticle?: (number | null) | Article;
+  /**
+   * Used when no published article is selected.
+   */
+  sourceUrl?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -381,10 +423,6 @@ export interface Article {
 export interface Publication {
   id: number;
   title: string;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
   summary?: string | null;
   body?: {
     root: {
@@ -401,6 +439,11 @@ export interface Publication {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
   isbn?: string | null;
   publishedAt?: string | null;
   authors?: string | null;
@@ -417,6 +460,10 @@ export interface Publication {
     description?: string | null;
     image?: (number | null) | Media;
   };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -428,10 +475,6 @@ export interface Publication {
 export interface BiographyEvent {
   id: number;
   title: string;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
   summary?: string | null;
   body?: {
     root: {
@@ -448,14 +491,33 @@ export interface BiographyEvent {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
   dateValue?: string | null;
   datePrecision?: ('day' | 'month' | 'year') | null;
   year?: number | null;
   image?: (number | null) | Media;
   sortOrder?: number | null;
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translationReviews".
+ */
+export interface TranslationReview {
+  id: number;
+  entry: string;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -506,12 +568,20 @@ export interface PayloadLockedDocument {
         value: number | Article;
       } | null)
     | ({
+        relationTo: 'quotes';
+        value: number | Quote;
+      } | null)
+    | ({
         relationTo: 'publications';
         value: number | Publication;
       } | null)
     | ({
         relationTo: 'biographyEvents';
         value: number | BiographyEvent;
+      } | null)
+    | ({
+        relationTo: 'translationReviews';
+        value: number | TranslationReview;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -652,9 +722,10 @@ export interface TaxonomyTermsSelect<T extends boolean = true> {
  */
 export interface ArtworksSelect<T extends boolean = true> {
   title?: T;
-  slug?: T;
   summary?: T;
   body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
   catalogueNumber?: T;
   dateValue?: T;
   datePrecision?: T;
@@ -676,6 +747,7 @@ export interface ArtworksSelect<T extends boolean = true> {
         description?: T;
         image?: T;
       };
+  slug?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -686,9 +758,10 @@ export interface ArtworksSelect<T extends boolean = true> {
  */
 export interface ExhibitionsSelect<T extends boolean = true> {
   title?: T;
-  slug?: T;
   summary?: T;
   body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
   startDate?: T;
   endDate?: T;
   venue?: T;
@@ -707,6 +780,7 @@ export interface ExhibitionsSelect<T extends boolean = true> {
         description?: T;
         image?: T;
       };
+  slug?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -717,9 +791,10 @@ export interface ExhibitionsSelect<T extends boolean = true> {
  */
 export interface ArticlesSelect<T extends boolean = true> {
   title?: T;
-  slug?: T;
   summary?: T;
   body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
   type?: T;
   author?: T;
   source?: T;
@@ -734,6 +809,20 @@ export interface ArticlesSelect<T extends boolean = true> {
         description?: T;
         image?: T;
       };
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "quotes_select".
+ */
+export interface QuotesSelect<T extends boolean = true> {
+  text?: T;
+  author?: T;
+  sourceArticle?: T;
+  sourceUrl?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -744,9 +833,10 @@ export interface ArticlesSelect<T extends boolean = true> {
  */
 export interface PublicationsSelect<T extends boolean = true> {
   title?: T;
-  slug?: T;
   summary?: T;
   body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
   isbn?: T;
   publishedAt?: T;
   authors?: T;
@@ -765,6 +855,7 @@ export interface PublicationsSelect<T extends boolean = true> {
         description?: T;
         image?: T;
       };
+  slug?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -775,17 +866,28 @@ export interface PublicationsSelect<T extends boolean = true> {
  */
 export interface BiographyEventsSelect<T extends boolean = true> {
   title?: T;
-  slug?: T;
   summary?: T;
   body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
   dateValue?: T;
   datePrecision?: T;
   year?: T;
   image?: T;
   sortOrder?: T;
+  slug?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translationReviews_select".
+ */
+export interface TranslationReviewsSelect<T extends boolean = true> {
+  entry?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -833,13 +935,34 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  */
 export interface HomePage {
   id: number;
-  briefYear?: string | null;
-  introduction?: string | null;
+  /**
+   * One artwork. It may also appear in the works section. If none is selected, the first published artwork is shown.
+   */
   featuredArtwork?: (number | null) | Artwork;
-  featuredWorks?: (number | Artwork)[] | null;
+  briefYear?: string | null;
+  /**
+   * Also shown at the top of the timeline page.
+   */
+  introduction?: string | null;
+  figureWorks?: (number | Artwork)[] | null;
+  abstractWorks?: (number | Artwork)[] | null;
+  landscapeWorks?: (number | Artwork)[] | null;
+  otherWorks?: (number | Artwork)[] | null;
+  /**
+   * One image, shown next to the figure group. It is hidden when that group has no works.
+   */
   featuredPortrait?: (number | null) | Media;
   featuredExhibitions?: (number | Exhibition)[] | null;
-  quotes?: (number | Article)[] | null;
+  quotes?: (number | Quote)[] | null;
+  /**
+   * The studio section is hidden without a logo.
+   */
+  studioLogo?: (number | null) | Media;
+  /**
+   * Also used for the contact link on the About page.
+   */
+  studioEmail?: string | null;
+  _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -893,8 +1016,6 @@ export interface AboutPage {
  */
 export interface SiteSetting {
   id: number;
-  studioEmail?: string | null;
-  studioLogo?: (number | null) | Media;
   socialLinks?:
     | {
         label?: string | null;
@@ -915,13 +1036,19 @@ export interface SiteSetting {
  * via the `definition` "homePage_select".
  */
 export interface HomePageSelect<T extends boolean = true> {
+  featuredArtwork?: T;
   briefYear?: T;
   introduction?: T;
-  featuredArtwork?: T;
-  featuredWorks?: T;
+  figureWorks?: T;
+  abstractWorks?: T;
+  landscapeWorks?: T;
+  otherWorks?: T;
   featuredPortrait?: T;
   featuredExhibitions?: T;
   quotes?: T;
+  studioLogo?: T;
+  studioEmail?: T;
+  _status?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -947,8 +1074,6 @@ export interface AboutPageSelect<T extends boolean = true> {
  * via the `definition` "siteSettings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
-  studioEmail?: T;
-  studioLogo?: T;
   socialLinks?:
     | T
     | {

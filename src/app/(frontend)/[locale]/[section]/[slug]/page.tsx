@@ -8,7 +8,7 @@ import { MediaRail } from '../../../../../components/archive/MediaRail'
 import { ExpandableText } from '../../../../../components/archive/ExpandableText'
 import styles from '../../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../../i18n/locale'
-import { getArchive } from '../../../../../lib/content/archive'
+import { entryLanguages, getArchive } from '../../../../../lib/content/archive'
 import { entryRoutes } from '../../../../../lib/content/types'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; section: string; slug: string }> }) {
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const archive = await getArchive(locale)
   const entry = archive.entries.find((item) => entryRoutes[item.type] === section && item.slug === slug)
   if (!entry) return {}
-  return pageMetadata(locale, `/${section}/${slug}`, entry.title, entry.summary, entry)
+  return pageMetadata(locale, `/${section}/${slug}`, entry.title, entry.summary, entry, await entryLanguages(entry))
 }
 
 export default async function EditorialDetail({ params }: {

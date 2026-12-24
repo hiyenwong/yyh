@@ -21,6 +21,11 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_e70f5e05f09f93
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { LanguageStatus as LanguageStatus_234836b959a568034b2ec69a3233677f } from '../../../components/admin/LanguageStatus'
+import { PublishLanguage as PublishLanguage_0d3e5fd6861b3d8eaec449975bfe1567 } from '../../../components/admin/PublishLanguage'
+import { HomeSection as HomeSection_5c066b59bcbcb7b4b53837c8a3842195 } from '../../../components/admin/HomeSection'
+import { HomeSelection as HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2 } from '../../../components/admin/HomeSelection'
+import { NoUnpublish as NoUnpublish_2cd51b07477114a79a4ba4c35a501f68 } from '../../../components/admin/NoUnpublish'
 import { ViewWebsite as ViewWebsite_699597766d4d8137964caafe87585841 } from '../../../components/admin/ViewWebsite'
 import { AdminLanguage as AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b } from '../../../components/admin/AdminLanguage'
 import { SiteVersion as SiteVersion_2b0a60bca8eccdc6aa2103c4c482bf26 } from '../../../components/admin/SiteVersion'
@@ -51,6 +56,11 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnderlineFeatureClient": UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "/components/admin/LanguageStatus#LanguageStatus": LanguageStatus_234836b959a568034b2ec69a3233677f,
+  "/components/admin/PublishLanguage#PublishLanguage": PublishLanguage_0d3e5fd6861b3d8eaec449975bfe1567,
+  "/components/admin/HomeSection#HomeSection": HomeSection_5c066b59bcbcb7b4b53837c8a3842195,
+  "/components/admin/HomeSelection#HomeSelection": HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2,
+  "/components/admin/NoUnpublish#NoUnpublish": NoUnpublish_2cd51b07477114a79a4ba4c35a501f68,
   "/components/admin/ViewWebsite#ViewWebsite": ViewWebsite_699597766d4d8137964caafe87585841,
   "/components/admin/AdminLanguage#AdminLanguage": AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b,
   "/components/admin/SiteVersion#SiteVersion": SiteVersion_2b0a60bca8eccdc6aa2103c4c482bf26,

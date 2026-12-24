@@ -26,7 +26,7 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
     data: { title: 'Studio Landscape', dateValue: '1989', datePrecision: 'year', height: 25, width: 40, depth: 2, images: [media.id], medium: [term.id] },
   })
   await cms.update({ collection: 'artworks', id: artwork.id, draft: true, locale: 'zh', data: { title: '工作室风景' } })
-  await cms.update({ collection: 'artworks', id: artwork.id, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'artworks', id: artwork.id, publishAllLocales: true, data: { _status: 'published' } })
   const exhibition = await cms.create({
     collection: 'exhibitions', draft: true, locale: 'en', data: {
       title: 'Studio Survey', startDate: '2000-01-01', endDate: '2000-01-02',
@@ -34,7 +34,7 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
     },
   })
   await cms.update({ collection: 'exhibitions', id: exhibition.id, draft: true, locale: 'zh', data: { title: '工作室展览' } })
-  await cms.update({ collection: 'exhibitions', id: exhibition.id, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'exhibitions', id: exhibition.id, publishAllLocales: true, data: { _status: 'published' } })
   const publication = await cms.create({
     collection: 'publications', draft: true, locale: 'en', data: {
       title: 'Studio Catalogue', authors: 'Archive team', isbn: '978-1-234-56789-7',
@@ -42,23 +42,22 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
     },
   })
   await cms.update({ collection: 'publications', id: publication.id, draft: true, locale: 'zh', data: { title: '工作室图录' } })
-  await cms.update({ collection: 'publications', id: publication.id, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'publications', id: publication.id, publishAllLocales: true, data: { _status: 'published' } })
   const biography = await cms.create({
     collection: 'biographyEvents', draft: true, locale: 'en',
     data: { title: 'Studio opens', dateValue: '1989-01', datePrecision: 'month', image: media.id },
   })
   await cms.update({ collection: 'biographyEvents', id: biography.id, draft: true, locale: 'zh', data: { title: '工作室开设' } })
-  await cms.update({ collection: 'biographyEvents', id: biography.id, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'biographyEvents', id: biography.id, publishAllLocales: true, data: { _status: 'published' } })
   const body = { root: { type: 'root', version: 1, direction: 'ltr' as const, format: '' as const, indent: 0, children: [
     { type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text: 'Illustrated article', format: 0, detail: 0, mode: 'normal', style: '' }] },
     { type: 'upload', version: 3, relationTo: 'media', value: media.id },
   ] } }
   const article = await cms.create({ collection: 'articles', draft: true, locale: 'en', data: { title: 'Illustrated literature', body, author: 'Writer', publishedAt: '2004-01-01' } })
   await cms.update({ collection: 'articles', id: article.id, draft: true, locale: 'zh', data: { title: '图文文献' } })
-  await cms.update({ collection: 'articles', id: article.id, locale: 'en', data: { _status: 'published' } })
-  await cms.updateGlobal({ slug: 'homePage', data: { introduction: 'Studio archive', briefYear: '1943–2023', featuredArtwork: artwork.id, featuredExhibitions: [exhibition.id] } })
+  await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
+  await cms.updateGlobal({ slug: 'homePage', data: { introduction: 'Studio archive', briefYear: '1943–2023', studioEmail: 'studio@example.test', featuredArtwork: artwork.id, featuredExhibitions: [exhibition.id], _status: 'published' } })
   await cms.updateGlobal({ slug: 'aboutPage', data: { portrait: media.id, photos: [media.id], quote: 'From the archive', quoteBody: body } })
-  await cms.updateGlobal({ slug: 'siteSettings', data: { studioEmail: 'studio@example.test' } })
   const result = await getArchive('en')
   expect(result).toMatchObject({
     featured: 'studio-landscape', featuredExhibitions: ['studio-survey'],
@@ -112,14 +111,17 @@ it('loads the design sample through Payload and preserves editorial changes when
   ]))
   expect(archive.studioLogo?.url).toContain('/api/media/file/')
   expect(archive.aboutPhotos).toHaveLength(2)
-  expect(archive.featuredWorks?.slice(0, 4)).toEqual(['figure-study', 'ink-figure-study', 'figure', 'figure-collage'])
+  expect(archive.homeWorks?.figure).toEqual(['figure-study', 'ink-figure-study', 'figure', 'figure-collage'])
   expect(archive.featuredPortrait?.alt).toBe('余友涵工作室照片')
-  expect(archive.featuredQuotes).toEqual(['edward-lucie-smith-excerpt', 'maximilian-leopold-langefeld-excerpt'])
+  expect(archive.featuredQuotes).toMatchObject([
+    { author: '爱德华·露西-史密斯', href: '/zh/articles/edward-lucie-smith-excerpt' },
+    { author: '马克西米利安·利奥波德·朗格费尔德', href: '/zh/articles/maximilian-leopold-langefeld-excerpt' },
+  ])
   const work = await cms.find({ collection: 'artworks', where: { slug: { equals: 'circle' } }, limit: 1 })
   const item = work.docs[0]
-  expect(item).toBeDefined()
+  expect(item).toMatchObject({ baseLocale: 'zh' })
   await cms.update({ collection: 'artworks', id: item.id, locale: 'zh', draft: true, data: { title: '已修改的作品' } })
-  await cms.update({ collection: 'artworks', id: item.id, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'artworks', id: item.id, publishAllLocales: true, data: { _status: 'published' } })
   expect(await cms.findByID({ collection: 'artworks', id: item.id, locale: 'zh', draft: false })).toMatchObject({ title: '已修改的作品' })
   expect(await importLocalDesign(cms)).toBe(0)
   expect((await getArchive('zh')).entries.find((entry) => entry.slug === 'circle')?.title).toBe('已修改的作品')
