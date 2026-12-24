@@ -175,11 +175,14 @@ export interface User {
 export interface Media {
   id: number;
   alt: string;
+  _other_alt?: string | null;
   caption?: string | null;
+  _other_caption?: string | null;
   /**
    * Optional heading for this image in a publication gallery.
    */
   gallerySection?: string | null;
+  _other_gallerySection?: string | null;
   credit: string;
   copyright: string;
   updatedAt: string;
@@ -232,6 +235,7 @@ export interface TaxonomyTerm {
    */
   slug: string;
   name: string;
+  _other_name?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -242,8 +246,25 @@ export interface TaxonomyTerm {
 export interface Artwork {
   id: number;
   title: string;
+  _other_title?: string | null;
   summary?: string | null;
+  _other_summary?: string | null;
   body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _other_body?: {
     root: {
       type: string;
       children: {
@@ -282,7 +303,9 @@ export interface Artwork {
   images?: (number | Media)[] | null;
   seo?: {
     title?: string | null;
+    _other_title?: string | null;
     description?: string | null;
+    _other_description?: string | null;
     image?: (number | null) | Media;
   };
   /**
@@ -300,8 +323,25 @@ export interface Artwork {
 export interface Exhibition {
   id: number;
   title: string;
+  _other_title?: string | null;
   summary?: string | null;
+  _other_summary?: string | null;
   body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _other_body?: {
     root: {
       type: string;
       children: {
@@ -324,17 +364,25 @@ export interface Exhibition {
   startDate?: string | null;
   endDate?: string | null;
   venue?: string | null;
+  _other_venue?: string | null;
   city?: string | null;
+  _other_city?: string | null;
   country?: string | null;
+  _other_country?: string | null;
   curators?: string | null;
+  _other_curators?: string | null;
   organizer?: string | null;
+  _other_organizer?: string | null;
   coOrganizer?: string | null;
+  _other_coOrganizer?: string | null;
   poster?: (number | null) | Media;
   gallery?: (number | Media)[] | null;
   artworks?: (number | Artwork)[] | null;
   seo?: {
     title?: string | null;
+    _other_title?: string | null;
     description?: string | null;
+    _other_description?: string | null;
     image?: (number | null) | Media;
   };
   /**
@@ -401,7 +449,9 @@ export interface Article {
   relatedExhibitions?: (number | Exhibition)[] | null;
   seo?: {
     title?: string | null;
+    _other_title?: string | null;
     description?: string | null;
+    _other_description?: string | null;
     image?: (number | null) | Media;
   };
   /**
@@ -444,8 +494,25 @@ export interface Quote {
 export interface Publication {
   id: number;
   title: string;
+  _other_title?: string | null;
   summary?: string | null;
+  _other_summary?: string | null;
   body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _other_body?: {
     root: {
       type: string;
       children: {
@@ -468,17 +535,24 @@ export interface Publication {
   isbn?: string | null;
   publishedAt?: string | null;
   authors?: string | null;
+  _other_authors?: string | null;
   publisher?: string | null;
+  _other_publisher?: string | null;
   publicationPlace?: string | null;
+  _other_publicationPlace?: string | null;
   cover?: (number | null) | Media;
   gallery?: (number | Media)[] | null;
   backCover?: (number | null) | Media;
   contentsText?: string | null;
+  _other_contentsText?: string | null;
   bibliography?: string | null;
+  _other_bibliography?: string | null;
   relatedArtworks?: (number | Artwork)[] | null;
   seo?: {
     title?: string | null;
+    _other_title?: string | null;
     description?: string | null;
+    _other_description?: string | null;
     image?: (number | null) | Media;
   };
   /**
@@ -496,8 +570,25 @@ export interface Publication {
 export interface BiographyEvent {
   id: number;
   title: string;
+  _other_title?: string | null;
   summary?: string | null;
+  _other_summary?: string | null;
   body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _other_body?: {
     root: {
       type: string;
       children: {
@@ -676,8 +767,11 @@ export interface UsersSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  _other_alt?: T;
   caption?: T;
+  _other_caption?: T;
   gallerySection?: T;
+  _other_gallerySection?: T;
   credit?: T;
   copyright?: T;
   updatedAt?: T;
@@ -734,6 +828,7 @@ export interface TaxonomyTermsSelect<T extends boolean = true> {
   kind?: T;
   slug?: T;
   name?: T;
+  _other_name?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -743,8 +838,11 @@ export interface TaxonomyTermsSelect<T extends boolean = true> {
  */
 export interface ArtworksSelect<T extends boolean = true> {
   title?: T;
+  _other_title?: T;
   summary?: T;
+  _other_summary?: T;
   body?: T;
+  _other_body?: T;
   baseLocale?: T;
   publishedOnce?: T;
   catalogueNumber?: T;
@@ -765,7 +863,9 @@ export interface ArtworksSelect<T extends boolean = true> {
     | T
     | {
         title?: T;
+        _other_title?: T;
         description?: T;
+        _other_description?: T;
         image?: T;
       };
   slug?: T;
@@ -779,18 +879,27 @@ export interface ArtworksSelect<T extends boolean = true> {
  */
 export interface ExhibitionsSelect<T extends boolean = true> {
   title?: T;
+  _other_title?: T;
   summary?: T;
+  _other_summary?: T;
   body?: T;
+  _other_body?: T;
   baseLocale?: T;
   publishedOnce?: T;
   startDate?: T;
   endDate?: T;
   venue?: T;
+  _other_venue?: T;
   city?: T;
+  _other_city?: T;
   country?: T;
+  _other_country?: T;
   curators?: T;
+  _other_curators?: T;
   organizer?: T;
+  _other_organizer?: T;
   coOrganizer?: T;
+  _other_coOrganizer?: T;
   poster?: T;
   gallery?: T;
   artworks?: T;
@@ -798,7 +907,9 @@ export interface ExhibitionsSelect<T extends boolean = true> {
     | T
     | {
         title?: T;
+        _other_title?: T;
         description?: T;
+        _other_description?: T;
         image?: T;
       };
   slug?: T;
@@ -832,7 +943,9 @@ export interface ArticlesSelect<T extends boolean = true> {
     | T
     | {
         title?: T;
+        _other_title?: T;
         description?: T;
+        _other_description?: T;
         image?: T;
       };
   slug?: T;
@@ -861,26 +974,36 @@ export interface QuotesSelect<T extends boolean = true> {
  */
 export interface PublicationsSelect<T extends boolean = true> {
   title?: T;
+  _other_title?: T;
   summary?: T;
+  _other_summary?: T;
   body?: T;
+  _other_body?: T;
   baseLocale?: T;
   publishedOnce?: T;
   isbn?: T;
   publishedAt?: T;
   authors?: T;
+  _other_authors?: T;
   publisher?: T;
+  _other_publisher?: T;
   publicationPlace?: T;
+  _other_publicationPlace?: T;
   cover?: T;
   gallery?: T;
   backCover?: T;
   contentsText?: T;
+  _other_contentsText?: T;
   bibliography?: T;
+  _other_bibliography?: T;
   relatedArtworks?: T;
   seo?:
     | T
     | {
         title?: T;
+        _other_title?: T;
         description?: T;
+        _other_description?: T;
         image?: T;
       };
   slug?: T;
@@ -894,8 +1017,11 @@ export interface PublicationsSelect<T extends boolean = true> {
  */
 export interface BiographyEventsSelect<T extends boolean = true> {
   title?: T;
+  _other_title?: T;
   summary?: T;
+  _other_summary?: T;
   body?: T;
+  _other_body?: T;
   baseLocale?: T;
   publishedOnce?: T;
   dateValue?: T;
@@ -972,6 +1098,7 @@ export interface HomePage {
    * Also shown at the top of the timeline page.
    */
   introduction?: string | null;
+  _other_introduction?: string | null;
   figureWorks?: (number | Artwork)[] | null;
   abstractWorks?: (number | Artwork)[] | null;
   landscapeWorks?: (number | Artwork)[] | null;
@@ -1001,9 +1128,25 @@ export interface HomePage {
 export interface AboutPage {
   id: number;
   title?: string | null;
+  _other_title?: string | null;
   portrait?: (number | null) | Media;
   photos?: (number | Media)[] | null;
   biography?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _other_biography?: {
     root: {
       type: string;
       children: {
@@ -1036,8 +1179,25 @@ export interface AboutPage {
     };
     [k: string]: unknown;
   } | null;
+  _other_quoteBody?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   quote?: string | null;
+  _other_quote?: string | null;
   collections?: string | null;
+  _other_collections?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1056,7 +1216,9 @@ export interface SiteSetting {
     | null;
   seo?: {
     title?: string | null;
+    _other_title?: string | null;
     description?: string | null;
+    _other_description?: string | null;
     image?: (number | null) | Media;
   };
   updatedAt?: string | null;
@@ -1070,6 +1232,7 @@ export interface HomePageSelect<T extends boolean = true> {
   featuredArtwork?: T;
   briefYear?: T;
   introduction?: T;
+  _other_introduction?: T;
   figureWorks?: T;
   abstractWorks?: T;
   landscapeWorks?: T;
@@ -1090,12 +1253,17 @@ export interface HomePageSelect<T extends boolean = true> {
  */
 export interface AboutPageSelect<T extends boolean = true> {
   title?: T;
+  _other_title?: T;
   portrait?: T;
   photos?: T;
   biography?: T;
+  _other_biography?: T;
   quoteBody?: T;
+  _other_quoteBody?: T;
   quote?: T;
+  _other_quote?: T;
   collections?: T;
+  _other_collections?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -1116,7 +1284,9 @@ export interface SiteSettingsSelect<T extends boolean = true> {
     | T
     | {
         title?: T;
+        _other_title?: T;
         description?: T;
+        _other_description?: T;
         image?: T;
       };
   updatedAt?: T;

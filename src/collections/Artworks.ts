@@ -20,7 +20,7 @@ const setSizeBucket: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
 }
 
 export const Artworks = bilingualCollection({
-  slug: 'artworks',
+  slug: 'artworks', isPaired: true,
   labels: { singular: adminLabel('Artwork', '作品'), plural: adminLabel('Artworks', '作品') },
   defaultColumns: ['title', 'images', 'year', 'catalogueNumber', '_status'],
   hooks: {

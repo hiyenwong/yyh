@@ -15,6 +15,8 @@ const isBelow = async (upper: Locator, lower: Locator) => {
   return Boolean(a && b && b.y >= a.y + a.height - 1 && Math.abs(b.x - a.x) < 5)
 }
 
+const statusBar = (page: Page) => page.getByRole('group', { name: /Language status|语言状态/ })
+
 test('writes an article in both languages at once and publishes the languages one by one', async ({ page, request }) => {
   page.setDefaultTimeout(10_000)
   await signIn(page)
@@ -47,7 +49,7 @@ test('writes an article in both languages at once and publishes the languages on
   await expect(dialog.getByRole('checkbox', { name: /^English/ })).not.toBeChecked()
   await dialog.getByRole('checkbox', { name: /^Chinese/ }).check()
   await dialog.getByRole('button', { name: 'Publish Chinese', exact: true }).click()
-  await expect(page.getByRole('listitem').filter({ hasText: 'Chinese published' })).toBeVisible()
+  await expect(statusBar(page)).toContainText('Chinese original published')
   expect((await request.get('/zh/articles/side-by-side-title')).status()).toBe(200)
   expect((await request.get('/en/articles/side-by-side-title')).status()).toBe(404)
 
@@ -60,11 +62,11 @@ test('writes an article in both languages at once and publishes the languages on
   await dialog.getByRole('checkbox', { name: /^English/ }).check()
   await page.screenshot({ path: 'test-results/language-pair-publish.png' })
   await dialog.getByRole('button', { name: 'Publish English', exact: true }).click()
-  await expect(page.getByRole('listitem').filter({ hasText: 'English published' })).toBeVisible()
+  await expect(statusBar(page)).toContainText('English translation published')
   const english = await (await request.get('/api/articles/' + id + '?locale=en')).json()
   const chinese = await (await request.get('/api/articles/' + id + '?locale=zh')).json()
   expect([english.title, chinese.title]).toEqual(['Side By Side Title Revised', '并排标题'])
-  await expect(page.getByRole('listitem').filter({ hasText: 'Chinese published, newer draft' })).toBeVisible()
+  await expect(statusBar(page)).toContainText('Chinese original published, newer draft')
   await page.reload()
   await expect(title).toHaveValue('并排标题（改）')
 })
@@ -100,7 +102,8 @@ test('opens and saves an article that has no English text, and shows what Englis
   await page.locator('#field-source').fill('旧报纸')
   await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
   await expect(page.getByText('Draft saved successfully.')).toBeVisible()
-  await expect(page.getByRole('listitem').filter({ hasText: 'English not published, needs title, body or summary' })).toBeVisible()
+  await expect(statusBar(page)).toContainText('English translation not published')
+  await expect(statusBar(page).getByRole('button', { name: /title/ })).toBeVisible()
   await page.getByRole('button', { name: 'Publish…' }).click()
   await expect(page.getByRole('dialog').getByRole('checkbox', { name: /^English/ })).toBeDisabled()
 })

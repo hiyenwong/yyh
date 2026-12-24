@@ -53,3 +53,14 @@ it('allows framing only where asked', () => {
   expect(publicCsp('n')).toContain("frame-ancestors 'none'")
   expect(publicCsp('n', "'self'")).toContain("frame-ancestors 'self'")
 })
+
+it('switches the home preview to the other language with that language\'s token', async () => {
+  const { previewInLanguage, shownPreviewLanguage } = await import('../../src/lib/content/preview-language')
+  const link = 'http://127.0.0.1:3101/zh/preview/home?token=AAA&other=BBB'
+  expect(shownPreviewLanguage(link)).toBe('zh')
+  expect(previewInLanguage(link, 'zh')).toBe(link)
+  const english = previewInLanguage(link, 'en')
+  expect(english).toBe('http://127.0.0.1:3101/en/preview/home?token=BBB&other=AAA')
+  expect(previewInLanguage(english, 'zh')).toBe(link)
+  expect(previewInLanguage('/zh/preview/home?token=AAA', 'en')).toBe('/zh/preview/home?token=AAA')
+})

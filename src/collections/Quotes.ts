@@ -1,7 +1,7 @@
 import type { CollectionBeforeChangeHook, CollectionConfig, TextFieldSingleValidation } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
 import { limitVisitorQueries } from '../access/visitorQueries'
-import { languagePairs, pairName, rememberPair, refusePairedPublication, savePairedLanguage } from '../fields/language-pair'
+import { checkPairedLanguage, languagePairs, pairName, rememberPair, refusePairedPublication, savePairedLanguage } from '../fields/language-pair'
 import { failField, findSavedLocales, readPublished } from '../fields/publishing'
 import { adminLabel, adminMessage } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
@@ -39,14 +39,11 @@ const requireQuoteText: CollectionBeforeChangeHook = async ({ collection, data, 
   return data
 }
 
-// A quote has one status for both languages, so one save can publish both.
-const pairing = { canPublishTogether: true }
-
 export const Quotes: CollectionConfig = {
   slug: 'quotes',
   labels: { singular: adminLabel('Quote', '金句'), plural: adminLabel('Quotes', '金句') },
   admin: {
-    useAsTitle: 'text', defaultColumns: ['text', 'author', 'sourceArticle', '_status'],
+    useAsTitle: 'text', defaultColumns: ['text', '_other_text', 'author', 'sourceArticle', '_status'],
     components: { edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'] } },
   },
   versions: { drafts: true, maxPerDoc: 25 },
@@ -56,8 +53,8 @@ export const Quotes: CollectionConfig = {
   },
   hooks: {
     beforeOperation: [limitVisitorQueries, rememberPair],
-    beforeChange: [refusePairedPublication(pairing), requireQuoteText],
-    afterChange: [savePairedLanguage(pairing)],
+    beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), requireQuoteText],
+    afterChange: [savePairedLanguage('shared-status')],
     beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
   },
   fields: languagePairs([

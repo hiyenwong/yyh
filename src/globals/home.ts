@@ -6,6 +6,7 @@ import { adminLabel } from '../i18n/admin'
 import { blockDirectRestore, keepHomePublished, restoreHomeAsDraft } from './home-versions'
 import { homeLimits, homeWorkFields, homeWorkGroups, type HomeListField, type HomeWorkGroup } from '../lib/content/home'
 import { homePreviewLink } from '../lib/content/preview'
+import { checkPairedLanguage, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage } from '../fields/language-pair'
 
 type HomeSection = 'hero' | 'works' | 'exhibitions' | 'literature' | 'studio'
 
@@ -36,10 +37,14 @@ export const HomePage: GlobalConfig = {
   label: adminLabel('Home Page', '首页设置'),
   access: { read: readPublished, readVersions: isAuthenticated, update: isAuthenticated },
   versions: { drafts: { validate: true }, max: 25 },
-  hooks: { beforeOperation: [blockDirectRestore], beforeChange: [keepHomePublished] },
+  hooks: {
+    beforeOperation: [blockDirectRestore, rememberPair],
+    beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), keepHomePublished],
+    afterChange: [savePairedLanguage('shared-status')],
+  },
   endpoints: [restoreHomeAsDraft],
   admin: {
-    components: { elements: { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish' } },
+    components: { elements: { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'] } },
     preview: (_, { locale, req }) => homePreviewLink(locale, req),
     livePreview: {
       url: ({ locale, req }) => homePreviewLink(locale.code, req),
@@ -51,7 +56,7 @@ export const HomePage: GlobalConfig = {
       ],
     },
   },
-  fields: [{
+  fields: languagePairs([{
     type: 'tabs',
     tabs: [
       {
@@ -135,5 +140,5 @@ export const HomePage: GlobalConfig = {
         ],
       },
     ],
-  }],
+  }]),
 }

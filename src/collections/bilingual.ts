@@ -7,7 +7,7 @@ import {
   prepareLanguageChange, publishedOnceField, readPublishedLanguage, rememberPublication, requireForPublication, setBaseLocale, statusField,
   type Requirement,
 } from '../fields/languages'
-import { languagePairs, refusePairedPublication, rememberPair, savePairedLanguage, setPairedSlug } from '../fields/language-pair'
+import { withPairColumns, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage, setPairedSlug } from '../fields/language-pair'
 import { editorialFields, setSlug, slugField } from '../fields/publishing'
 import { adminLabel } from '../i18n/admin'
 import { asLanguage } from '../lib/content/languages'
@@ -29,7 +29,6 @@ type Config = Pick<CollectionConfig, 'labels' | 'fields'> & {
 // Content whose Chinese and English are published separately. "required" lists what a language
 // needs before it can be published, besides its title.
 export function bilingualCollection({ slug, labels, fields, defaultColumns, hooks, isPaired = false }: Config, required: Requirement[] = []): CollectionConfig {
-  const pairing = { canPublishTogether: false }
   // The form starts with the language it is opened in, as a record created through the API does.
   const original = { ...baseLocaleField, defaultValue: ({ locale }: { locale?: string }) => asLanguage(locale) } as Field
   const content = [...editorialFields.filter((field) => field !== slugField), isPaired ? original : baseLocaleField, statusField, publishedOnceField, ...fields]
@@ -37,9 +36,11 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
   return {
     slug, labels,
     admin: {
-      useAsTitle: 'title', preview: previewLink(slug), defaultColumns,
+      useAsTitle: 'title', preview: previewLink(slug), defaultColumns: isPaired && defaultColumns ? withPairColumns(defaultColumns) : defaultColumns,
       components: { edit: {
         beforeDocumentControls: ['/components/admin/LanguageStatus#LanguageStatus', ...(isPaired ? ['/components/admin/LanguagePair#LanguagePair'] : [])],
+        ...(isPaired ? { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish' } : {}),
+        PreviewButton: isPaired ? '/components/admin/PreviewLanguages#PreviewLanguages' : undefined,
         PublishButton: isPaired ? '/components/admin/PublishPair#PublishPair' : '/components/admin/PublishLanguage#PublishLanguage',
       } },
     },
@@ -53,8 +54,8 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
     hooks: {
       beforeOperation: [limitVisitorQueries, rememberPublication, ...(isPaired ? [rememberPair] : [])],
       beforeValidate: [...(isPaired ? [setPairedSlug] : []), setSlug, setBaseLocale, ...(hooks?.beforeValidate ?? [])],
-      beforeChange: [...(isPaired ? [refusePairedPublication(pairing)] : []), ...(hooks?.beforeChange ?? []), requireForPublication(requirements), lockPublishedSlug, prepareLanguageChange],
-      afterChange: [finishLanguageChange, ...(isPaired ? [savePairedLanguage(pairing)] : [])],
+      beforeChange: [...(isPaired ? [refusePairedPublication('language-drafts')] : []), ...(hooks?.beforeChange ?? []), requireForPublication(requirements), lockPublishedSlug, prepareLanguageChange],
+      afterChange: [finishLanguageChange, ...(isPaired ? [savePairedLanguage('language-drafts')] : [])],
       beforeRead: [hideUnpublishedLanguages],
       beforeDelete: hooks?.beforeDelete,
       afterDelete: [forgetReview],

@@ -30,7 +30,7 @@ test('switches the admin interface without changing the document language', asyn
 
   const articleURL = `/admin/collections/articles/${id}?locale=zh`
   await page.goto(articleURL)
-  await expect(page.getByRole('textbox', { name: /^标题 — 中文/ })).toHaveValue('双语界面示例')
+  await expect(page.locator('#field-title')).toHaveValue('双语界面示例')
   await expect(page.getByRole('button', { name: '保存草稿', exact: true })).toBeVisible()
 
   const invalidDate = await page.request.post('/api/artworks?locale=en&draft=true', {
@@ -44,7 +44,7 @@ test('switches the admin interface without changing the document language', asyn
 
   await page.getByRole('combobox', { name: '界面语言' }).selectOption('en')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await expect(page.getByRole('textbox', { name: /^Title — Chinese/ })).toHaveValue('双语界面示例')
+  await expect(page.locator('#field-title')).toHaveValue('双语界面示例')
   await expect(page).toHaveURL(/\?locale=zh$/)
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Interface language' })).toHaveValue('en')
@@ -52,5 +52,5 @@ test('switches the admin interface without changing the document language', asyn
   // There is no English page of its own: the English text sits next to the Chinese.
   await page.goto(`/admin/collections/articles/${id}?locale=en`)
   await expect(page).toHaveURL(/\?locale=zh$/)
-  await expect(page.getByRole('textbox', { name: 'Title — English' })).toHaveValue('Bilingual interface example')
+  await expect(page.locator('#field-_other_title')).toHaveValue('Bilingual interface example')
 })

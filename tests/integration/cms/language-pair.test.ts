@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Payload } from 'payload'
+import sharp from 'sharp'
 import { getPayloadClient } from '../../../src/lib/payload/server'
 
 let cms: Payload
@@ -160,3 +161,71 @@ async function anyUser() {
     ?? await cms.create({ collection: 'users', data: { email: 'pair@example.test', password: 'long-enough-password', role: 'editor' } })
   return { ...user, collection: 'users' as const }
 }
+
+describe('the other collections and groups', () => {
+  const cases = [
+    { collection: 'exhibitions', zh: { title: '展览', venue: '场馆' }, en: { title: 'Pair Exhibition', venue: 'Venue', curators: 'Curator' } },
+    { collection: 'publications', zh: { title: '出版物', authors: '作者' }, en: { title: 'Pair Publication', authors: 'Authors', publisher: 'Press', bibliography: 'Bibliography' } },
+    { collection: 'biographyEvents', zh: { title: '生平' }, en: { title: 'Pair Event', summary: 'Summary' } },
+    { collection: 'artworks', zh: { title: '作品' }, en: { title: 'Pair Artwork', summary: 'Summary' } },
+  ] as const
+  it.each(cases)('saves both languages of $collection in one save and shows them again', async ({ collection, zh, en }) => {
+    const created = await cms.create({ collection, locale: 'zh', draft: true, data: { ...zh, ...other(en) } as never })
+    expect(await cms.findByID({ collection, id: created.id, locale: 'all', fallbackLocale: false, draft: true, depth: 0 })).toMatchObject(
+      Object.fromEntries(Object.entries({ ...zh, ...en }).map(([name]) => [name, expect.objectContaining({ ...(name in zh && { zh: zh[name as keyof typeof zh] }), ...(name in en && { en: en[name as keyof typeof en] }) })])),
+    )
+    const read = await cms.findByID({ collection, id: created.id, locale: 'zh', draft: true, depth: 0, overrideAccess: false, user: await anyUser() })
+    expect(read).toMatchObject({ _other_title: en.title })
+  })
+
+  it('pairs the search engine text inside its group', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '搜索', seo: { title: '搜索中文', _other_title: 'Search English' } } as never })
+    expect(await cms.findByID({ collection: 'articles', id: created.id, locale: 'all', fallbackLocale: false, draft: true, depth: 0 })).toMatchObject({ seo: { title: { zh: '搜索中文', en: 'Search English' } } })
+    const read = await cms.findByID({ collection: 'articles', id: created.id, locale: 'zh', draft: true, depth: 0, overrideAccess: false, user: await anyUser() })
+    expect(read.seo).toMatchObject({ title: '搜索中文', _other_title: 'Search English' })
+  })
+})
+
+describe('pages without drafts, where a save is public at once', () => {
+  it('saves the Chinese and English alternative text of an image together', async () => {
+    const png = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#777' } }).png().toBuffer()
+    const created = await cms.create({
+      collection: 'media', locale: 'zh', data: { alt: '中文替代文字', credit: 'Studio', copyright: 'Studio', ...other({ alt: 'English alternative text', caption: 'English caption' }) } as never,
+      file: { data: png, mimetype: 'image/png', name: 'pair.png', size: png.length },
+    })
+    expect(await cms.findByID({ collection: 'media', id: created.id, locale: 'all', depth: 0 })).toMatchObject({
+      alt: { zh: '中文替代文字', en: 'English alternative text' }, caption: { en: 'English caption' },
+    })
+    // A record with no English text still opens and saves.
+    await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { credit: 'Other credit', ...other({ caption: '' }) } as never })
+    expect(await cms.findByID({ collection: 'media', id: created.id, locale: 'en', depth: 0 })).toMatchObject({ credit: 'Other credit' })
+  })
+
+  it('names the English field when the English text cannot be saved, and keeps nothing', async () => {
+    const png = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#777' } }).png().toBuffer()
+    const created = await cms.create({
+      collection: 'media', locale: 'zh', data: { alt: '甲', credit: 'Studio', copyright: 'Studio', ...other({ alt: 'Alt' }) } as never,
+      file: { data: png, mimetype: 'image/png', name: 'pair-2.png', size: png.length },
+    })
+    const attempt = cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '乙', ...other({ alt: '' }) } as never })
+    await expect(attempt).rejects.toMatchObject({ data: { errors: [{ path: '_other_alt' }] } })
+    expect(await cms.findByID({ collection: 'media', id: created.id, locale: 'zh', depth: 0 })).toMatchObject({ alt: '甲' })
+  })
+
+  it('saves both names of a taxonomy term', async () => {
+    const term = await cms.create({ collection: 'taxonomyTerms', locale: 'zh', data: { kind: 'genre', slug: 'pair-genre', name: '题材', ...other({ name: 'Genre' }) } as never })
+    expect(await cms.findByID({ collection: 'taxonomyTerms', id: term.id, locale: 'all', depth: 0 })).toMatchObject({ name: { zh: '题材', en: 'Genre' } })
+  })
+
+  it('saves both languages of the About page and of the home introduction, public at once or by draft', async () => {
+    await cms.updateGlobal({ slug: 'aboutPage', locale: 'zh', data: { title: '简介', quote: '语录', ...other({ title: 'About', quote: 'Quote', biography: richText('English biography') }) } as never })
+    expect(await cms.findGlobal({ slug: 'aboutPage', locale: 'all', depth: 0 })).toMatchObject({ title: { zh: '简介', en: 'About' }, quote: { en: 'Quote' } })
+
+    await cms.updateGlobal({ slug: 'homePage', locale: 'zh', draft: true, data: { introduction: '中文简介', ...other({ introduction: 'English introduction' }) } as never })
+    const draft = await cms.findGlobal({ slug: 'homePage', locale: 'all', draft: true, depth: 0 })
+    expect(draft.introduction).toMatchObject({ zh: '中文简介', en: 'English introduction' })
+    expect((await cms.findGlobal({ slug: 'homePage', locale: 'en', draft: false, depth: 0 })).introduction ?? null).toBeNull()
+    await cms.updateGlobal({ slug: 'homePage', locale: 'zh', data: { introduction: '中文简介', _status: 'published', ...other({ introduction: 'English introduction' }) } as never })
+    expect((await cms.findGlobal({ slug: 'homePage', locale: 'en', draft: false, depth: 0 })).introduction).toBe('English introduction')
+  })
+})

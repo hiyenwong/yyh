@@ -24,7 +24,7 @@ const checkPeriod: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => 
 }
 
 export const Exhibitions = bilingualCollection({
-  slug: 'exhibitions',
+  slug: 'exhibitions', isPaired: true,
   labels: { singular: adminLabel('Exhibition', '展览'), plural: adminLabel('Exhibitions', '展览') },
   hooks: {
     beforeChange: [checkPeriod],
@@ -57,7 +57,7 @@ export const Articles = bilingualCollection({
 }, [{ path: 'body', label: adminLabel('body or summary', '正文或摘要'), alternative: 'summary' }])
 
 export const Publications = bilingualCollection({
-  slug: 'publications',
+  slug: 'publications', isPaired: true,
   labels: { singular: adminLabel('Publication', '出版物'), plural: adminLabel('Publications', '出版物') },
   hooks: {
     beforeValidate: [({ data }) => typeof data?.isbn === 'string'
@@ -77,7 +77,7 @@ export const Publications = bilingualCollection({
 })
 
 export const BiographyEvents = bilingualCollection({
-  slug: 'biographyEvents',
+  slug: 'biographyEvents', isPaired: true,
   labels: { singular: adminLabel('Biography Event', '生平事件'), plural: adminLabel('Biography Events', '生平事件') },
   hooks: { beforeChange: [checkDate] },
   fields: [...dateFields, media('image', 'Image', '图片'), { name: 'sortOrder', label: adminLabel('Sort Order', '排序'), type: 'number', defaultValue: 0 }],

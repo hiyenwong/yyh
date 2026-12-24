@@ -1,9 +1,11 @@
 'use client'
 
-import { toast, useLocale, useTranslation } from '@payloadcms/ui'
-import { useState } from 'react'
+import { toast, useTranslation } from '@payloadcms/ui'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { adminMessage } from '../../i18n/admin'
-import { asLanguage, otherLanguage, type Language, type LanguageStatus as Status } from '../../lib/content/languages'
+import { pairName } from '../../fields/pair-name'
+import { otherLanguage, type Language, type LanguageStatus as Status } from '../../lib/content/languages'
 import styles from './language-status.module.css'
 import { useLanguageStatus } from './useLanguageStatus'
 
@@ -20,9 +22,35 @@ export function describe(ui: string, { isPublished, hasChanges, missing }: Statu
   return adminMessage(ui, `${state}, needs ${names.join(', ')}`, `${state}，缺${names.join('、')}`)
 }
 
+const hostId = 'yyh-language-status'
+
+// The bar sits at the top of the fields, so its two columns line up with the two columns below.
+function useFieldsHost(): HTMLElement | null {
+  const [host, setHost] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    const find = () => {
+      const fields = document.querySelector('.document-fields__main > .gutter')
+      if (!fields) { setHost(null); return }
+      let element = document.getElementById(hostId)
+      if (!element) {
+        element = document.createElement('div')
+        element.id = hostId
+        element.className = styles.host
+        fields.insertBefore(element, fields.firstChild)
+      }
+      setHost(element)
+    }
+    find()
+    const observer = new MutationObserver(find)
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [])
+  return host
+}
+
 export function LanguageStatus() {
+  const host = useFieldsHost()
   const { i18n: { language: ui } } = useTranslation()
-  const editing = asLanguage(useLocale().code)
   const { status, hasFailed, base, load } = useLanguageStatus()
   const [isConfirming, setIsConfirming] = useState(false)
 
@@ -42,17 +70,43 @@ export function LanguageStatus() {
       setIsConfirming(false)
     }
   }
-  const translation = languageName(ui, otherLanguage(status.baseLocale))
+  const translation = otherLanguage(status.baseLocale)
+  const translationName = languageName(ui, translation)
+  const jump = (language: Language, path: string) => {
+    const id = (name: string) => `field-${name.replace(/\./g, '__')}`
+    const parts = path.split('.')
+    const copy = [...parts.slice(0, -1), pairName(parts.at(-1) ?? '')].join('.')
+    // Chinese is the form's own text; English is the copy beside it, when the field has one.
+    // A rich text editor has no id of its own: it is the side of the row that belongs to the field.
+    const side = document.querySelector(`.language-pair--of-${CSS.escape(parts.at(-1) ?? '')} .row__fields`)?.children[language === 'en' ? 1 : 0] as HTMLElement | undefined
+    const target = (language === 'en' && document.getElementById(id(copy))) || document.getElementById(id(path)) || side
+    if (!target) return
+    target.scrollIntoView({ block: 'center' })
+    const input = target.matches('input, textarea, [contenteditable]') ? target : target.querySelector<HTMLElement>('input, textarea, [contenteditable="true"]')
+    ;(input ?? target).focus()
+  }
 
-  return <div className={styles.status}>
-    <ul>
-      {(['zh', 'en'] as const).map((language) => <li key={language} data-published={status.languages[language].isPublished || undefined} aria-current={language === editing || undefined}>
-        <strong>{languageName(ui, language)}</strong> {describe(ui, status.languages[language])}
-      </li>)}
-    </ul>
-    {status.needsReview && <p className={styles.review}>
-      {adminMessage(ui, `${translation} needs review: the original has changed.`, `${translation}待复核：原文已修改。`)}{' '}
-      <button type="button" onClick={confirmTranslation} disabled={isConfirming}>{adminMessage(ui, 'Translation is still valid', '译文仍有效')}</button>
-    </p>}
+  const bar = <div className={styles.status} role="group" aria-label={adminMessage(ui, 'Language status', '语言状态')}>
+    {(['zh', 'en'] as const).map((language) => {
+      const state = status.languages[language]
+      const role = language === status.baseLocale ? adminMessage(ui, 'original', '原文') : adminMessage(ui, 'translation', '译文')
+      return <div key={language} className={styles.cell} data-published={state.isPublished || undefined}>
+        <p className={styles.line}>
+          <strong>{languageName(ui, language)}</strong> <span className={styles.role}>{role}</span>{' '}
+          <span className={styles.state}>{describe(ui, { ...state, missing: [] })}</span>
+        </p>
+        {state.missing.length > 0 && <p className={styles.line}>
+          {adminMessage(ui, 'Needs', '缺')}{' '}
+          {state.missing.map(({ path, label }) => <button key={path} type="button" className={styles.link} onClick={() => jump(language, path)}>
+            {adminMessage(ui, label.en, label.zh)}
+          </button>)}
+        </p>}
+        {language === translation && status.needsReview && <p className={styles.review}>
+          {adminMessage(ui, `${translationName} needs review: the original has changed.`, `${translationName}待复核：原文已修改。`)}{' '}
+          <button type="button" onClick={confirmTranslation} disabled={isConfirming}>{adminMessage(ui, 'Translation is still valid', '译文仍有效')}</button>
+        </p>}
+      </div>
+    })}
   </div>
+  return host ? createPortal(bar, host) : null
 }

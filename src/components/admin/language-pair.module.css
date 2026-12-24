@@ -75,3 +75,27 @@
 :global(.localizer) {
   display: none;
 }
+
+.previews {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.preview {
+  padding: 2px 10px;
+  border: 1px solid var(--theme-elevation-300);
+  border-radius: 3px;
+  color: var(--theme-text);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.preview:hover {
+  background: var(--theme-elevation-100);
+}
+
+.preview:focus-visible {
+  outline: 2px solid var(--theme-text);
+  outline-offset: 2px;
+}
