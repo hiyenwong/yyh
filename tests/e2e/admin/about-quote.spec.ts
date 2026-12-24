@@ -13,6 +13,26 @@ test('keeps a quote with a picture inside its panel in both languages', async ({
       headers: cms.headers, data: { quote: locale === 'en' ? 'A quote' : '一句语录', quoteBody: body(first, last) },
     })
     expect(response.ok(), await response.text()).toBeTruthy()
+    for (const width of [768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`/${locale}/about`)
+      const picture = page.locator('[class*=aboutQuote] img')
+      await expect(picture).toBeVisible()
+      const shape = await picture.evaluate((element) => {
+        const img = element as HTMLImageElement
+        const box = img.getBoundingClientRect()
+        const panel = img.closest('[class*=aboutQuote]')!
+        const style = getComputedStyle(panel)
+        const inner = panel.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+        const left = box.left - panel.getBoundingClientRect().left - parseFloat(style.paddingLeft)
+        return { ratio: box.width / box.height, natural: img.naturalWidth / img.naturalHeight, height: box.height, width: box.width, naturalWidth: img.naturalWidth, inner, centred: Math.abs(left - (inner - box.width) / 2), padding: parseFloat(style.paddingBottom) }
+      })
+      expect(Math.abs(shape.ratio - shape.natural)).toBeLessThan(0.01)
+      expect(shape.height).toBeLessThanOrEqual(width * (width >= 1024 ? 0.12 : 0.10) + 0.5)
+      expect(shape.width).toBeLessThanOrEqual(Math.min(shape.inner, shape.naturalWidth) + 0.5)
+      expect(shape.centred).toBeLessThan(1)
+      expect(Math.abs(shape.padding - width * 0.02)).toBeLessThan(0.6)
+    }
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto(`/${locale}/about`)
     const panel = page.locator('[class*=aboutQuote]')

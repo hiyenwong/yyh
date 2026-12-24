@@ -43,3 +43,11 @@ P1-1 specified foreground `#6C6C6C` on the `#DDDDD5` canvas, which is only **3.8
 Before this decision the unchanged axe test failed on the English and Chinese pages in all three browsers for the inactive navigation and language links. Re-check results after the colour change are recorded in the PR description.
 
 Other limitations: existing MoDao export version needs stakeholder confirmation; missing CMS content remains empty or explicitly undated; final visual acceptance belongs to HIY-47. No Linear issue is automatically marked complete.
+
+## About quote panel (D-05)
+
+The four About panels keep their existing width, padding and aspect ratio. Pictures inside the quote body are shown on their own centred line, keep their proportions, never exceed the panel's inner width, are never enlarged, and are limited in height to 10vw (761–1023px) or 12vw (1024px and wider). Below 761px the layout stays a single column.
+
+Director's rule for narrow widths: at 1280px and wider, a short quote with one picture must keep the quote, photograph and collection panels the same height (difference under 2px). At 761–1279px the quote panel alone may grow taller when its content does not fit; the photograph and collection panels do not change height, the quote top stays aligned with the photograph panel's midpoint, the bottom padding stays 2vw, and nothing is cropped, truncated or scrolled. Very long text may grow the quote panel at any width. Paragraph spacing, font size and padding are deliberately not adjusted to force equal heights. The admin shows this guidance beside "Quotes body".
+
+Measured (real admin uploads 640×400, 400×1200, 1600×400; Chromium, Firefox, WebKit; en and zh): at 1280, 1440 and 1920px the three panels differ by at most 0.02px; at 1024px the quote panel is up to 25px taller (landscape/portrait picture, en; 4px in zh); at 768px it is 48px taller (quote panel 285px against 237px).

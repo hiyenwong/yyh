@@ -990,6 +990,9 @@ export interface AboutPage {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Use at most one picture with short text. Pictures are shown on their own line at a limited size; if there is too much content, the quotes panel becomes taller than the other panels.
+   */
   quoteBody?: {
     root: {
       type: string;

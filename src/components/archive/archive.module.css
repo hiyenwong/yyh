@@ -216,6 +216,9 @@
 @media(max-width:760px) { .detailSection .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
 .detailText img, .aboutQuote img { max-width: 100%; height: auto; }
+/* Quote pictures sit on their own centred line at a limited height; they are never cropped, stretched or enlarged. */
+@media(min-width:761px) { .aboutQuote img { display: block; margin-inline: auto; width: auto; max-height: 10vw; } }
+@media(min-width:1024px) { .aboutQuote img { max-height: 12vw; } }
 @media(min-width:761px) {
 .aboutGrid { grid-template-rows: auto auto auto; --panel-half: calc((100vw - 2 * clamp(1rem, 3.125vw, 4rem) - 1vw) / 6); }
 .aboutGrid .portrait, .aboutGrid .aboutQuote, .aboutGrid .aboutPhoto { width: 100%; min-height: 30vw; padding: 2vw; aspect-ratio: 1.5; overflow-wrap: anywhere; }
