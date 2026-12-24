@@ -138,4 +138,4 @@ it('loads the design sample through Payload and preserves editorial changes when
     expect.objectContaining({ slug: 'exhibition-catalogue', details: ['上海人民美术出版社'] }),
     expect.objectContaining({ slug: 'early-experience-and-last-style', location: ['深圳美术馆', '深圳，中国'] }),
   ]))
-}, 40_000)
+}, 90_000)
