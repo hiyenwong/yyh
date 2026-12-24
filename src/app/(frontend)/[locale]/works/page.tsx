@@ -1,5 +1,5 @@
 import { pageMetadata, typeLabel } from '../../../../lib/content/metadata'
-import { LiveFilters } from '../../../../components/archive/LiveFilters'
+import { LiveFilters, LiveSort } from '../../../../components/archive/LiveFilters'
 import Link from 'next/link'
 import { RestoreWorksScroll } from '../../../../components/archive/WorksScroll'
 import { ArchiveCard } from '../../../../components/archive/ArchiveCard'
@@ -65,7 +65,7 @@ export default async function Works({ params, searchParams }: {
           <button type="submit">{zh ? '应用' : 'Apply filters'}</button>
         </div>
       </LiveFilters>
-      <div className={styles.catalogueSort}>
+      <LiveSort className={styles.catalogueSort}>
           <label>{zh ? '排序' : 'Sort by'} <select key={sort} form="works-filter" name="sort" defaultValue={sort}>
             <option value="date-desc">{zh ? '日期从新到旧' : 'Newest first'}</option>
             <option value="date-asc">{zh ? '日期从旧到新' : 'Oldest first'}</option>
@@ -73,7 +73,7 @@ export default async function Works({ params, searchParams }: {
             <option value="size-desc">{zh ? '尺寸从大到小' : 'Largest first'}</option>
             <option value="size-asc">{zh ? '尺寸从小到大' : 'Smallest first'}</option>
           </select></label>
-      </div>
+      </LiveSort>
       <div className={styles.grid}>
         {shown.map((entry) => <ArchiveCard key={entry.slug} entry={entry} locale={locale}
           href={`${route}/${entry.slug}${queryString(state)}`} />)}

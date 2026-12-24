@@ -17,3 +17,9 @@ export function LiveFilters({ children, action, className }: { children: ReactNo
   return <form id="works-filter" action={action} className={className} onChange={update}
     onSubmit={(event) => { event.preventDefault(); update(event) }}>{children}</form>
 }
+
+export function LiveSort({ children, className }: { children: ReactNode; className: string }) {
+  return <div className={className} onChange={(event) => {
+    if (event.target instanceof HTMLSelectElement) event.target.form?.requestSubmit()
+  }}>{children}</div>
+}

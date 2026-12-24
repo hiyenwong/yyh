@@ -51,6 +51,7 @@ export function prototypeArchive(locale: Locale): Archive {
   const entries: ArchiveEntry[] = artworks.map(([slug, en, zh, genre], displayOrder) => ({
     type: 'artwork', slug, title: local(en, zh), date: '', displayOrder, genre: [genre], images: [image(slug, local(en, zh))],
   }))
+  Object.assign(entries[0], { date: '1989-01', details: [local('acrylic on canvas', '布面丙烯')], dimensions: '90 × 90 cm' })
   const exhibition = local('Youhan and Yu Youhan: Yu Youhan’s Early Experience and Late Style', '友涵与余友涵：余友涵的早期经验与晚期风格')
   const catalogue = local('Yu Youhan exhibition catalogue', '余友涵展览图录')
   entries.push(
@@ -140,6 +141,16 @@ export function prototypeArchive(locale: Locale): Archive {
       images: [],
     },
   )
+  // Test-only overflow example exercises yearly expansion without inventing archive dates.
+  entries.push({ type: 'article', slug: 'test-undated-literature', category: 'literature', date: '', title: local('Additional undated literature (test fixture)', '未标年文献（测试样例）'), images: [] })
+  entries.push({
+    type: 'exhibition', slug: 'test-overflow-exhibition', date: '', title: local('Overflow exhibition (test fixture)', '长正文展览（测试样例）'),
+    body: { root: { type: 'root', version: 1, direction: 'ltr', format: '', indent: 0, children: Array.from({ length: 12 }, (_, index) => ({
+      type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text: local(`Test paragraph ${index + 1}: Exhibition body text demonstrates eight-line expansion.`, `测试段落 ${index + 1}：用于验证完整正文默认八行与展开行为。`), format: 0, detail: 0, mode: 'normal', style: '' }],
+    })) } },
+    images: [image('exhibition', 'Test poster'), image('gallery', 'Test view 1'), image('museum', 'Test view 2')],
+    related: ['landscape-study'],
+  })
   return {
     entries,
     featured: 'circle',
@@ -152,6 +163,7 @@ export function prototypeArchive(locale: Locale): Archive {
       'Graduated from Beijing Central Institute of Art and Design. From 1973 to 2003, he taught at Shanghai Institute of Art and Design. Before his death, he lived and worked in Shanghai. Yu Youhan is one of the first batch of contemporary Chinese artists to gain international recognition after the reform and opening up. He was a representative artist of abstract art and political pop art during the avant-garde art movement in China in the 1980s and 1990s.',
       '毕业于北京中央工艺美术学院。1973 年至 2003 年，他在上海工艺美术学校任教，此后在上海生活和创作。余友涵是改革开放后最早获得国际关注的中国当代艺术家之一，也是中国二十世纪八九十年代前卫艺术运动中抽象艺术与政治波普的代表人物。',
     ),
+    briefYear: '1943–2023',
     intro: local(
       'Yu Youhan (1943–2023) was a Shanghai artist whose work moved between landscape, abstraction and political Pop.',
       '余友涵（1943–2023）是上海艺术家，创作横跨风景、抽象与政治波普。',

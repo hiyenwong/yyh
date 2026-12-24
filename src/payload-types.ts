@@ -317,6 +317,8 @@ export interface Exhibition {
   city?: string | null;
   country?: string | null;
   curators?: string | null;
+  organizer?: string | null;
+  coOrganizer?: string | null;
   poster?: (number | null) | Media;
   gallery?: (number | Media)[] | null;
   artworks?: (number | Artwork)[] | null;
@@ -403,6 +405,7 @@ export interface Publication {
   publishedAt?: string | null;
   authors?: string | null;
   publisher?: string | null;
+  publicationPlace?: string | null;
   cover?: (number | null) | Media;
   gallery?: (number | Media)[] | null;
   backCover?: (number | null) | Media;
@@ -692,6 +695,8 @@ export interface ExhibitionsSelect<T extends boolean = true> {
   city?: T;
   country?: T;
   curators?: T;
+  organizer?: T;
+  coOrganizer?: T;
   poster?: T;
   gallery?: T;
   artworks?: T;
@@ -746,6 +751,7 @@ export interface PublicationsSelect<T extends boolean = true> {
   publishedAt?: T;
   authors?: T;
   publisher?: T;
+  publicationPlace?: T;
   cover?: T;
   gallery?: T;
   backCover?: T;
@@ -827,6 +833,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  */
 export interface HomePage {
   id: number;
+  briefYear?: string | null;
   introduction?: string | null;
   featuredArtwork?: (number | null) | Artwork;
   featuredWorks?: (number | Artwork)[] | null;
@@ -846,6 +853,21 @@ export interface AboutPage {
   portrait?: (number | null) | Media;
   photos?: (number | Media)[] | null;
   biography?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  quoteBody?: {
     root: {
       type: string;
       children: {
@@ -893,6 +915,7 @@ export interface SiteSetting {
  * via the `definition` "homePage_select".
  */
 export interface HomePageSelect<T extends boolean = true> {
+  briefYear?: T;
   introduction?: T;
   featuredArtwork?: T;
   featuredWorks?: T;
@@ -912,6 +935,7 @@ export interface AboutPageSelect<T extends boolean = true> {
   portrait?: T;
   photos?: T;
   biography?: T;
+  quoteBody?: T;
   quote?: T;
   collections?: T;
   updatedAt?: T;

@@ -8,7 +8,7 @@ import styles from './archive.module.css'
 export function ZoomImage({ image, zh }: { image: ArchiveImage; zh: boolean }) {
   const [scale, setScale] = useState(1)
   return <div className={styles.zoomImage}>
-    <div className={styles.zoomViewport}><div style={{ transform: `scale(${scale})`, transformOrigin: 'center' }}>
+    <div className={styles.zoomViewport}><div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
       <WorkImage image={image} priority sizes="(max-width: 760px) 92vw, 60vw" />
     </div></div>
     <div className={styles.zoomControls} aria-label={zh ? '图片缩放' : 'Image zoom'}>

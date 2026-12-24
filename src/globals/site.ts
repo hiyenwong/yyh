@@ -9,6 +9,7 @@ export const HomePage: GlobalConfig = {
   label: adminLabel('Home Page', '首页设置'),
   access: { read: () => true, update: isAuthenticated },
   fields: [
+    { name: 'briefYear', label: adminLabel('Brief year', '简介年份'), type: 'text' },
     { name: 'introduction', label: adminLabel('Introduction', '简介'), type: 'textarea', localized: true },
     { name: 'featuredArtwork', label: adminLabel('Featured Artwork', '首屏代表作'), type: 'relationship', relationTo: 'artworks', filterOptions: { _status: { equals: 'published' } } },
     { name: 'featuredWorks', label: adminLabel('Featured Works', '精选作品'), type: 'relationship', relationTo: 'artworks', hasMany: true, filterOptions: { _status: { equals: 'published' } } },
@@ -27,6 +28,7 @@ export const AboutPage: GlobalConfig = {
     { name: 'portrait', label: adminLabel('Portrait', '肖像'), type: 'upload', relationTo: 'media' },
     { name: 'photos', label: adminLabel('Photos', '照片'), type: 'upload', relationTo: 'media', hasMany: true },
     { name: 'biography', label: adminLabel('Biography', '生平正文'), type: 'richText', localized: true },
+    { name: 'quoteBody', label: adminLabel('Quotes body', '语录正文'), type: 'richText', localized: true },
     { name: 'quote', label: adminLabel('Quote', '语录'), type: 'textarea', localized: true },
     { name: 'collections', label: adminLabel('Collections', '馆藏'), type: 'textarea', localized: true },
   ],

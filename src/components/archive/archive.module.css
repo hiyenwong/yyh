@@ -105,7 +105,7 @@
 .aboutQuote { grid-column: 1; margin: 0; }
 .aboutCollections { grid-column: 2; }
 @media (min-width: 1050px) {
-  .catalogueFilter { position: absolute; top: clamp(1rem, 2.4vw, 3rem); right: 3.125vw; width: 46.375vw; z-index: 1; }
+  .catalogueFilter { position: absolute; top: clamp(1rem, 2.4vw, 3rem); right: 3.125vw; width: 46.375vw; z-index: 6; }
 }
 @media (max-width: 760px) {
   .viewer[data-archive-page] { grid-template-columns: 1fr; align-content: center; gap: 1rem; }
@@ -150,7 +150,7 @@
 .detailImages button { display: block; padding: 0; background: none; border: 0; cursor: zoom-in; }
 .detailImages img { display: block; width: 100%; height: auto; }
 @media (min-width: 1050px) {
-  .historyFilters { position: absolute; top: clamp(1rem, 2.4vw, 3rem); right: 3.125vw; width: 46.375vw; margin: 0; }
+  .historyFilters { position: absolute; top: clamp(1rem, 2.4vw, 3rem); right: 3.125vw; width: 46.375vw; margin: 0; z-index: 6; }
 }
 @media (max-width: 760px) {
   .historyRows .timelineGroup article { width: 100%; }
@@ -195,3 +195,45 @@
 .zoomViewport { overflow: auto; display: grid; place-items: center; height: 75svh; }
 .zoomControls { position: absolute; bottom: 0; right: 0; display: flex; align-items: center; gap: .5rem; background: var(--canvas); z-index: 2; }
 .zoomControls button { min-width: 44px; min-height: 44px; font: inherit; cursor: pointer; }
+
+.timelineGroup { position: relative; }
+.timelineGroup > .yearMore { display: block; text-align: right; margin-top: .35rem; }
+.historyRows [data-timeline-type=artwork] .grid { grid-template-columns: repeat(3,minmax(0,1fr)); max-width: 57vw; }
+.historyRows [data-timeline-type=artwork] .artCard .cardImage, .detailSection .artCard .cardImage { aspect-ratio: 5 / 4; padding: 12% 14% 0; }
+.historyRows [data-timeline-type=artwork] .cardText, .detailSection .artCard .cardText { font-size: clamp(.7rem,.83vw,.9rem); line-height: 1.25; padding: .6rem .5rem; }
+@media (min-width: 1050px) { .historyFilters { min-height: 6.2vw; display: flex; flex-direction: column; justify-content: space-between; } }
+@media (max-width:760px) { .historyRows [data-timeline-type=artwork] .grid { max-width: none; grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+.eightLines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
+.eightLines p { margin-top: 0; }
+.moreButton { display: block; margin: .5rem 0 0 auto; border: 0; padding: .4rem; background: none; color: inherit; font: inherit; cursor: pointer; }
+.carouselControls { display: flex; justify-content: flex-end; align-items: center; gap: .5rem; }
+.carouselControls button { min-width: 44px; min-height: 44px; font: inherit; }
+.detailSection .grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.historyRows [data-timeline-type=publication] .cardImage { aspect-ratio: 1; padding: 10%; }
+.historyRows [data-timeline-type=publication] .cardText { font: clamp(.75rem,1vw,1rem)/1.35 Georgia,serif; }
+.historyRows [data-timeline-type=publication] .cardText p { display: none; }
+@media(max-width:760px) { .detailSection .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.detailText img, .aboutQuote img { max-width: 100%; height: auto; }
+@media(min-width:761px) {
+.aboutGrid { grid-template-rows: auto auto auto; --panel-half: calc((100vw - 2 * clamp(1rem, 3.125vw, 4rem) - 1vw) / 6); }
+.aboutGrid .portrait, .aboutGrid .aboutQuote, .aboutGrid .aboutPhoto { width: 100%; min-height: 30vw; padding: 2vw; aspect-ratio: 1.5; overflow-wrap: anywhere; }
+.aboutGrid .portrait { display: grid; place-items: center; }
+.aboutGrid .portrait img { width: auto; max-width: 70%; max-height: 24vw; }
+.aboutGrid:has(.aboutPhoto) .aboutQuote { margin-top: var(--panel-half); }
+.aboutGrid:has(.aboutPhoto) .aboutPhoto:nth-of-type(2) { margin-top: var(--panel-half); }
+}
+.aboutQuote h2 { font-size: 1em; font-weight: 500; margin: 0 0 1rem; }
+.aboutQuote blockquote { margin: 0; }
+.aboutPhoto { display: flex; flex-direction: column; align-items: center; }
+.photoCaption { margin: auto 0 0; padding-top: 1rem; width: 100%; white-space: pre-line; text-align: left; }
+
+@media(min-width:761px) { .aboutGrid .aboutPhoto img { max-height: 18vw; } }
+
+@media(min-width:761px) {
+.historyRows [data-timeline-type=artwork] { display: grid; grid-template-columns: minmax(0,1fr) max-content; align-items: end; gap: 1rem; }
+.historyRows [data-timeline-type=artwork] .grid { max-width: none; }
+.historyRows [data-timeline-type=artwork] > .yearMore { margin: 0; }
+.historyRows [data-timeline-type=artwork] .artCard, .detailSection .artCard { aspect-ratio: .94; }
+}

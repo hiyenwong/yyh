@@ -23,8 +23,9 @@ export default async function About({ params }: { params: Promise<{ locale: stri
     {archive.portrait && <div className={styles.portrait}><WorkImage image={archive.portrait} priority sizes="(max-width: 760px) 92vw, 45vw" /></div>}
     {archive.aboutPhotos?.map((image) => <figure className={styles.aboutPhoto} key={image.url}>
       <figcaption>{image.alt}</figcaption><WorkImage image={image} sizes="(max-width: 760px) 70vw, 35vw" />
+      {(image.caption || image.credit) && <p className={styles.photoCaption}>{image.caption}{image.caption && image.credit && <br />}{image.credit}</p>}
     </figure>)}
-    {archive.quote && <blockquote className={styles.aboutQuote}>{archive.quote}</blockquote>}
+    {(archive.quote || archive.quoteBody) && <section className={styles.aboutQuote}><h2>{zh ? '语录' : 'quotes'}</h2>{archive.quote && <blockquote>{archive.quote}</blockquote>}{archive.quoteBody && <RichText data={archive.quoteBody} />}</section>}
     {archive.collections && <section className={styles.aboutCollections}><h2>{zh ? '馆藏' : 'Collections'}</h2><p className={styles.preline}>{archive.collections}</p></section>}
   </section>
 }

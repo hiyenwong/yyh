@@ -27,7 +27,7 @@ export default async function Timeline({ params, searchParams }: {
   const hideBrief = values(state, 'brief').includes('off')
   const labels = zh
     ? { biography: '生平', artwork: '作品', exhibition: '展览', article: '文献与新闻', publication: '出版物' }
-    : { biography: 'Biography', artwork: 'Works', exhibition: 'Exhibitions', article: 'Literature and news', publication: 'Publications' }
+    : { biography: 'biography', artwork: 'works', exhibition: 'exhibitions', article: 'literature and news', publication: 'publications' }
   const rows = new Map<string, ArchiveEntry[]>()
   for (const entry of timelineEntries(archive.entries, state)) {
     if (entry.type === 'article' && articleKind && entry.category !== articleKind) continue
@@ -65,7 +65,7 @@ export default async function Timeline({ params, searchParams }: {
       })}
     </aside>
     <div className={styles.historyRows}>
-      {!hideBrief && archive.intro && <p className={styles.timelineIntro}>{archive.intro}</p>}
+      {!hideBrief && archive.intro && <section className={styles.timelineRow}><h2>{archive.briefYear ?? (zh ? '日期未录' : 'Undated')}</h2><p className={styles.timelineIntro}>{archive.intro}</p></section>}
     {rows.size === 0 && <p>{zh ? '没有符合条件的记录。' : 'No entries match these filters.'}</p>}
     {[...rows].sort(([first], [second]) => first.localeCompare(second, 'en', { numeric: true })).map(([year, entries]) => <section className={styles.timelineRow} key={year}>
       <h2>{year}</h2>
@@ -75,19 +75,20 @@ export default async function Timeline({ params, searchParams }: {
           if (!group.length) return null
           const key = `${year}:${type}`
           const open = expanded.includes(key)
+          const limit = type === 'article' ? 2 : 3
           return <section key={type} className={styles.timelineGroup} data-timeline-type={type}>
             <h3 className="sr-only">{labels[type]}</h3>
-            {type === 'biography' ? group.slice(0, open ? undefined : 3).map((entry) => (
+            {type === 'biography' ? group.slice(0, open ? undefined : limit).map((entry) => (
               <article id={entry.slug} key={entry.slug}><h4>{entry.title}</h4>
                 {entry.summary && <p>{entry.summary}</p>}
                 {entry.body && <RichText data={entry.body} />}
               </article>
             )) : <div className={styles.grid}>
-              {group.slice(0, open ? undefined : 3).map((entry) => <ArchiveCard key={entry.slug} entry={entry} locale={locale} />)}
+              {group.slice(0, open ? undefined : limit).map((entry) => <ArchiveCard key={entry.slug} entry={entry} locale={locale} />)}
             </div>}
-            {group.length > 3 && <Link href={route + queryString(state, {
+            {group.length > limit && <Link className={styles.yearMore} href={route + queryString(state, {
               expanded: open ? expanded.filter((item) => item !== key) : [...expanded, key],
-            })} scroll={false}>{open ? (zh ? '收起' : 'Collapse') : (zh ? '展开' : 'More')}</Link>}
+            })} scroll={false}>{open ? (zh ? '收起' : 'Collapse') : (zh ? '展开' : 'more')}</Link>}
           </section>
         })}
       </div>

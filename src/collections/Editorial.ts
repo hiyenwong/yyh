@@ -47,6 +47,7 @@ export const Exhibitions: CollectionConfig = {
     { name: 'startDate', label: adminLabel('Start Date', '开始日期'), type: 'date', index: true },
     { name: 'endDate', label: adminLabel('End Date', '结束日期'), type: 'date' },
     localizedText('venue', 'Venue', '场馆'), localizedText('city', 'City', '城市'), localizedText('country', 'Country', '国家或地区'), localizedText('curators', 'Curators', '策展人'),
+    localizedText('organizer', 'Organizer', '主办方'), localizedText('coOrganizer', 'Co-organizer', '协办方'),
     media('poster', 'Poster', '海报'), media('gallery', 'Gallery', '图片集', true), relatedArtworks('artworks'), seoField,
   ],
 }
@@ -83,6 +84,7 @@ export const Publications: CollectionConfig = {
     { name: 'isbn', label: adminLabel('ISBN', 'ISBN'), type: 'text', unique: true },
     { name: 'publishedAt', label: adminLabel('Published At', '发布日期'), type: 'date', index: true },
     localizedText('authors', 'Authors', '作者'), localizedText('publisher', 'Publisher', '出版社'),
+    localizedText('publicationPlace', 'Publication place', '出版地点'),
     media('cover', 'Cover', '封面'), media('gallery', 'Gallery', '图片集', true), media('backCover', 'Back Cover', '封底'),
     { name: 'contentsText', label: adminLabel('Contents Text', '目录正文'), type: 'textarea', localized: true },
     { name: 'bibliography', label: adminLabel('Bibliography', '书目信息'), type: 'textarea', localized: true },

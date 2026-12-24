@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArchiveCard } from '../../../../../components/archive/ArchiveCard'
 import { MediaRail } from '../../../../../components/archive/MediaRail'
+import { ExpandableText } from '../../../../../components/archive/ExpandableText'
 import styles from '../../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../../i18n/locale'
 import { getArchive } from '../../../../../lib/content/archive'
@@ -38,7 +39,11 @@ export default async function EditorialDetail({ params }: {
   const [lead, ...gallery] = entry.images
   const heading = <div>
     <h1>{entry.title}</h1>
-    <p className={styles.detailByline}>{[entry.author, entry.date, ...(entry.details ?? [])].filter(Boolean).join('\n')}</p>
+    <div className={styles.detailByline}>{(entry.metadata ?? [
+      { label: zh ? '作者' : 'Author', value: entry.author },
+      { label: zh ? '日期' : 'Dates', value: entry.date },
+      ...(entry.details ?? []).map((value, index) => ({ label: entry.type === 'exhibition' ? (zh ? '场馆' : 'Venue') : index === 0 ? (zh ? '出版信息' : 'Publication') : '', value })),
+    ]).filter(({ value }) => value).map(({ label, value }, index) => <div key={index}>{label && `${label}: `}{value}</div>)}</div>
   </div>
   return (
     <article className={styles.detailSheet} data-archive-page="detail" data-entry-type={entry.type}>
@@ -47,16 +52,24 @@ export default async function EditorialDetail({ params }: {
         href={`/${locale}/timeline?types=${entry.type}`}>×</Link>
       <div className={lead && entry.type !== 'article' ? styles.detailLead : undefined}>
         {heading}
-        {lead && entry.type !== 'article' && <MediaRail images={entry.images} zh={zh} leadOnly />}
+        {lead && entry.type !== 'article' && <MediaRail images={[lead]} zh={zh} leadOnly />}
       </div>
       {(entry.summary || entry.body) && <div className={styles.detailText}>
-        {entry.summary && (entry.type !== 'article' || !entry.body) && <p>{entry.summary}</p>}
-        {entry.body && <RichText data={entry.body} />}
+        {entry.type === 'exhibition' ? <ExpandableText zh={zh}>
+          {entry.body ? <RichText data={entry.body} /> : <p>{entry.summary}</p>}
+        </ExpandableText> : <>
+          {entry.summary && !entry.body && <p>{entry.summary}</p>}
+          {entry.body && <RichText data={entry.body} />}
+        </>}
       </div>}
       {entry.type === 'publication' && entry.contents && <section className={styles.detailSection}>
         <h2>{zh ? '目录' : 'Contents'}</h2><p className={styles.preline}>{entry.contents}</p>
       </section>}
-      {[...new Set(gallery.map((item) => item.section))].map((section) => (
+      {entry.type === 'exhibition' && gallery.length > 0 && <section className={styles.detailSection}>
+        <h2>{zh ? '展览现场' : 'Exhibition View'}</h2>
+        <MediaRail images={gallery} zh={zh} autoplay />
+      </section>}
+      {entry.type !== 'exhibition' && [...new Set(gallery.map((item) => item.section))].map((section) => (
         <section className={styles.detailSection} key={section ?? 'gallery'}>
           <h2>{section ?? (entry.type === 'exhibition' ? (zh ? '展览现场' : 'Exhibition View') : (zh ? '内页' : 'Inside pages'))}</h2>
           <MediaRail images={gallery.filter((item) => item.section === section)} zh={zh} gallery />

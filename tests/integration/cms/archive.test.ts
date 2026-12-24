@@ -16,7 +16,7 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
   const data = await sharp({ create: { width: 1000, height: 600, channels: 3, background: '#765' } }).jpeg().toBuffer()
   const media = await cms.create({
     collection: 'media', file: { data, size: data.length, name: 'image.jpg', mimetype: 'image/jpeg' },
-    data: { alt: 'Catalogue plate', credit: 'Studio', copyright: 'Studio' },
+    data: { alt: 'Catalogue plate', caption: 'Archive photograph, 2000', credit: 'Studio', copyright: 'Studio' },
   })
   const term = await cms.create({
     collection: 'taxonomyTerms', data: { kind: 'medium', slug: 'oil', name: 'Oil' },
@@ -30,7 +30,7 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
   const exhibition = await cms.create({
     collection: 'exhibitions', draft: true, locale: 'en', data: {
       title: 'Studio Survey', startDate: '2000-01-01', endDate: '2000-01-02',
-      poster: media.id, gallery: [media.id], artworks: [artwork.id], venue: 'Gallery',
+      poster: media.id, gallery: [media.id], artworks: [artwork.id], venue: 'Gallery', organizer: 'Studio', coOrganizer: 'Museum',
     },
   })
   await cms.update({ collection: 'exhibitions', id: exhibition.id, draft: true, locale: 'zh', data: { title: '工作室展览' } })
@@ -38,7 +38,7 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
   const publication = await cms.create({
     collection: 'publications', draft: true, locale: 'en', data: {
       title: 'Studio Catalogue', authors: 'Archive team', isbn: '978-1-234-56789-7',
-      relatedArtworks: [artwork.id], cover: media.id, contentsText: 'Paintings',
+      relatedArtworks: [artwork.id], cover: media.id, contentsText: 'Paintings', publisher: 'Archive Press', publicationPlace: 'Shanghai',
     },
   })
   await cms.update({ collection: 'publications', id: publication.id, draft: true, locale: 'zh', data: { title: '工作室图录' } })
@@ -49,24 +49,37 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
   })
   await cms.update({ collection: 'biographyEvents', id: biography.id, draft: true, locale: 'zh', data: { title: '工作室开设' } })
   await cms.update({ collection: 'biographyEvents', id: biography.id, locale: 'en', data: { _status: 'published' } })
-  await cms.updateGlobal({ slug: 'homePage', data: { introduction: 'Studio archive', featuredArtwork: artwork.id, featuredExhibitions: [exhibition.id] } })
-  await cms.updateGlobal({ slug: 'aboutPage', data: { portrait: media.id, quote: 'From the archive' } })
+  const body = { root: { type: 'root', version: 1, direction: 'ltr' as const, format: '' as const, indent: 0, children: [
+    { type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text: 'Illustrated article', format: 0, detail: 0, mode: 'normal', style: '' }] },
+    { type: 'upload', version: 3, relationTo: 'media', value: media.id },
+  ] } }
+  const article = await cms.create({ collection: 'articles', draft: true, locale: 'en', data: { title: 'Illustrated literature', body, author: 'Writer', publishedAt: '2004-01-01' } })
+  await cms.update({ collection: 'articles', id: article.id, draft: true, locale: 'zh', data: { title: '图文文献' } })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'en', data: { _status: 'published' } })
+  await cms.updateGlobal({ slug: 'homePage', data: { introduction: 'Studio archive', briefYear: '1943–2023', featuredArtwork: artwork.id, featuredExhibitions: [exhibition.id] } })
+  await cms.updateGlobal({ slug: 'aboutPage', data: { portrait: media.id, photos: [media.id], quote: 'From the archive', quoteBody: body } })
   await cms.updateGlobal({ slug: 'siteSettings', data: { studioEmail: 'studio@example.test' } })
   const result = await getArchive('en')
   expect(result).toMatchObject({
     featured: 'studio-landscape', featuredExhibitions: ['studio-survey'],
     terms: { medium: [{ slug: 'oil', name: 'Oil' }] },
     portrait: { alt: 'Catalogue plate', width: 1000 }, studioEmail: 'studio@example.test',
+    briefYear: '1943–2023', aboutPhotos: [{ caption: 'Archive photograph, 2000', credit: 'Studio' }],
+    quoteBody: { root: { children: expect.arrayContaining([expect.objectContaining({ type: 'upload', value: expect.objectContaining({ alt: 'Catalogue plate' }) })]) } },
   })
   expect(result.entries).toEqual(expect.arrayContaining([
     expect.objectContaining({ type: 'artwork', dimensions: '25 × 40 × 2 cm', details: ['Oil'], area: 1000 }),
     expect.objectContaining({ type: 'biography', date: '1989-01' }),
     expect.objectContaining({ type: 'exhibition', related: ['studio-landscape'], date: '2000-01-01' }),
     expect.objectContaining({ type: 'publication', author: 'Archive team', contents: 'Paintings' }),
+    expect.objectContaining({ type: 'exhibition', metadata: expect.arrayContaining([{ label: 'Organizer', value: 'Studio' }, { label: 'Co-organizer', value: 'Museum' }]) }),
+    expect.objectContaining({ type: 'publication', metadata: expect.arrayContaining([{ label: 'Publisher', value: 'Archive Press' }, { label: 'Place', value: 'Shanghai' }]) }),
+    expect.objectContaining({ type: 'article', metadata: expect.arrayContaining([{ label: 'Author', value: 'Writer' }, { label: 'Year', value: '2004' }]), body: { root: expect.objectContaining({ children: expect.arrayContaining([expect.objectContaining({ type: 'upload', value: expect.objectContaining({ alt: 'Catalogue plate' }) })]) }) } }),
   ]))
   expect((await searchArchive('zh', '工作室', 1)).totalDocs).toBe(3)
   expect((await searchArchive('en', 'Archive team', 1)).docs).toMatchObject([{ slug: 'studio-catalogue' }])
   expect((await searchArchive('en', '%_', 1)).docs).toEqual([])
+  await cms.updateGlobal({ slug: 'aboutPage', data: { photos: [] } })
 })
 
 it('keeps prototype queries accessible only in the fixture test environment', async () => {

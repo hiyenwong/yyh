@@ -1,7 +1,7 @@
 import type { Artwork } from '../../payload-types'
 
 export type EntryType = 'artwork' | 'exhibition' | 'article' | 'publication' | 'biography'
-export type ArchiveImage = { url: string; alt: string; width: number; height: number; credit?: string; section?: string }
+export type ArchiveImage = { url: string; alt: string; width: number; height: number; credit?: string; caption?: string; section?: string }
 export type ArchiveEntry = {
   type: EntryType
   slug: string
@@ -17,6 +17,7 @@ export type ArchiveEntry = {
   area?: number
   displayOrder?: number
   details?: string[]
+  metadata?: { label: string; value: string }[]
   location?: string[]
   dimensions?: string
   author?: string
@@ -26,6 +27,7 @@ export type ArchiveEntry = {
 }
 export type Archive = {
   entries: ArchiveEntry[]
+  briefYear?: string
   intro?: string
   homeIntro?: string
   aboutTitle?: string
@@ -34,6 +36,7 @@ export type Archive = {
   portrait?: ArchiveImage
   aboutPhotos?: ArchiveImage[]
   studioLogo?: ArchiveImage
+  quoteBody?: Artwork['body']
   quote?: string
   collections?: string
   studioEmail?: string
