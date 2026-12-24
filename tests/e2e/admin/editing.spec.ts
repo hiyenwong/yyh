@@ -33,6 +33,7 @@ test('keeps a title changed in the admin form when it is published straight away
   await expect(page).toHaveURL(/\/admin\/?$/)
   await page.goto(`/admin/collections/articles/${id}?locale=zh`)
   await page.getByRole('textbox', { name: /^Title\s*\*/ }).fill('修改后')
-  await page.getByRole('button', { name: /^Publish/ }).first().click()
+  await page.getByRole('button', { name: 'Publish Chinese' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Publish Chinese' }).click()
   await expect.poll(async () => (await (await page.request.get(`/api/articles/${id}?locale=zh`)).json()).title).toBe('修改后')
 })

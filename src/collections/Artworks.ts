@@ -1,12 +1,10 @@
-import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
+import { adminLabel, adminOption } from '../i18n/admin'
+import { homeWorkFields } from '../lib/content/home'
 import { protectReferences } from '../lib/content/references'
-import { previewLink } from '../lib/content/preview'
-import type { CollectionBeforeChangeHook, CollectionConfig, Field } from 'payload'
-import { isAuthenticated } from '../access/isAuthenticated'
-import { dateFields } from '../fields/date'
+import type { CollectionBeforeChangeHook, Field } from 'payload'
+import { checkDate, dateFields } from '../fields/date'
 import { seoField } from '../fields/seo'
-import { editorialFields, failField, readPublished, requireBilingualTitle, setSlug } from '../fields/publishing'
-import { deriveYear, validDate } from '../lib/content/dates'
+import { bilingualCollection } from './bilingual'
 
 function taxonomyField(name: 'genre' | 'medium' | 'support', en: string, zh: string): Field {
   return {
@@ -15,44 +13,26 @@ function taxonomyField(name: 'genre' | 'medium' | 'support', en: string, zh: str
   }
 }
 
-const validateArtwork: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => {
+const setSizeBucket: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
   const value = { ...originalDoc, ...data }
-  if (value.dateValue || value.datePrecision) {
-    if (typeof value.dateValue !== 'string' || !validDate(value.dateValue, value.datePrecision)) {
-      failField(req, 'dateValue', adminMessage(req.i18n.language, 'Enter a valid date that matches the selected precision.', '请输入与所选精度相符的有效日期。'))
-    }
-    data.year = deriveYear(value.dateValue)
-  } else {
-    data.year = null
-  }
-  if (value._status === 'published' && !value.images?.length) {
-    failField(req, 'images', adminMessage(req.i18n.language, 'Add a primary image before publishing.', '发布前请添加主图。'))
-  }
   const longest = Math.max(value.width ?? 0, value.height ?? 0, value.depth ?? 0)
-  data.sizeBucket = longest === 0 ? 'unknown' : longest < 60 ? 's' : longest < 120 ? 'm' : 'l'
-  return data
+  return { ...data, sizeBucket: longest === 0 ? 'unknown' : longest < 60 ? 's' : longest < 120 ? 'm' : 'l' }
 }
 
-export const Artworks: CollectionConfig = {
+export const Artworks = bilingualCollection({
   slug: 'artworks',
   labels: { singular: adminLabel('Artwork', '作品'), plural: adminLabel('Artworks', '作品') },
-  admin: { useAsTitle: 'title', preview: previewLink('artworks'), defaultColumns: ['title', 'year', 'sizeBucket', '_status'] },
-  versions: { drafts: true, maxPerDoc: 25 },
-  access: {
-    read: readPublished, readVersions: isAuthenticated,
-    create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
-  },
+  defaultColumns: ['title', 'images', 'year', 'catalogueNumber', '_status'],
   hooks: {
-    beforeValidate: [setSlug], beforeChange: [validateArtwork, requireBilingualTitle],
+    beforeChange: [checkDate, setSizeBucket],
     beforeDelete: [protectReferences([
       { collection: 'exhibitions', fields: ['artworks'] },
       { collection: 'articles', fields: ['relatedArtworks'] },
       { collection: 'publications', fields: ['relatedArtworks'] },
-      { global: 'homePage', fields: ['featuredArtwork', 'featuredWorks'] },
+      { global: 'homePage', fields: ['featuredArtwork', ...Object.values(homeWorkFields)] },
     ])],
   },
   fields: [
-    ...editorialFields,
     { name: 'catalogueNumber', label: adminLabel('Catalogue Number', '作品编号'), type: 'text' },
     ...dateFields,
     { name: 'displayOrder', label: adminLabel('Display Order', '展示顺序'), type: 'number', min: 0, admin: { description: adminLabel('Optional order for works with the same creation date.', '可指定同一创作日期的作品展示顺序。') } },
@@ -65,4 +45,4 @@ export const Artworks: CollectionConfig = {
     { name: 'images', label: adminLabel('Images', '作品图片'), type: 'upload', relationTo: 'media', hasMany: true },
     seoField,
   ],
-}
+}, [{ path: 'images', label: adminLabel('primary image', '主图') }])

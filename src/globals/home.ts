@@ -1,0 +1,138 @@
+import type { Field, GlobalConfig } from 'payload'
+import { isAuthenticated } from '../access/isAuthenticated'
+import { homeWorkLabels, publishedEntries, publishedQuotes, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
+import { readPublished } from '../fields/publishing'
+import { adminLabel } from '../i18n/admin'
+import { blockDirectRestore, keepHomePublished, restoreHomeAsDraft } from './home-versions'
+import { homeLimits, homeWorkFields, homeWorkGroups, type HomeListField, type HomeWorkGroup } from '../lib/content/home'
+import { homePreviewLink } from '../lib/content/preview'
+
+type HomeSection = 'hero' | 'works' | 'exhibitions' | 'literature' | 'studio'
+
+function section(name: HomeSection): Field {
+  return {
+    name: `${name}Section`, type: 'ui',
+    admin: { components: { Field: { path: '/components/admin/HomeSection#HomeSection', clientProps: { section: name } } } },
+  }
+}
+
+function listAdmin(field: HomeListField, collection: 'artworks' | 'exhibitions' | 'quotes') {
+  return {
+    appearance: 'drawer' as const, isSortable: true,
+    components: { afterInput: [{ path: '/components/admin/HomeSelection#HomeSelection', clientProps: { collection, limit: homeLimits[field] } }] },
+  }
+}
+
+function works(group: HomeWorkGroup): Field {
+  const name = homeWorkFields[group]
+  return {
+    name, label: homeWorkLabels[group], type: 'relationship', relationTo: 'artworks', hasMany: true,
+    filterOptions: worksInGroup(group), validate: validateHomeWorks(group), admin: listAdmin(name, 'artworks'),
+  }
+}
+
+export const HomePage: GlobalConfig = {
+  slug: 'homePage',
+  label: adminLabel('Home Page', '首页设置'),
+  access: { read: readPublished, readVersions: isAuthenticated, update: isAuthenticated },
+  versions: { drafts: { validate: true }, max: 25 },
+  hooks: { beforeOperation: [blockDirectRestore], beforeChange: [keepHomePublished] },
+  endpoints: [restoreHomeAsDraft],
+  admin: {
+    components: { elements: { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish' } },
+    preview: (_, { locale, req }) => homePreviewLink(locale, req),
+    livePreview: {
+      url: ({ locale, req }) => homePreviewLink(locale.code, req),
+      openByDefault: true,
+      breakpoints: [
+        // HomeSection scales this one to fit the preview column.
+        { name: 'desktop', label: '桌面 / Desktop', width: '100%', height: '100%' },
+        { name: 'mobile', label: '手机 / Mobile', width: 390, height: 844 },
+      ],
+    },
+  },
+  fields: [{
+    type: 'tabs',
+    tabs: [
+      {
+        label: adminLabel('Opening', '首屏'),
+        fields: [
+          section('hero'),
+          {
+            name: 'featuredArtwork', label: adminLabel('Featured Artwork', '首屏代表作'), type: 'relationship', relationTo: 'artworks',
+            filterOptions: publishedEntries, validate: validateFeaturedArtwork,
+            admin: { appearance: 'drawer', description: adminLabel(
+              'One artwork. It may also appear in the works section. If none is selected, the first published artwork is shown.',
+              '选 1 件，也可以同时出现在作品区。不选时，自动显示第一件已发布的作品。',
+            ) },
+          },
+          {
+            name: 'introduction', label: adminLabel('Introduction', '简介'), type: 'textarea', localized: true,
+            admin: { description: adminLabel('Also shown at the top of the timeline page.', '这段简介也会显示在年表页顶部。') },
+          },
+        ],
+      },
+      {
+        label: adminLabel('Works', '作品'),
+        description: adminLabel(
+          'Choose works for each group and drag to order them. If all four groups are empty, published works are shown automatically.',
+          '分组选择作品，拖动可调整顺序。四组都不选时，前台自动显示已发布的作品。',
+        ),
+        fields: [
+          section('works'),
+          ...homeWorkGroups.map(works),
+          {
+            name: 'featuredPortrait', label: adminLabel('Featured Portrait', '肖像'), type: 'upload', relationTo: 'media',
+            admin: { description: adminLabel(
+              'One image, shown next to the figure group. It is hidden when that group has no works.',
+              '选 1 张，显示在人物组旁边。人物组没有作品时不显示。',
+            ) },
+          },
+        ],
+      },
+      {
+        label: adminLabel('Exhibitions', '展览'),
+        description: adminLabel(
+          'If nothing is selected, published exhibitions are shown automatically. A single exhibition with at least three images fills the whole section with its images. The page picks which image each place uses.',
+          '不选时，前台自动显示已发布的展览。只选 1 个且图片不少于 3 张时，会用它的图片铺满展览区。每个位置用哪张图由前台决定。',
+        ),
+        fields: [
+          section('exhibitions'),
+          {
+            name: 'featuredExhibitions', label: adminLabel('Featured Exhibitions', '精选展览'), type: 'relationship', relationTo: 'exhibitions', hasMany: true,
+            filterOptions: publishedEntries, validate: validateHomeList('featuredExhibitions', 'exhibitions'),
+            admin: listAdmin('featuredExhibitions', 'exhibitions'),
+          },
+        ],
+      },
+      {
+        label: adminLabel('Literature', '文献'),
+        description: adminLabel(
+          'With exactly two quotes, both repeat to fill the section. The first two quotes also appear in the works section. Each quote is shown only in the languages it is written in.',
+          '只有 2 条时，两条会重复出现，铺满文献区。前两条还会出现在作品区。金句填了哪种语言，就只在哪种语言的首页显示。',
+        ),
+        fields: [
+          section('literature'),
+          {
+            name: 'quotes', label: adminLabel('Quotes', '金句'), type: 'relationship', relationTo: 'quotes', hasMany: true,
+            filterOptions: publishedQuotes, validate: validateHomeList('quotes', 'quotes'), admin: listAdmin('quotes', 'quotes'),
+          },
+        ],
+      },
+      {
+        label: adminLabel('Studio', '工作室'),
+        fields: [
+          section('studio'),
+          {
+            name: 'studioLogo', label: adminLabel('Studio Logo', '工作室标志'), type: 'upload', relationTo: 'media',
+            admin: { description: adminLabel('The studio section is hidden without a logo.', '没有标志时，前台不显示工作室区。') },
+          },
+          {
+            name: 'studioEmail', label: adminLabel('Studio Email', '工作室邮箱'), type: 'email',
+            admin: { description: adminLabel('Also used for the contact link on the About page.', '也用于简介页的“联系工作室”链接。') },
+          },
+        ],
+      },
+    ],
+  }],
+}

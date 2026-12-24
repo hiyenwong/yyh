@@ -11,7 +11,7 @@ export function siteBasePath(): string {
   return pathname === '/' ? '' : pathname.replace(/\/+$/, '')
 }
 
-export function pageMetadata(locale: Locale, path: string, title: string, description?: string, entry?: ArchiveEntry): Metadata {
+export function pageMetadata(locale: Locale, path: string, title: string, description?: string, entry?: ArchiveEntry, published: readonly Locale[] = ['en', 'zh']): Metadata {
   const origin = siteOrigin()
   const basePath = siteBasePath()
   const url = (language: Locale) => `${origin}${basePath}/${language}${path}`
@@ -19,7 +19,9 @@ export function pageMetadata(locale: Locale, path: string, title: string, descri
   return {
     title: `${title} | ${locale === 'zh' ? '余友涵档案' : 'Yu Youhan Archive'}`,
     description,
-    alternates: { canonical: url(locale), languages: { en: url('en'), 'zh-Hans': url('zh') } },
+    alternates: { canonical: url(locale), languages: {
+      ...(published.includes('en') && { en: url('en') }), ...(published.includes('zh') && { 'zh-Hans': url('zh') }),
+    } },
     openGraph: {
       title, description, url: url(locale),
       images: image ? [{ url: new URL(image.url, origin), width: image.width, height: image.height, alt: image.alt }] : undefined,

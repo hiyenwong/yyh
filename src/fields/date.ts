@@ -1,5 +1,16 @@
-import type { Field } from 'payload'
-import { adminLabel, adminOption } from '../i18n/admin'
+import type { CollectionBeforeChangeHook, Field } from 'payload'
+import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
+import { deriveYear, validDate } from '../lib/content/dates'
+import { failField } from './publishing'
+
+export const checkDate: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => {
+  const { dateValue, datePrecision } = { ...originalDoc, ...data }
+  if (!dateValue && !datePrecision) return { ...data, year: null }
+  if (typeof dateValue !== 'string' || !validDate(dateValue, datePrecision)) {
+    failField(req, 'dateValue', adminMessage(req.i18n.language, 'Enter a valid date that matches the selected precision.', '请输入与所选精度相符的有效日期。'))
+  }
+  return { ...data, year: deriveYear(dateValue) }
+}
 
 export const dateFields: Field[] = [
   { name: 'dateValue', label: adminLabel('Date Value', '日期'), type: 'text' },

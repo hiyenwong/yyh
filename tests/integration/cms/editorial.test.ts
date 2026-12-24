@@ -41,7 +41,7 @@ it('searches locale-specific public fields in SQLite and excludes unpublished ed
   })
   expect((await searchArchive('en', 'curator', 1)).totalDocs).toBe(0)
   await cms.update({
-    collection: 'articles', id: draft.id, locale: 'en', data: { _status: 'published' },
+    collection: 'articles', id: draft.id, publishAllLocales: true, data: { _status: 'published' },
   })
   expect((await searchArchive('en', 'CURATOR', 1)).docs).toMatchObject([{ title: 'Archive Review' }])
   expect((await searchArchive('zh', '绘画', 1)).docs).toMatchObject([{ title: '档案评论' }])
@@ -60,7 +60,7 @@ it('keeps text submitted together with a publish request in the language being e
   await cms.update({
     collection: 'articles', id: draft.id, locale: 'zh', data: { title: '新标题', summary: '新摘要', _status: 'published' },
   })
-  expect(await cms.findByID({ collection: 'articles', id: draft.id, locale: 'all' })).toMatchObject({
+  expect(await cms.findByID({ collection: 'articles', id: draft.id, locale: 'all', draft: true })).toMatchObject({
     title: { zh: '新标题', en: 'English title' }, summary: { zh: '新摘要' },
   })
   await expect(cms.update({

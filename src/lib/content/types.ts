@@ -1,4 +1,5 @@
 import type { Artwork } from '../../payload-types'
+import type { HomeWorkGroup } from './home'
 
 export type EntryType = 'artwork' | 'exhibition' | 'article' | 'publication' | 'biography'
 export type ArchiveImage = { url: string; alt: string; width: number; height: number; credit?: string; section?: string }
@@ -24,6 +25,7 @@ export type ArchiveEntry = {
   related?: string[]
   contents?: string
 }
+export type ArchiveQuote = { key: string; text: string; author?: string; href?: string }
 export type Archive = {
   entries: ArchiveEntry[]
   intro?: string
@@ -38,10 +40,10 @@ export type Archive = {
   collections?: string
   studioEmail?: string
   featured?: string
-  featuredWorks?: string[]
+  homeWorks?: Record<HomeWorkGroup, string[]>
   featuredPortrait?: ArchiveImage
   featuredExhibitions?: string[]
-  featuredQuotes?: string[]
+  featuredQuotes?: ArchiveQuote[]
   terms: Record<'genre' | 'medium' | 'support', { name: string; slug: string }[]>
 }
 
@@ -52,6 +54,14 @@ export const entryRoutes: Record<EntryType, string> = {
   publication: 'publications',
   biography: 'timeline',
 }
+
+export const entryCollections = {
+  artwork: 'artworks',
+  exhibition: 'exhibitions',
+  article: 'articles',
+  publication: 'publications',
+  biography: 'biographyEvents',
+} as const satisfies Record<EntryType, string>
 
 export function entryHref(locale: string, entry: ArchiveEntry): string {
   if (entry.type === 'biography') return `/${locale}/timeline#${entry.slug}`

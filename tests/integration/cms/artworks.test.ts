@@ -10,7 +10,7 @@ beforeAll(async () => {
 })
 afterAll(async () => { await cms?.destroy() })
 
-it('derives catalogue metadata and keeps drafts private until bilingual publication', async () => {
+it('derives catalogue metadata and keeps drafts private until each language is published', async () => {
   const buffer = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#af8768' } })
     .png().toBuffer()
   const media = await cms.create({
@@ -25,7 +25,7 @@ it('derives catalogue metadata and keeps drafts private until bilingual publicat
   const listPublic = () => cms.find({ collection: 'artworks', overrideAccess: false, draft: false, locale: 'en' })
   expect((await listPublic()).docs).toHaveLength(0)
   await expect(cms.update({
-    collection: 'artworks', id: artwork.id, locale: 'en', data: { _status: 'published' },
+    collection: 'artworks', id: artwork.id, locale: 'zh', data: { _status: 'published' },
   })).rejects.toThrow()
   await cms.update({ collection: 'artworks', id: artwork.id, draft: true, locale: 'zh', data: { title: '春' } })
   await cms.update({ collection: 'artworks', id: artwork.id, locale: 'en', data: { _status: 'published' } })

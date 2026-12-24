@@ -22,7 +22,8 @@ export function proxy(request: NextRequest) {
   if (isApi || request.headers.get('rsc') === '1') return NextResponse.next()
 
   const nonce = randomBytes(16).toString('base64')
-  const csp = publicCsp(nonce)
+  // The admin shows the home page draft in a frame. No other page may be framed.
+  const csp = publicCsp(nonce, /^\/(en|zh)\/preview\/home\/?$/.test(pathname) ? "'self'" : "'none'")
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('x-nonce', nonce)
   requestHeaders.set('Content-Security-Policy', csp)

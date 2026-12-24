@@ -2,15 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Payload } from 'payload'
 import { prototypeArchive } from '../../src/lib/content/prototype'
-import type { ArchiveEntry, ArchiveImage } from '../../src/lib/content/types'
-
-const collectionFor = {
-  artwork: 'artworks',
-  exhibition: 'exhibitions',
-  article: 'articles',
-  publication: 'publications',
-  biography: 'biographyEvents',
-} as const
+import { homeWorkFields } from '../../src/lib/content/home'
+import { entryCollections, type ArchiveEntry, type ArchiveImage } from '../../src/lib/content/types'
 
 function imageName(image: ArchiveImage): string {
   return image.url.split('/').at(-1) ?? ''
@@ -89,7 +82,7 @@ export async function importLocalDesign(cms: Payload) {
   async function saveEntry(entry: ArchiveEntry) {
     const localized = localizedWorks.get(entry.slug)
     if (!localized) throw new Error(`Missing Chinese sample: ${entry.slug}`)
-    const collection = collectionFor[entry.type]
+    const collection = entryCollections[entry.type]
     const { docs: [existing] } = await cms.find({
       collection, where: { slug: { equals: entry.slug } }, limit: 1, depth: 0,
     })
@@ -102,7 +95,7 @@ export async function importLocalDesign(cms: Payload) {
       images.push(await saveImage(image, localized.images[index] ?? image))
     }
     const [first, ...remaining] = images
-    const data = { title: entry.title, slug: entry.slug, summary: entry.summary }
+    const data = { title: entry.title, slug: entry.slug, summary: entry.summary, baseLocale: 'zh' as const }
     const genre = (entry.genre ?? []).flatMap((slug) => {
       const id = genres.get(slug)
       return id === undefined ? [] : [id]
@@ -143,7 +136,7 @@ export async function importLocalDesign(cms: Payload) {
         ...(entry.type === 'exhibition' ? { venue: localized.details?.[0], curators: localized.details?.[1] } : {}),
       },
     })
-    await cms.update({ collection, id: doc.id, locale: 'en', data: { _status: 'published' } })
+    await cms.update({ collection, id: doc.id, locale: 'en', publishAllLocales: true, data: { _status: 'published' } })
     entryIds.set(entry.slug, doc.id)
     created++
   }
@@ -154,6 +147,30 @@ export async function importLocalDesign(cms: Payload) {
     const id = entryIds.get(slug)
     return id === undefined ? [] : [id]
   })
+  async function saveQuotes(): Promise<number[]> {
+    const ids: number[] = []
+    for (const [index, quote] of (en.featuredQuotes ?? []).entries()) {
+      const sourceArticle = entryIds.get(quote.key)
+      const { docs: [existing] } = await cms.find({
+        collection: 'quotes', where: { sourceArticle: { equals: sourceArticle ?? 0 } }, limit: 1, depth: 0,
+      })
+      if (existing) {
+        ids.push(existing.id)
+        continue
+      }
+      const translated = zh.featuredQuotes?.[index]
+      const doc = await cms.create({
+        collection: 'quotes', locale: 'en', draft: true, data: { text: quote.text, author: quote.author, sourceArticle },
+      })
+      await cms.update({
+        collection: 'quotes', id: doc.id, locale: 'zh',
+        data: { text: translated?.text, author: translated?.author, _status: 'published' },
+      })
+      ids.push(doc.id)
+    }
+    return ids
+  }
+
   const portrait = en.portrait && zh.portrait && await saveImage(en.portrait, zh.portrait)
   const featuredPortrait = en.featuredPortrait && zh.featuredPortrait && await saveImage(en.featuredPortrait, zh.featuredPortrait)
   const photos: number[] = []
@@ -163,17 +180,19 @@ export async function importLocalDesign(cms: Payload) {
   const logo = en.studioLogo && zh.studioLogo && await saveImage(en.studioLogo, zh.studioLogo)
 
   const home = await cms.findGlobal({ slug: 'homePage', depth: 0 })
-  const previousQuotes = idsFor(['yu-youhan-and-his-mountains', 'early-experience-exhibition-note'])
-  const existingQuotes = home.quotes ?? []
-  const defaultQuotes = !existingQuotes.length || (existingQuotes.length === previousQuotes.length &&
-    existingQuotes.every((id, index) => id === previousQuotes[index]))
-  if (!home.featuredArtwork || !home.featuredWorks?.length || !home.featuredPortrait || !home.featuredExhibitions?.length || defaultQuotes) {
+  const hasWorks = Object.values(homeWorkFields).some((field) => home[field]?.length)
+  if (!home.featuredArtwork || !hasWorks || !home.featuredPortrait || !home.featuredExhibitions?.length || !home.quotes?.length || !home.studioLogo) {
     await cms.updateGlobal({ slug: 'homePage', data: {
       featuredArtwork: home.featuredArtwork ?? entryIds.get(en.featured ?? ''),
-      featuredWorks: home.featuredWorks?.length ? home.featuredWorks : idsFor(en.featuredWorks),
+      ...(!hasWorks && {
+        figureWorks: idsFor(en.homeWorks?.figure), abstractWorks: idsFor(en.homeWorks?.abstract),
+        landscapeWorks: idsFor(en.homeWorks?.landscape), otherWorks: idsFor(en.homeWorks?.other),
+      }),
       featuredPortrait: home.featuredPortrait ?? featuredPortrait,
       featuredExhibitions: home.featuredExhibitions?.length ? home.featuredExhibitions : idsFor(en.featuredExhibitions),
-      quotes: defaultQuotes ? idsFor(en.featuredQuotes) : existingQuotes,
+      quotes: home.quotes?.length ? home.quotes : await saveQuotes(),
+      studioLogo: home.studioLogo ?? logo,
+      _status: 'published',
     } })
   }
 
@@ -184,6 +203,7 @@ export async function importLocalDesign(cms: Payload) {
       await cms.updateGlobal({
         slug: 'homePage', locale, data: {
           introduction: info.homeIntro ?? info.intro,
+          _status: 'published',
         },
       })
     }
@@ -200,8 +220,5 @@ export async function importLocalDesign(cms: Payload) {
       })
     }
   }
-
-  const site = await cms.findGlobal({ slug: 'siteSettings', depth: 0 })
-  if (!site.studioLogo && logo) await cms.updateGlobal({ slug: 'siteSettings', data: { studioLogo: logo } })
   return created
 }

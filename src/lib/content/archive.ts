@@ -1,8 +1,10 @@
 import { cache } from 'react'
 import type { Locale } from '../../i18n/locale'
-import type { Artwork, Media, TaxonomyTerm } from '../../payload-types'
+import { isBlank, languages as locales } from './languages'
+import type { Artwork, Media, Quote, TaxonomyTerm, User } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
-import type { Archive, ArchiveEntry, ArchiveImage } from './types'
+import { homeWorkFields } from './home'
+import { entryCollections, entryRoutes, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from './types'
 import { siteBasePath, siteOrigin } from './metadata'
 import { prototypeArchive } from './prototype'
 
@@ -35,24 +37,53 @@ function publishedSlugs(values: (number | { _status?: string | null; slug: strin
   return (values ?? []).flatMap((value) => typeof value !== 'number' && value._status === 'published' ? [value.slug] : [])
 }
 
+type Selected = (number | { id: number })[] | null | undefined
+
+// Selected records are looked up among the published ones. In a draft preview Payload
+// would otherwise return their unpublished versions.
+function selectedSlugs(published: { id: number; slug: string }[], selected: Selected): string[] {
+  const byId = new Map(published.map(({ id, slug }) => [id, slug]))
+  return (selected ?? []).flatMap((value) => byId.get(typeof value === 'number' ? value : value.id) ?? [])
+}
+
+// The page fills a section by itself only when the editor selected nothing for it. A selection that
+// is not public in this language stays an empty list, so nothing else takes its place.
+function hasSelection(...lists: Selected[]): boolean {
+  return lists.some((list) => Boolean(list?.length))
+}
+
 function compact(values: (string | null | undefined)[]): string[] {
   return values.filter((value): value is string => Boolean(value))
 }
 
-async function payloadArchive(locale: Locale): Promise<Archive> {
+function selectedQuotes(quotes: Quote[], selected: (number | Quote)[] | null | undefined, locale: Locale): ArchiveQuote[] {
+  const byId = new Map(quotes.map((quote) => [quote.id, quote]))
+  return (selected ?? []).flatMap((value) => {
+    const quote = byId.get(typeof value === 'number' ? value : value.id)
+    const text = quote?.text?.trim()
+    if (!quote || !text) return []
+    const [article] = publishedSlugs([quote.sourceArticle ?? 0])
+    return [{
+      key: String(quote.id), text, author: quote.author ?? undefined,
+      href: article ? `/${locale}/${entryRoutes.article}/${article}` : quote.sourceUrl ?? undefined,
+    }]
+  })
+}
+
+async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
   const cms = await getPayloadClient()
   const options = { locale, depth: 1, draft: false, fallbackLocale: 'en' as const, overrideAccess: false }
   const list = { ...options, pagination: false, where: { _status: { equals: 'published' } } }
-  const [works, exhibitions, articles, publications, biography, taxonomy, home, about, site] = await Promise.all([
+  const [works, exhibitions, articles, publications, biography, taxonomy, quotes, home, about] = await Promise.all([
     cms.find({ collection: 'artworks', ...list }),
     cms.find({ collection: 'exhibitions', ...list }),
     cms.find({ collection: 'articles', ...list }),
     cms.find({ collection: 'publications', ...list }),
     cms.find({ collection: 'biographyEvents', ...list }),
     cms.find({ collection: 'taxonomyTerms', ...options, depth: 0, pagination: false, sort: 'name' }),
-    cms.findGlobal({ slug: 'homePage', ...options }),
+    cms.find({ collection: 'quotes', ...list, fallbackLocale: false }),
+    cms.findGlobal({ slug: 'homePage', ...options, ...(editor && { draft: true, user: editor }) }),
     cms.findGlobal({ slug: 'aboutPage', ...options }),
-    cms.findGlobal({ slug: 'siteSettings', ...options }),
   ])
   const entries: ArchiveEntry[] = [
     ...works.docs.map((work): ArchiveEntry => {
@@ -76,7 +107,8 @@ async function payloadArchive(locale: Locale): Promise<Archive> {
     })),
     ...articles.docs.map((item): ArchiveEntry => ({
       type: 'article', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
-      summary: item.summary ?? undefined, body: item.body, images: images(item.image),
+      // The page shows the summary only without a body, and a cleared body is still stored.
+      summary: item.summary ?? undefined, body: isBlank(item.body) ? null : item.body, images: images(item.image),
       category: item.type, author: item.author ?? undefined, details: compact([item.source]),
       related: publishedSlugs(item.relatedArtworks),
     })),
@@ -97,12 +129,21 @@ async function payloadArchive(locale: Locale): Promise<Archive> {
   return {
     entries,
     terms: { genre: terms('genre'), medium: terms('medium'), support: terms('support') },
-    intro: home.introduction ?? undefined, featured: publishedSlugs([home.featuredArtwork ?? 0])[0],
-    featuredWorks: publishedSlugs(home.featuredWorks), featuredPortrait: images(home.featuredPortrait)[0],
-    featuredExhibitions: publishedSlugs(home.featuredExhibitions), featuredQuotes: publishedSlugs(home.quotes),
+    intro: home.introduction ?? undefined,
+    featured: selectedSlugs(works.docs, home.featuredArtwork ? [home.featuredArtwork] : [])[0],
+    homeWorks: hasSelection(...Object.values(homeWorkFields).map((field) => home[field])) ? {
+      figure: selectedSlugs(works.docs, home[homeWorkFields.figure]),
+      abstract: selectedSlugs(works.docs, home[homeWorkFields.abstract]),
+      landscape: selectedSlugs(works.docs, home[homeWorkFields.landscape]),
+      other: selectedSlugs(works.docs, home[homeWorkFields.other]),
+    } : undefined,
+    featuredPortrait: images(home.featuredPortrait)[0],
+    featuredExhibitions: hasSelection(home.featuredExhibitions)
+      ? selectedSlugs(exhibitions.docs, home.featuredExhibitions) : undefined,
+    featuredQuotes: selectedQuotes(quotes.docs, home.quotes, locale),
     aboutTitle: about.title ?? undefined, biography: about.biography, portrait: images(about.portrait)[0],
-    aboutPhotos: images(...(about.photos ?? [])), studioLogo: images(site.studioLogo)[0], quote: about.quote ?? undefined,
-    collections: about.collections ?? undefined, studioEmail: site.studioEmail ?? undefined,
+    aboutPhotos: images(...(about.photos ?? [])), studioLogo: images(home.studioLogo)[0], quote: about.quote ?? undefined,
+    collections: about.collections ?? undefined, studioEmail: home.studioEmail ?? undefined,
   }
 }
 
@@ -113,3 +154,18 @@ export const getArchive = cache(async (locale: Locale): Promise<Archive> => {
   }
   return payloadArchive(locale)
 })
+
+// The home page as it would look if the saved draft were published now.
+export function getHomeDraft(locale: Locale, editor: User): Promise<Archive> {
+  return payloadArchive(locale, editor)
+}
+
+// The languages in which visitors can open an entry.
+export async function entryLanguages({ slug, type }: Pick<ArchiveEntry, 'slug' | 'type'>): Promise<Locale[]> {
+  if (process.env.CONTENT_SOURCE === 'fixture') return [...locales]
+  const cms = await getPayloadClient()
+  const found = await Promise.all(locales.map((locale) => cms.count({
+    collection: entryCollections[type], locale, overrideAccess: false, where: { slug: { equals: slug }, _status: { equals: 'published' } },
+  })))
+  return locales.filter((_, index) => found[index].totalDocs > 0)
+}
