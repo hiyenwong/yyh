@@ -95,7 +95,7 @@
 .viewerNav > * { position: absolute; }
 .viewerNav a { pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; text-decoration: none; font-size: 1.45rem; }
 .viewerNav > :first-child { left: .55rem; top: calc(50% - 22px); }
-.viewerNav > :nth-child(2) { right: .55rem; top: .55rem; }
+.viewerNav > :nth-child(2) { position: fixed; right: .55rem; top: .55rem; }
 .viewerNav > :last-child { right: .55rem; top: calc(50% - 22px); }
 .aboutGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 1vw; padding-top: 1vw; font: clamp(.9rem, 1.06vw, 1.18rem)/1.45 Georgia, "Songti SC", serif; }
 .aboutBio, .aboutGrid .portrait, .aboutQuote, .aboutCollections { padding: 1.5vw; border-radius: .85rem; background: var(--surface); }

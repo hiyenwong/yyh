@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import Link from 'next/link'
 import { assertLocale } from '../../../i18n/locale'
 import { SiteHeader } from '../../../components/shell/SiteHeader'
 import './site.css'
@@ -17,10 +16,6 @@ export default async function LocaleLayout({ children, params }: {
           <a className="skip-link" href="#content">{chinese ? '跳到内容' : 'Skip to content'}</a>
           <SiteHeader locale={locale} />
           <main id="content" tabIndex={-1}>{children}</main>
-          <footer className="site-footer">
-            <Link href={`/${locale}`}>{chinese ? '余友涵档案' : 'Yu Youhan Archive'}</Link>
-            <Link href={`/${locale}/about`}>{chinese ? '艺术家简介' : 'About the artist'}</Link>
-          </footer>
         </div>
       </body>
     </html>
