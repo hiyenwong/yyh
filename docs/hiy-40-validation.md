@@ -8,7 +8,7 @@ The original checkout was read only. All edits, installed dependencies, generate
 
 - Read the installed Next 16.5.1 guides for CSS, server/client components and `useRouter` before editing.
 - Read all 31 non-empty PDF annotations from the 15-page feedback PDF at `/Users/hiyenwong/ai_github/yyh/docs/YYH网站_前端_反馈_20261223.pdf`. Pages 5 and 6 are controls without annotations.
-- Checked repository MoDao PNG sheets and the 18-page design PDF. This exported set does not contain an About design sheet; About follows the explicit feedback geometry, with final visual approval still required.
+- Correction: the 18-page MoDao design PDF does contain the About design on page 9, including biography body, quotes, photograph, collection and their text. Verified SHA256: a9a5eb531e9bfe4ce6f90063f697f5af75d2f09e80743a8ced339901d007c24d. The earlier statement that this export lacked About was incorrect. Design version confirmation and final visual acceptance remain open; the page is available for HIY-47 comparison.
 - Preserved the existing bilingual Lexical body editor and upload support. Integration coverage verifies image uploads remain populated in article bodies and quote bodies, and verifies new metadata fields through the archive adapter.
 - Added a migration for exhibition organizer/co-organizer, publication place, brief year, and quote body. Existing photograph and collection information is supplied by each media item's localized caption and credit, rather than duplicated fields.
 
