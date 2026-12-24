@@ -13,6 +13,11 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return pageMetadata(locale, '/timeline', typeLabel(locale, 'Timeline', '年表'))
 }
 
+/** The undated label is wider than the four-digit year column, so it is set smaller instead of running into the entries. */
+function yearLabelClass(label: string, undated: string): string | undefined {
+  return label === undated ? styles.timelineLabelText : undefined
+}
+
 export default async function Timeline({ params, searchParams }: {
   params: Promise<{ locale: string }>
   searchParams: Promise<SearchParams>
@@ -28,10 +33,11 @@ export default async function Timeline({ params, searchParams }: {
   const labels = zh
     ? { biography: '生平', artwork: '作品', exhibition: '展览', article: '文献与新闻', publication: '出版物' }
     : { biography: 'biography', artwork: 'works', exhibition: 'exhibitions', article: 'literature and news', publication: 'publications' }
+  const undated = zh ? '日期未录' : 'Undated'
   const rows = new Map<string, ArchiveEntry[]>()
   for (const entry of timelineEntries(archive.entries, state)) {
     if (entry.type === 'article' && articleKind && entry.category !== articleKind) continue
-    const year = entry.date.slice(0, 4) || (zh ? '日期未录' : 'Undated')
+    const year = entry.date.slice(0, 4) || undated
     const row = rows.get(year) ?? []
     row.push(entry)
     rows.set(year, row)
@@ -67,10 +73,10 @@ export default async function Timeline({ params, searchParams }: {
       })}
     </aside>
     <div className={styles.historyRows}>
-      {!hideBrief && archive.intro && <section className={styles.timelineRow}><h2>{archive.briefYear ?? (zh ? '日期未录' : 'Undated')}</h2><p className={styles.timelineIntro}>{archive.intro}</p></section>}
+      {!hideBrief && archive.intro && <section className={styles.timelineRow}><h2 className={yearLabelClass(archive.briefYear ?? undated, undated)}>{archive.briefYear ?? undated}</h2><p className={styles.timelineIntro}>{archive.intro}</p></section>}
     {rows.size === 0 && <p>{zh ? '没有符合条件的记录。' : 'No entries match these filters.'}</p>}
     {[...rows].sort(([first], [second]) => first.localeCompare(second, 'en', { numeric: true })).map(([year, entries]) => <section className={styles.timelineRow} key={year}>
-      <h2>{year}</h2>
+      <h2 className={yearLabelClass(year, undated)}>{year}</h2>
       <div>
         {entryTypes.map((type) => {
           const group = entries.filter((item) => item.type === type)
