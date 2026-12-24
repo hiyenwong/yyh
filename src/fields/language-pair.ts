@@ -1,0 +1,276 @@
+import { baselineName, baselinePrefix, pairName, pairPrefix } from './pair-name'
+import type {
+  CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionBeforeOperationHook, CollectionBeforeValidateHook, CollectionSlug, Field, FieldHook,
+  GlobalAfterChangeHook, GlobalBeforeChangeHook, GlobalBeforeOperationHook, GlobalSlug, PayloadRequest,
+} from 'payload'
+import { APIError, isolateObjectProperty, NotFound, ValidationError } from 'payload'
+import { adminMessage } from '../i18n/admin'
+import { asLanguage, otherLanguage, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
+import { normalizeSlug } from '../lib/content/slug'
+import { nestedRequest } from './publishing'
+
+// The edit page shows Chinese and English side by side. Payload's form holds one language, so the
+// form carries the Chinese text in the field itself and the English text in a copy of it that is
+// never stored. The hooks below read that copy from, and save it to, the English text of the same
+// record. Nothing about how the text is stored changes.
+// The names of fields a list shows, so the list shows both languages.
+const titleFields = new Set(['title', 'name', 'text', 'alt'])
+const textTypes = new Set(['text', 'textarea', 'richText'])
+
+export { pairName }
+
+// A list of columns with the English copy of each title beside the Chinese one.
+export const withPairColumns = (columns: string[]): string[] => columns.flatMap((column) => titleFields.has(column) ? [column, pairName(column)] : [column])
+const prefix = pairPrefix
+
+type Doc = Record<string, unknown>
+type Label = string | Record<string, string> | undefined
+
+function suffixed(label: Label, fallback: string, en: string, zh: string): Label {
+  if (typeof label === 'object') return Object.fromEntries(Object.entries(label).map(([lang, text]) => [lang, `${text} — ${lang === 'zh' ? zh : en}`]))
+  return `${label ?? fallback} — ${en}`
+}
+
+type PairedField = Extract<Field, { type: 'text' | 'textarea' | 'richText' }>
+
+function isPaired(field: Field): field is PairedField {
+  return 'name' in field && 'localized' in field && Boolean(field.localized) && textTypes.has(field.type)
+}
+
+// The names of the localized text fields in a list, such as ["title", "summary"].
+export function pairedNames(fields: Field[]): string[] {
+  return fields.flatMap((field) => isPaired(field) ? [field.name] : [])
+}
+
+// What a hook knows of the record it belongs to: a collection with the ID, or a global.
+type Subject = { collection?: { slug: string } | null; global?: { slug: string } | null }
+
+function readLanguage(req: PayloadRequest, subject: Subject, id: unknown, language: Language, isAllLanguages = false): Promise<Doc> {
+  const options = { locale: isAllLanguages ? 'all' as const : language, fallbackLocale: false as const, draft: true, depth: 0, overrideAccess: true, req: nestedPairRequest(req, { isPairRead: true }) }
+  const found = subject.collection
+    ? req.payload.findByID({ ...options, collection: subject.collection.slug as CollectionSlug, id: id as number })
+    : req.payload.findGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })
+  // The record can already be gone, as when the answer to deleting it is read.
+  return (found as unknown as Promise<Doc>).catch((error: unknown) => {
+    if (error instanceof NotFound) return {}
+    throw error
+  })
+}
+
+const loadOther = (name: string): FieldHook => async ({ collection, data, global, path, req }) => {
+  const isCollection = Boolean(collection)
+  if (!req.user || req.locale === 'all' || req.context.isPairRead || (isCollection && data?.id === undefined)) return null
+  const language = otherLanguage(asLanguage(req.locale))
+  const key = `${collection?.slug ?? global?.slug}:${data?.id ?? ''}:${language}`
+  const cache = (req.context.pairCache ??= {}) as Record<string, Promise<Doc>>
+  cache[key] ??= readLanguage(req, { collection, global }, data?.id, language)
+  // A copy inside a group, such as the search engine title, reads the same place in the other language.
+  return readPath(await cache[key], [...path.slice(0, -1), name].join('.')) ?? null
+}
+
+// Replaces each localized text field by a pair: the field in Chinese and a copy for English next to it.
+// Fields inside groups, rows, tabs and collapsibles are paired too.
+export function languagePairs(fields: Field[]): Field[] {
+  return fields.flatMap((field): Field[] => {
+    if (field.type === 'tabs') return [{ ...field, tabs: field.tabs.map((tab) => ({ ...tab, fields: languagePairs(tab.fields) })) }]
+    if (field.type === 'group' || field.type === 'collapsible') return [{ ...field, fields: languagePairs(field.fields) } as Field]
+    if (field.type === 'row' && !String(field.admin?.className ?? '').includes('language-pair')) return [{ ...field, fields: languagePairs(field.fields) }]
+    if (!isPaired(field)) return [field]
+    const left = { ...field, label: suffixed(field.label as Label, field.name, 'Chinese', '中文') } as Field
+    const right = {
+      ...field, name: pairName(field.name), label: suffixed(field.label as Label, field.name, 'English', '英文'),
+      localized: false, required: false, virtual: true, unique: false, index: false, validate: undefined, defaultValue: undefined,
+      hooks: { afterRead: [loadOther(field.name)] },
+      admin: { ...field.admin, description: undefined, width: '50%', hidden: false, readOnly: false, disableListColumn: !titleFields.has(field.name), disableListFilter: true },
+    } as Field
+    return [{
+      type: 'row', admin: { className: `${field.type === 'richText' ? 'language-pair language-pair--rich' : 'language-pair'} language-pair--of-${field.name}` },
+      fields: [{ ...left, admin: { ...left.admin, width: '50%' } } as Field, right],
+    }, {
+      name: baselineName(field.name), type: 'json', virtual: true, hooks: { afterRead: [loadOther(field.name)] },
+      admin: { hidden: true, disableListColumn: true, disableListFilter: true, disableBulkEdit: true },
+    } as Field]
+  })
+}
+
+// The submitted copies, by the path of the text they copy: { title: "...", "seo.title": "..." }.
+function submittedPair(data: Doc, from = '', marker = prefix): Doc {
+  return Object.entries(data).reduce<Doc>((found, [key, value]) => {
+    if (key.startsWith(marker)) return value === undefined ? found : { ...found, [`${from}${key.slice(marker.length)}`]: value }
+    const isGroup = typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).some((inner) => inner.startsWith(marker))
+    return isGroup ? { ...found, ...submittedPair(value as Doc, `${from}${key}.`, marker) } : found
+  }, {})
+}
+
+const sentPair = (req: PayloadRequest): Doc => (req.context.pairSubmitted ?? {}) as Doc
+// What the other language held when the page was opened. Missing for a request that is not from the form.
+const sentBaseline = (req: PayloadRequest): Doc => (req.context.pairBaseline ?? {}) as Doc
+
+// An empty text and a missing one are the same thing here.
+const isBlank = (value: unknown) => value === null || value === undefined || value === ''
+const sameText = (left: unknown, right: unknown) => (isBlank(left) && isBlank(right)) || sameValue(left, right)
+
+// Whether the editor changed the copy of a text since the page was opened. Without a baseline, the saved text decides.
+const isEdited = (req: PayloadRequest, path: string, value: unknown, saved?: unknown): boolean => {
+  const baseline = sentBaseline(req)
+  return path in baseline ? !sameText(baseline[path], value) : !sameText(saved, value)
+}
+
+// Remembers what the form sent. Later hooks also see the saved text, which Payload merges in.
+export const rememberPair: CollectionBeforeOperationHook & GlobalBeforeOperationHook = ({ args, operation, req }) => {
+  if (operation === 'create' || operation === 'update') {
+    const data = (args as { data?: Doc }).data ?? {}
+    req.context.pairSubmitted = submittedPair(data)
+    req.context.pairBaseline = submittedPair(data, '', baselinePrefix)
+  }
+  return args
+}
+
+// The address is made from the English title, which can become one. A Chinese title cannot.
+export const setPairedSlug: CollectionBeforeValidateHook = ({ data, operation, req }) => {
+  if (operation !== 'create' || !data || data.slug) return data
+  const english = asLanguage(req.locale) === 'en' ? data.title : data[pairName('title')]
+  const slug = typeof english === 'string' ? normalizeSlug(english) : ''
+  return slug ? { ...data, slug } : data
+}
+
+// How the other language is saved. "language-drafts": each language has its own status, so a save
+// holds only drafts. "shared-status": one status covers both, so a save may publish both.
+// "immediate": there are no drafts, so a save is public at once.
+export type PairMode = 'language-drafts' | 'shared-status' | 'immediate'
+
+// A save may hold the other language only while both stay drafts, or when the record has a single
+// status. Otherwise the other language would be published without being chosen.
+export const refusePairedPublication = (mode: PairMode): CollectionBeforeChangeHook & GlobalBeforeChangeHook => async (args) => {
+  const { data, req } = args
+  const submitted = sentPair(req)
+  if (!Object.keys(submitted).length) return data
+  if (req.locale === 'all') throw new APIError('Save one language with the other in the _other_ fields, not locale=all.', 400)
+  if (mode === 'language-drafts' && data._status === 'published') {
+    throw new APIError(adminMessage(req.i18n.language,
+      'Save the draft of both languages first, then publish the languages one by one.',
+      '请先保存两种语言的草稿，再逐一发布语言。'), 400)
+  }
+  await refuseOverwrite(args, submitted)
+  return data
+}
+
+// The editor changed a text that someone else changed after the page was opened. Saving would hide their words.
+async function refuseOverwrite(args: Parameters<CollectionBeforeChangeHook>[0] | Parameters<GlobalBeforeChangeHook>[0], submitted: Doc): Promise<void> {
+  const { req } = args
+  const baseline = sentBaseline(req)
+  const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
+  const id = 'originalDoc' in args ? (args.originalDoc as Doc | undefined)?.id : undefined
+  if (subject.collection && id === undefined) return
+  const edited = Object.entries(submitted).filter(([path, value]) => path in baseline && isEdited(req, path, value))
+  if (!edited.length) return
+  const language = otherLanguage(asLanguage(req.locale))
+  const saved = await readLanguage(req, subject, id, language, true)
+  const clashes = edited.filter(([path]) => !sameText(readPath(saved, `${path}.${language}`), baseline[path]) && !sameText(readPath(saved, `${path}.${language}`), submitted[path]))
+  if (!clashes.length) return
+  const ui = req.i18n.language
+  const name = languageName(ui, language)
+  // A plain message, which the page shows in full. A field error would show only the field's name.
+  throw new APIError(adminMessage(ui,
+    `${name} was changed by someone else after you opened this page (${clashes.map(([path]) => path).join(', ')}). Reload to see it, then make your change again. Nothing was saved.`,
+    `${name}在你打开页面之后被别人改过（${clashes.map(([path]) => path).join('、')}）。这次没有保存任何内容，请刷新页面查看后，再重新修改。`), 409)
+}
+
+// The field a copy stands for, found by the path of its text.
+function findField(fields: Field[], path: string[]): Field | undefined {
+  for (const field of fields) {
+    if (field.type === 'tabs') {
+      const inTab = findField(field.tabs.flatMap((tab) => ('name' in tab && tab.name) ? [{ type: 'group', name: tab.name, fields: tab.fields } as Field] : tab.fields), path)
+      if (inTab) return inTab
+    } else if (field.type === 'row' || field.type === 'collapsible') {
+      const inside = findField(field.fields, path)
+      if (inside) return inside
+    } else if ('name' in field && field.name === path[0]) {
+      if (path.length === 1) return field
+      if (field.type === 'group') return findField(field.fields, path.slice(1))
+    }
+  }
+  return undefined
+}
+
+// Checks the other language before the main one is written, so a refusal keeps the whole save out.
+// Drafts are not validated, so only saves that go public at once can be refused here.
+export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook & GlobalBeforeChangeHook => async (args) => {
+  const { data, req } = args
+  const submitted = sentPair(req)
+  const isPublic = mode === 'immediate' || (mode === 'shared-status' && data._status === 'published')
+  if (!isPublic || !Object.keys(submitted).length || req.context.isPairWrite) return data
+  const fields = ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
+  const language = otherLanguage(asLanguage(req.locale))
+  const errors: { path: string; message: string }[] = []
+  for (const [path, value] of Object.entries(submitted)) {
+    // A text the editor did not touch is not written, so it cannot fail. An old record may lack it.
+    if (path in sentBaseline(req) && !isEdited(req, path, value)) continue
+    const field = findField(fields, path.split('.')) as (Field & { validate?: (value: unknown, options: Record<string, unknown>) => unknown | Promise<unknown>; required?: boolean }) | undefined
+    if (!field?.validate) continue
+    const result = await field.validate(value, { ...field, req, data, siblingData: data, path: path.split('.'), operation: 'update', event: 'submit', required: field.required, id: 'id' in data ? data.id : undefined })
+    if (typeof result === 'string') errors.push({ path: path.split('.').map((part, index, parts) => index === parts.length - 1 ? pairName(part) : part).join('.'), message: result })
+  }
+  if (errors.length) {
+    const name = languageName(req.i18n.language, language)
+    throw new ValidationError({ errors: errors.map((entry) => ({ ...entry, message: adminMessage(req.i18n.language, `${name}: ${entry.message}`, `${name}：${entry.message}`) })) }, req.t)
+  }
+  return data
+}
+
+// A nested request has a context of its own, so what it sets does not leak into the save or read in progress.
+function nestedPairRequest(req: PayloadRequest, context: Record<string, unknown>): PayloadRequest {
+  const nested = isolateObjectProperty(nestedRequest(req), ['context'])
+  nested.context = context
+  return nested
+}
+
+const languageName = (ui: string, language: Language) => adminMessage(ui, language === 'zh' ? 'Chinese' : 'English', language === 'zh' ? '中文' : '英文')
+
+// The save of the other language failed after the main one went through. Says which text to look at.
+function explainFailure(req: PayloadRequest, language: Language, error: unknown): never {
+  const ui = req.i18n.language
+  const name = languageName(ui, language)
+  if (error instanceof ValidationError) {
+    const errors = error.data.errors.map((entry: { path: string; message: string }) => ({
+      path: entry.path.split('.').map((part, index, parts) => index === parts.length - 1 ? pairName(part) : part).join('.'), message: adminMessage(ui, `${name}: ${entry.message}`, `${name}：${entry.message}`),
+    }))
+    throw new ValidationError({ errors }, req.t)
+  }
+  const reason = error instanceof Error ? error.message : ''
+  throw new APIError(adminMessage(ui,
+    `The ${name} text could not be saved, so only the other text was saved. Fix it and save again. ${reason}`,
+    `${name}文字没有保存成功，其他语言的文字已保存。请修正后再保存一次。${reason}`), 500)
+}
+
+export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & GlobalAfterChangeHook => async (args) => {
+  const { data, doc, req } = args
+  const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
+  const submitted = sentPair(req)
+  if (!Object.keys(submitted).length || req.context.isPairWrite) return doc
+  const language: Language = otherLanguage(asLanguage(req.locale))
+  const isPublishing = mode === 'shared-status' && data._status === 'published'
+  const isDraft = mode !== 'immediate' && !isPublishing
+  try {
+    const saved = await readLanguage(req, subject, doc.id, language, true)
+    const savedAt = (path: string) => readPath(saved, `${path}.${language}`)
+    // The texts the editor changed. Publishing also publishes the other language, whatever changed.
+    const changed = Object.fromEntries(Object.entries(submitted).filter(([path, value]) => isEdited(req, path, value, savedAt(path)) && !sameText(savedAt(path), value)))
+    if (Object.keys(changed).length || isPublishing) {
+      const options = {
+        locale: language, draft: isDraft, depth: 0, fallbackLocale: false as const, req: nestedPairRequest(req, { isPairWrite: true }),
+        data: { ...Object.entries(changed).reduce<Doc>((result, [path, value]) => writePath(result, path, value), {}), ...(isPublishing && { _status: 'published' }) } as never,
+      }
+      if (subject.collection) await req.payload.update({ ...options, collection: subject.collection.slug as CollectionSlug, id: doc.id })
+      else await req.payload.updateGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })
+    }
+    // The answer shows what is saved, so a text someone else changed is not put back by the form.
+    return Object.keys(submitted).reduce<Doc>((result, path) => {
+      const parts = path.split('.')
+      const value = path in changed ? changed[path] : savedAt(path)
+      return writePath(result, [...parts.slice(0, -1), pairName(parts.at(-1) ?? '')].join('.'), value ?? null)
+    }, doc)
+  } catch (error) {
+    explainFailure(req, language, error)
+  }
+}

@@ -5,6 +5,8 @@ import { formatAdminURL } from 'payload/shared'
 import { useCallback, useEffect, useState } from 'react'
 import type { LanguageStatus } from '../../lib/content/languages'
 
+export const statusChanged = 'yyh:language-status-changed'
+
 // What visitors see in each language, read again after every save.
 export function useLanguageStatus() {
   const { config: { routes, serverURL } } = useConfig()
@@ -34,6 +36,13 @@ export function useLanguageStatus() {
     setState({ status, hasFailed: false })
     return status
   }
+
+  // Another part of the page changed what is public, for example by publishing a language.
+  useEffect(() => {
+    const reload = () => { read().then((status) => setState({ status, hasFailed: false })).catch(console.error) }
+    window.addEventListener(statusChanged, reload)
+    return () => window.removeEventListener(statusChanged, reload)
+  }, [read])
 
   return { ...state, base, load }
 }

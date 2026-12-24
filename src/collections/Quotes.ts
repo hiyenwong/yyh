@@ -1,6 +1,7 @@
 import type { CollectionBeforeChangeHook, CollectionConfig, TextFieldSingleValidation } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
 import { limitVisitorQueries } from '../access/visitorQueries'
+import { checkPairedLanguage, languagePairs, pairName, rememberPair, refusePairedPublication, savePairedLanguage } from '../fields/language-pair'
 import { failField, findSavedLocales, readPublished } from '../fields/publishing'
 import { adminLabel, adminMessage } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
@@ -12,17 +13,24 @@ const validateSourceUrl: TextFieldSingleValidation = (value, { req }) => {
   return ['http:', 'https:'].includes(new URL(value).protocol) || message
 }
 
+const isFilled = (value: unknown): boolean => typeof value === 'string' && Boolean(value.trim())
+
+// A quote needs text in one language. The edit page submits both, so a submitted text replaces the saved one.
 const requireQuoteText: CollectionBeforeChangeHook = async ({ collection, data, originalDoc, req }) => {
   if (data._status !== 'published') return data
-  if (typeof data.text === 'string' && data.text.trim()) return data
-  const previous = originalDoc && await findSavedLocales(req, collection.slug, originalDoc.id)
-  const saved: unknown = previous && 'text' in previous ? previous.text : undefined
   const editing = req.locale ?? 'en'
+  const other = editing === 'zh' ? 'en' : 'zh'
+  if (isFilled(data.text) || isFilled(data[pairName('text')])) return data
+  // A new record has an empty original with no id.
+  const previous = originalDoc?.id !== undefined ? await findSavedLocales(req, collection.slug, originalDoc.id) : undefined
+  const saved: unknown = previous && 'text' in previous ? previous.text : undefined
+  const sent = (req.context.pairSubmitted ?? {}) as Record<string, unknown>
   const hasText = ['en', 'zh'].some((locale) => {
-    // The submitted value replaces the saved one for the language being edited.
+    // The submitted value replaces the saved one for the language it was submitted in.
     if (locale === editing && data.text !== undefined) return false
+    if (locale === other && sent.text !== undefined) return false
     const value: unknown = typeof saved === 'object' && saved !== null ? Reflect.get(saved, locale) : undefined
-    return typeof value === 'string' && Boolean(value.trim())
+    return isFilled(value)
   })
   if (!hasText) failField(req, 'text', adminMessage(req.i18n.language,
     'Enter the quote in at least one language before publishing.',
@@ -34,18 +42,22 @@ const requireQuoteText: CollectionBeforeChangeHook = async ({ collection, data, 
 export const Quotes: CollectionConfig = {
   slug: 'quotes',
   labels: { singular: adminLabel('Quote', '金句'), plural: adminLabel('Quotes', '金句') },
-  admin: { useAsTitle: 'text', defaultColumns: ['text', 'author', 'sourceArticle', '_status'] },
+  admin: {
+    useAsTitle: 'text', defaultColumns: ['text', '_other_text', 'author', 'sourceArticle', '_status'],
+    components: { edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'] } },
+  },
   versions: { drafts: true, maxPerDoc: 25 },
   access: {
     read: readPublished, readVersions: isAuthenticated,
     create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
   },
   hooks: {
-    beforeOperation: [limitVisitorQueries],
-    beforeChange: [requireQuoteText],
+    beforeOperation: [limitVisitorQueries, rememberPair],
+    beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), requireQuoteText],
+    afterChange: [savePairedLanguage('shared-status')],
     beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
   },
-  fields: [
+  fields: languagePairs([
     {
       name: 'text', label: adminLabel('Quote', '引文'), type: 'textarea', localized: true,
       admin: { description: adminLabel(
@@ -62,5 +74,5 @@ export const Quotes: CollectionConfig = {
       name: 'sourceUrl', label: adminLabel('Source URL', '外部出处'), type: 'text', validate: validateSourceUrl,
       admin: { description: adminLabel('Used when no published article is selected.', '未选择已发布的文章时使用。') },
     },
-  ],
+  ]),
 }

@@ -91,3 +91,55 @@
 .meta {
   color: var(--theme-elevation-500);
 }
+
+.quotes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.quotes blockquote {
+  margin: 0;
+  color: var(--theme-elevation-600);
+  background: var(--theme-elevation-50);
+}
+
+.readonly {
+  padding: 0 6px;
+  border: 1px solid var(--theme-elevation-300);
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.previewLanguage > div {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.previewLanguage button {
+  padding: 2px 10px;
+  border: 1px solid var(--theme-elevation-300);
+  border-radius: 3px;
+  background: none;
+  color: var(--theme-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.previewLanguage button[aria-pressed='true'] {
+  background: var(--theme-elevation-150);
+  font-weight: 600;
+}
+
+.previewLanguage button:focus-visible {
+  outline: 2px solid var(--theme-text);
+  outline-offset: 2px;
+}
+
+.previewLanguage [role='status'] {
+  color: var(--theme-warning-700);
+  font-size: 12px;
+}

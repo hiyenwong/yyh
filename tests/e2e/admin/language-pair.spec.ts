@@ -1,0 +1,123 @@
+import { expect, type Locator, type Page } from '@playwright/test'
+import { test } from './archive-fixtures'
+
+async function signIn(page: Page) {
+  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
+  expect(login.ok()).toBeTruthy()
+}
+
+const isBeside = async (left: Locator, right: Locator) => {
+  const [a, b] = await Promise.all([left.boundingBox(), right.boundingBox()])
+  return Boolean(a && b && b.x > a.x + a.width - 1 && Math.abs(b.y - a.y) < 5)
+}
+const isBelow = async (upper: Locator, lower: Locator) => {
+  const [a, b] = await Promise.all([upper.boundingBox(), lower.boundingBox()])
+  return Boolean(a && b && b.y >= a.y + a.height - 1 && Math.abs(b.x - a.x) < 5)
+}
+
+const statusBar = (page: Page) => page.getByRole('group', { name: /Language status|语言状态/ })
+
+test('writes an article in both languages at once and publishes the languages one by one', async ({ page, request }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  // The page has one form for both languages: English opens the Chinese one.
+  await page.goto('/admin/collections/articles/create?locale=en')
+  await expect(page).toHaveURL(/locale=zh/)
+  const title = page.locator('#field-title')
+  const englishTitle = page.locator('#field-_other_title')
+  await expect(page.locator('#field-baseLocale')).toContainText('Chinese')
+  expect(await isBeside(title, englishTitle)).toBe(true)
+  await title.fill('并排标题')
+  await englishTitle.fill('Side By Side Title')
+  await page.locator('#field-summary').fill('并排摘要')
+  await page.locator('#field-_other_summary').fill('Side by side summary')
+  await page.screenshot({ path: 'test-results/language-pair-wide.png' })
+  await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/collections\/articles\/\d+/)
+  const id = Number(/articles\/(\d+)/.exec(page.url())?.[1])
+  await expect(title).toHaveValue('并排标题')
+  await expect(englishTitle).toHaveValue('Side By Side Title')
+  const saved = await (await page.request.get(`/api/articles/${id}?locale=all&draft=true&depth=0`)).json()
+  expect(saved).toMatchObject({ slug: 'side-by-side-title', baseLocale: 'zh', title: { zh: '并排标题', en: 'Side By Side Title' } })
+  expect((await request.get('/zh/articles/side-by-side-title')).status()).toBe(404)
+
+  // Nothing is chosen at first, because neither language has been public.
+  await page.getByRole('button', { name: 'Publish…' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('checkbox', { name: /^Chinese/ })).not.toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: /^English/ })).not.toBeChecked()
+  await dialog.getByRole('checkbox', { name: /^Chinese/ }).check()
+  await dialog.getByRole('button', { name: 'Publish Chinese', exact: true }).click()
+  await expect(statusBar(page)).toContainText('Chinese original published')
+  expect((await request.get('/zh/articles/side-by-side-title')).status()).toBe(200)
+  expect((await request.get('/en/articles/side-by-side-title')).status()).toBe(404)
+
+  // Both languages change, and only English is published. The public Chinese stays as it was.
+  await title.fill('并排标题（改）')
+  await englishTitle.fill('Side By Side Title Revised')
+  await page.getByRole('button', { name: 'Publish…' }).click()
+  await expect(dialog.getByRole('checkbox', { name: /^Chinese/ })).toBeChecked()
+  await dialog.getByRole('checkbox', { name: /^Chinese/ }).uncheck()
+  await dialog.getByRole('checkbox', { name: /^English/ }).check()
+  await page.screenshot({ path: 'test-results/language-pair-publish.png' })
+  await dialog.getByRole('button', { name: 'Publish English', exact: true }).click()
+  await expect(statusBar(page)).toContainText('English translation published')
+  const english = await (await request.get('/api/articles/' + id + '?locale=en')).json()
+  const chinese = await (await request.get('/api/articles/' + id + '?locale=zh')).json()
+  expect([english.title, chinese.title]).toEqual(['Side By Side Title Revised', '并排标题'])
+  await expect(statusBar(page)).toContainText('Chinese original published, newer draft')
+  await page.reload()
+  await expect(title).toHaveValue('并排标题（改）')
+})
+
+test('stacks the Chinese field above the English one when the form is narrow', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/admin/collections/articles/create?locale=zh')
+  const [title, englishTitle] = [page.locator('#field-title'), page.locator('#field-_other_title')]
+  const editors = page.locator('.language-pair--rich .row__fields > *')
+  const [body, englishBody] = [editors.nth(0), editors.nth(1)]
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  expect(await isBeside(title, englishTitle)).toBe(true)
+  expect(await isBeside(body, englishBody)).toBe(true)
+  // An editor needs more room than a text field, so it stacks first.
+  await page.setViewportSize({ width: 1100, height: 900 })
+  expect(await isBeside(title, englishTitle)).toBe(true)
+  expect(await isBelow(body, englishBody)).toBe(true)
+  await page.setViewportSize({ width: 390, height: 900 })
+  expect(await isBelow(title, englishTitle)).toBe(true)
+  expect(await isBelow(body, englishBody)).toBe(true)
+  await page.screenshot({ path: 'test-results/language-pair-narrow.png' })
+})
+
+test('opens and saves an article that has no English text, and shows what English still needs', async ({ cms, page }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  // Published in Chinese only, as before the two languages were published apart.
+  const id = await cms.create('articles', { title: '历史文章', summary: '只有中文摘要' }, '?draft=true&locale=zh')
+  await cms.update(`/api/articles/${id}?locale=zh`, { _status: 'published' })
+  await page.goto(`/admin/collections/articles/${id}?locale=zh`)
+  await expect(page.locator('#field-title')).toHaveValue('历史文章')
+  await expect(page.locator('#field-_other_title')).toHaveValue('')
+  await page.locator('#field-source').fill('旧报纸')
+  await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
+  await expect(page.getByText('Draft saved successfully.')).toBeVisible()
+  await expect(statusBar(page)).toContainText('English translation not published')
+  await expect(statusBar(page).getByRole('button', { name: /title/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Publish…' }).click()
+  await expect(page.getByRole('dialog').getByRole('checkbox', { name: /^English/ })).toBeDisabled()
+})
+
+test('publishes a quote written in one language only', async ({ page, request }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  await page.goto('/admin/collections/quotes/create?locale=zh')
+  await page.getByRole('button', { name: 'Publish changes' }).click()
+  await expect(page.getByText('Enter the quote in at least one language before publishing.')).toBeVisible()
+  await page.locator('#field-_other_text').fill('Only an English quote.')
+  await page.getByRole('button', { name: 'Publish changes' }).click()
+  await expect(page).toHaveURL(/\/admin\/collections\/quotes\/\d+/)
+  const id = Number(/quotes\/(\d+)/.exec(page.url())?.[1])
+  await expect.poll(async () => (await (await request.get(`/api/quotes/${id}?locale=en`)).json()).text).toBe('Only an English quote.')
+  await expect(page.locator('#field-_other_text')).toHaveValue('Only an English quote.')
+})

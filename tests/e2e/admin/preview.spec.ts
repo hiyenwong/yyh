@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { previewScope, signPreview } from '../../../src/lib/content/preview'
 
 test('only the signed-in editor can open a signed draft preview', async ({ page, baseURL }) => {
-  const headers = { Origin: baseURL ?? 'http://127.0.0.1:3101' }
+  const headers = { Origin: String(baseURL) }
   const login = await page.request.post('/api/users/login', {
     data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
   })

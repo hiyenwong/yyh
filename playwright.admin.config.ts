@@ -4,7 +4,9 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { defineConfig } from '@playwright/test'
 
-const siteUrl = 'http://127.0.0.1:3101'
+// 3101 unless E2E_ADMIN_PORT says otherwise, for a machine where that port is taken.
+const port = process.env.E2E_ADMIN_PORT ?? '3101'
+const siteUrl = `http://127.0.0.1:${port}`
 
 if (!process.env.YYH_ADMIN_TEST_RUN) {
   const directory = resolve('test-results/admin-state')
@@ -32,7 +34,7 @@ export default defineConfig({
   outputDir: 'test-results/admin',
   use: { baseURL: siteUrl },
   webServer: {
-    command: 'pnpm dev --hostname 127.0.0.1 --port 3101',
+    command: `pnpm dev --hostname 127.0.0.1 --port ${port}`,
     url: `${siteUrl}/api/health`,
   },
 })

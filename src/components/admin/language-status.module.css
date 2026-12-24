@@ -1,25 +1,32 @@
+.host {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-block-end: var(--base);
+  background: var(--theme-bg);
+}
+
 .status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  padding: 6px 0;
+  background: var(--theme-bg);
   font-size: 13px;
 }
 
-.status ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+@media (max-width: 599px) {
+  .status {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.status li {
+.cell {
+  min-width: 0;
   color: var(--theme-elevation-600);
 }
 
-.status li::before {
+.cell::before {
   content: '';
   display: inline-block;
   width: 8px;
@@ -29,18 +36,45 @@
   border-radius: 50%;
 }
 
-.status li[data-published]::before {
+.cell[data-published]::before {
   border-color: var(--theme-success-500);
   background: var(--theme-success-500);
 }
 
-.status strong {
+.cell > .line:first-child {
+  display: inline;
+}
+
+.line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cell strong {
   color: var(--theme-text);
 }
 
-.status li[aria-current] strong {
+.role {
+  padding: 0 6px;
+  border: 1px solid var(--theme-elevation-300);
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+.link {
+  margin-inline-end: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--theme-text);
+  font: inherit;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--theme-text);
+  outline-offset: 2px;
 }
 
 .review {
@@ -75,4 +109,32 @@
 .confirm ul {
   margin: 0;
   padding-inline-start: 20px;
+}
+
+fieldset.confirm {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.confirm legend {
+  margin-bottom: 12px;
+  padding: 0;
+}
+
+.choice {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+}
+
+.immediate {
+  margin: 0;
+  padding: 4px 10px;
+  border-inline-start: 3px solid var(--theme-warning-500);
+  background: var(--theme-warning-100, var(--theme-elevation-50));
+  color: var(--theme-text);
+  font-size: 13px;
 }

@@ -31,3 +31,35 @@
     border: 0;
   }
 }
+
+/* The header holds a place for the content language switcher, which these forms do not use. On a phone that place pushed the account button off the screen. */
+@media (max-width: 767px) {
+  :global(.app-header__localizer-spacing) {
+    display: none;
+  }
+
+  :global(.app-header__controls-wrapper) {
+    min-width: 0;
+  }
+
+  :global(.app-header__step-nav-wrapper) {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .selector select {
+    max-width: 8rem;
+  }
+}
+
+@media (max-width: 767px) {
+  :global(.doc-controls__meta) {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  :global(.doc-controls__value) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
