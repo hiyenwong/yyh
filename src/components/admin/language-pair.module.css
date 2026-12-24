@@ -99,3 +99,16 @@
   outline: 2px solid var(--theme-text);
   outline-offset: 2px;
 }
+
+/* A picture in the text must not push the page sideways on a phone. */
+:global(.rich-text-lexical .LexicalEditorTheme__upload),
+:global(.rich-text-lexical .LexicalEditorTheme__upload__contents) {
+  max-width: 100%;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+}
+
+:global(.rich-text-lexical .LexicalEditorTheme__upload img) {
+  max-width: 100%;
+  height: auto;
+}
