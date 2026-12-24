@@ -1,7 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { notFoundMetadata } from '../../../lib/content/metadata'
 
-export const metadata: Metadata = { title: 'Page not found | 页面未找到 | Yu Youhan Archive' }
+// The title must come from here: this is the only metadata Next.js writes into the first HTML response of a 404.
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  return notFoundMetadata((await params).locale === 'zh' ? 'zh' : 'en')
+}
 
 export default function NotFound() {
   return (
