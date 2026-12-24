@@ -1,6 +1,6 @@
 import { type MigrateUpArgs, type MigrateDownArgs, sql } from '@payloadcms/db-sqlite'
 
-export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.run(sql`ALTER TABLE \`exhibitions_locales\` ADD \`organizer\` text;`)
   await db.run(sql`ALTER TABLE \`exhibitions_locales\` ADD \`co_organizer\` text;`)
   await db.run(sql`ALTER TABLE \`_exhibitions_v_locales\` ADD \`version_organizer\` text;`)
@@ -12,7 +12,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.run(sql`ALTER TABLE \`about_page_locales\` ADD \`quote_body\` text;`)
 }
 
-export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
+export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.run(sql`ALTER TABLE \`exhibitions_locales\` DROP COLUMN \`organizer\`;`)
   await db.run(sql`ALTER TABLE \`exhibitions_locales\` DROP COLUMN \`co_organizer\`;`)
   await db.run(sql`ALTER TABLE \`_exhibitions_v_locales\` DROP COLUMN \`version_organizer\`;`)
