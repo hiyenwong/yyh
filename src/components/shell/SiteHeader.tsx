@@ -2,12 +2,23 @@
 
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Suspense } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import type { Locale } from '../../i18n/locale'
 import styles from './shell.module.css'
 
 export function SiteHeader({ locale }: { locale: Locale }) {
-  return <header className={styles.header}>
+  const header = useRef<HTMLElement>(null)
+  // Pages that sit beside the header (the timeline filters) size themselves to it.
+  useEffect(() => {
+    const element = header.current
+    if (!element) return
+    const publish = () => document.documentElement.style.setProperty('--site-header-height', `${element.getBoundingClientRect().height}px`)
+    publish()
+    const observer = new ResizeObserver(publish)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return <header ref={header} className={styles.header}>
     <Suspense fallback={<HeaderContent locale={locale} pathname="" query="" />}>
       <CurrentHeader locale={locale} />
     </Suspense>

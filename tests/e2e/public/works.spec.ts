@@ -8,7 +8,6 @@ test('loads prototype artwork, filters works, and preserves filters in the viewe
     .toBeGreaterThan(0)
   await page.getByRole('link', { name: 'Works', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Abstract', exact: true }).check()
-  await page.getByRole('button', { name: 'Apply filters' }).click()
   await expect(page).toHaveURL(/genre=abstract/)
   await expect(page.getByRole('link', { name: /Landscape study/ })).toHaveCount(0)
   await page.getByRole('link', { name: /Abstract painting/ }).click()

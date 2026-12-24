@@ -20,7 +20,7 @@ export function images(...values: (number | Media | null | undefined)[]): Archiv
       url: `${basePath}${mediaPath}`, alt: value.alt ?? '',
       width: value.sizes?.detail?.width ?? value.width,
       height: value.sizes?.detail?.height ?? value.height,
-      credit: value.credit, section: value.gallerySection ?? undefined,
+      caption: value.caption ?? undefined, credit: value.credit, section: value.gallerySection ?? undefined,
     }]
   })
 }
@@ -102,6 +102,13 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       type: 'exhibition', slug: item.slug, title: item.title, date: item.startDate?.slice(0, 10) ?? '',
       summary: item.summary ?? undefined, body: item.body, images: images(item.poster, ...(item.gallery ?? [])),
       details: compact([item.venue, item.city, item.country, item.curators, item.endDate?.slice(0, 10)]),
+      metadata: [
+        { label: locale === 'zh' ? '策展人' : 'Curators', value: item.curators ?? '' },
+        { label: locale === 'zh' ? '日期' : 'Dates', value: compact([item.startDate?.slice(0, 10), item.endDate?.slice(0, 10)]).join(' – ') },
+        { label: locale === 'zh' ? '场馆' : 'Venue', value: compact([item.venue, item.city, item.country]).join(', ') },
+        { label: locale === 'zh' ? '主办方' : 'Organizer', value: item.organizer ?? '' },
+        { label: locale === 'zh' ? '协办方' : 'Co-organizer', value: item.coOrganizer ?? '' },
+      ].filter(({ value }) => value),
       location: compact([item.venue, compact([item.city, item.country]).join(locale === 'zh' ? '，' : ', ')]),
       related: publishedSlugs(item.artworks),
     })),
@@ -110,6 +117,11 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       // The page shows the summary only without a body, and a cleared body is still stored.
       summary: item.summary ?? undefined, body: isBlank(item.body) ? null : item.body, images: images(item.image),
       category: item.type, author: item.author ?? undefined, details: compact([item.source]),
+      metadata: [
+        { label: locale === 'zh' ? '作者' : 'Author', value: item.author ?? '' },
+        { label: locale === 'zh' ? '年份' : 'Year', value: item.publishedAt?.slice(0, 4) ?? '' },
+        { label: locale === 'zh' ? '来源' : 'Source', value: item.source ?? '' },
+      ].filter(({ value }) => value),
       related: publishedSlugs(item.relatedArtworks),
     })),
     ...publications.docs.map((item): ArchiveEntry => ({
@@ -117,6 +129,14 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       summary: item.summary ?? undefined, body: item.body, images: images(item.cover, ...(item.gallery ?? []), item.backCover),
       author: item.authors ?? undefined, contents: item.contentsText ?? undefined,
       details: compact([item.publisher, item.isbn && `ISBN ${item.isbn}`, item.bibliography]),
+      metadata: [
+        { label: locale === 'zh' ? '作者' : 'Authors', value: item.authors ?? '' },
+        { label: locale === 'zh' ? '出版社' : 'Publisher', value: item.publisher ?? '' },
+        { label: locale === 'zh' ? '出版地点' : 'Place', value: item.publicationPlace ?? '' },
+        { label: 'ISBN', value: item.isbn ?? '' },
+        { label: locale === 'zh' ? '出版日期' : 'Published', value: item.publishedAt?.slice(0, 10) ?? '' },
+        { label: locale === 'zh' ? '书目信息' : 'Bibliography', value: item.bibliography ?? '' },
+      ].filter(({ value }) => value),
       related: publishedSlugs(item.relatedArtworks),
     })),
     ...biography.docs.map((item): ArchiveEntry => ({
@@ -129,6 +149,7 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
   return {
     entries,
     terms: { genre: terms('genre'), medium: terms('medium'), support: terms('support') },
+    briefYear: home.briefYear ?? undefined,
     intro: home.introduction ?? undefined,
     featured: selectedSlugs(works.docs, home.featuredArtwork ? [home.featuredArtwork] : [])[0],
     homeWorks: hasSelection(...Object.values(homeWorkFields).map((field) => home[field])) ? {
@@ -143,6 +164,7 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
     featuredQuotes: selectedQuotes(quotes.docs, home.quotes, locale),
     aboutTitle: about.title ?? undefined, biography: about.biography, portrait: images(about.portrait)[0],
     aboutPhotos: images(...(about.photos ?? [])), studioLogo: images(home.studioLogo)[0], quote: about.quote ?? undefined,
+    quoteBody: about.quoteBody,
     collections: about.collections ?? undefined, studioEmail: home.studioEmail ?? undefined,
   }
 }

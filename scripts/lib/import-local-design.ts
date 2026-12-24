@@ -45,8 +45,8 @@ async function importImage(cms: Payload, en: ArchiveImage, zh: ArchiveImage): Pr
 }
 
 export async function importLocalDesign(cms: Payload) {
-  const en = prototypeArchive('en')
-  const zh = prototypeArchive('zh')
+  const en = prototypeArchive('en', { includeTestExamples: false })
+  const zh = prototypeArchive('zh', { includeTestExamples: false })
   const localizedWorks = new Map(zh.entries.map((entry) => [entry.slug, entry]))
   const mediaIds = new Map<string, number>()
   const entryIds = new Map<string, number>()

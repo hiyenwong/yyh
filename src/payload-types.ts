@@ -327,6 +327,8 @@ export interface Exhibition {
   city?: string | null;
   country?: string | null;
   curators?: string | null;
+  organizer?: string | null;
+  coOrganizer?: string | null;
   poster?: (number | null) | Media;
   gallery?: (number | Media)[] | null;
   artworks?: (number | Artwork)[] | null;
@@ -446,6 +448,7 @@ export interface Publication {
   publishedAt?: string | null;
   authors?: string | null;
   publisher?: string | null;
+  publicationPlace?: string | null;
   cover?: (number | null) | Media;
   gallery?: (number | Media)[] | null;
   backCover?: (number | null) | Media;
@@ -765,6 +768,8 @@ export interface ExhibitionsSelect<T extends boolean = true> {
   city?: T;
   country?: T;
   curators?: T;
+  organizer?: T;
+  coOrganizer?: T;
   poster?: T;
   gallery?: T;
   artworks?: T;
@@ -836,6 +841,7 @@ export interface PublicationsSelect<T extends boolean = true> {
   publishedAt?: T;
   authors?: T;
   publisher?: T;
+  publicationPlace?: T;
   cover?: T;
   gallery?: T;
   backCover?: T;
@@ -933,6 +939,7 @@ export interface HomePage {
    * One artwork. It may also appear in the works section. If none is selected, the first published artwork is shown.
    */
   featuredArtwork?: (number | null) | Artwork;
+  briefYear?: string | null;
   /**
    * Also shown at the top of the timeline page.
    */
@@ -983,6 +990,24 @@ export interface AboutPage {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Use at most one picture with short text. Pictures are shown on their own line at a limited size; if there is too much content, the quotes panel becomes taller than the other panels.
+   */
+  quoteBody?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   quote?: string | null;
   collections?: string | null;
   updatedAt?: string | null;
@@ -1015,6 +1040,7 @@ export interface SiteSetting {
  */
 export interface HomePageSelect<T extends boolean = true> {
   featuredArtwork?: T;
+  briefYear?: T;
   introduction?: T;
   figureWorks?: T;
   abstractWorks?: T;
@@ -1039,6 +1065,7 @@ export interface AboutPageSelect<T extends boolean = true> {
   portrait?: T;
   photos?: T;
   biography?: T;
+  quoteBody?: T;
   quote?: T;
   collections?: T;
   updatedAt?: T;

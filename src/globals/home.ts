@@ -66,6 +66,7 @@ export const HomePage: GlobalConfig = {
               '选 1 件，也可以同时出现在作品区。不选时，自动显示第一件已发布的作品。',
             ) },
           },
+          { name: 'briefYear', label: adminLabel('Brief year', '简介年份'), type: 'text' },
           {
             name: 'introduction', label: adminLabel('Introduction', '简介'), type: 'textarea', localized: true,
             admin: { description: adminLabel('Also shown at the top of the timeline page.', '这段简介也会显示在年表页顶部。') },

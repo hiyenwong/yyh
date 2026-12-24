@@ -40,6 +40,19 @@ export function queryString(params: SearchParams, changes: SearchParams = {}): s
   return query.size ? '?' + query.toString() : ''
 }
 
+const timelineContextKeys = ['types', 'articleKind', 'brief', 'from', 'to']
+
+/** Query for the timeline page a visitor came from; only known filters survive, so the link cannot be abused. */
+export function timelineReturnQuery(raw: string | string[] | undefined, fallback: SearchParams): string {
+  const source = new URLSearchParams(typeof raw === 'string' ? raw : '')
+  const kept: SearchParams = {}
+  for (const key of timelineContextKeys) {
+    const found = source.getAll(key).filter((value) => /^[\w,-]{1,80}$/.test(value))
+    if (found.length) kept[key] = found
+  }
+  return queryString(Object.keys(kept).length ? kept : fallback)
+}
+
 export function listWorks(entries: ArchiveEntry[], params: SearchParams, locale: string): ArchiveEntry[] {
   const facets = (['genre', 'medium', 'support'] as const).map((key) => [key, values(params, key)] as const)
   const size = values(params, 'size')

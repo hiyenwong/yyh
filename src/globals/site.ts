@@ -13,6 +13,13 @@ export const AboutPage: GlobalConfig = {
     { name: 'portrait', label: adminLabel('Portrait', '肖像'), type: 'upload', relationTo: 'media' },
     { name: 'photos', label: adminLabel('Photos', '照片'), type: 'upload', relationTo: 'media', hasMany: true },
     { name: 'biography', label: adminLabel('Biography', '生平正文'), type: 'richText', localized: true },
+    {
+      name: 'quoteBody', label: adminLabel('Quotes body', '语录正文'), type: 'richText', localized: true,
+      admin: { description: adminLabel(
+        'Use at most one picture with short text. Pictures are shown on their own line at a limited size; if there is too much content, the quotes panel becomes taller than the other panels.',
+        '建议最多放 1 张图，并配简短文字。图片单独一行并限制尺寸；内容过多时，语录面板会比其他面板更高。',
+      ) },
+    },
     { name: 'quote', label: adminLabel('Quote', '语录'), type: 'textarea', localized: true },
     { name: 'collections', label: adminLabel('Collections', '馆藏'), type: 'textarea', localized: true },
   ],

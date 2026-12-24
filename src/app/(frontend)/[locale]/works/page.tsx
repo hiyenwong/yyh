@@ -1,4 +1,5 @@
 import { pageMetadata, typeLabel } from '../../../../lib/content/metadata'
+import { LiveFilters, LiveSort } from '../../../../components/archive/LiveFilters'
 import Link from 'next/link'
 import { RestoreWorksScroll } from '../../../../components/archive/WorksScroll'
 import { ArchiveCard } from '../../../../components/archive/ArchiveCard'
@@ -39,7 +40,7 @@ export default async function Works({ params, searchParams }: {
     <section data-archive-page="works" className={styles.catalogue}>
       <RestoreWorksScroll />
       <h1 className="sr-only">{zh ? '作品' : 'Works'}</h1>
-      <form key={filterKey} action={route} className={styles.catalogueFilter} id="works-filter">
+      <LiveFilters key={filterKey} action={route} className={styles.catalogueFilter}>
         <div className={styles.filterHeading}><span>{zh ? '作品筛选' : 'works search by'}</span><Link href={route}>{zh ? '清除筛选' : 'Clear Filter'} ×</Link></div>
         {groups.filter((group) => group.terms.length).map(({ key, label, terms }) => (
           <fieldset key={key}>
@@ -63,8 +64,8 @@ export default async function Works({ params, searchParams }: {
           <label>{zh ? '结束年份' : 'To year'} <input name="to" inputMode="numeric" pattern="[0-9]{4}" defaultValue={values(state, 'to')[0]} /></label>
           <button type="submit">{zh ? '应用' : 'Apply filters'}</button>
         </div>
-      </form>
-      <div className={styles.catalogueSort}>
+      </LiveFilters>
+      <LiveSort className={styles.catalogueSort}>
           <label>{zh ? '排序' : 'Sort by'} <select key={sort} form="works-filter" name="sort" defaultValue={sort}>
             <option value="date-desc">{zh ? '日期从新到旧' : 'Newest first'}</option>
             <option value="date-asc">{zh ? '日期从旧到新' : 'Oldest first'}</option>
@@ -72,7 +73,7 @@ export default async function Works({ params, searchParams }: {
             <option value="size-desc">{zh ? '尺寸从大到小' : 'Largest first'}</option>
             <option value="size-asc">{zh ? '尺寸从小到大' : 'Smallest first'}</option>
           </select></label>
-      </div>
+      </LiveSort>
       <div className={styles.grid}>
         {shown.map((entry) => <ArchiveCard key={entry.slug} entry={entry} locale={locale}
           href={`${route}/${entry.slug}${queryString(state)}`} />)}

@@ -8,6 +8,7 @@ import * as migration_20261222_083545_quotes_and_home_drafts from './20261222_08
 import * as migration_20261222_095534_home_sections from './20261222_095534_home_sections';
 import * as migration_20261222_105424_artwork_languages from './20261222_105424_artwork_languages';
 import * as migration_20261222_150846_editorial_languages from './20261222_150846_editorial_languages';
+import * as migration_20261224_084632_hiy40_feedback_fields from './20261224_084632_hiy40_feedback_fields';
 
 export const migrations = [
   {
@@ -58,6 +59,11 @@ export const migrations = [
   {
     up: migration_20261222_150846_editorial_languages.up,
     down: migration_20261222_150846_editorial_languages.down,
-    name: '20261222_150846_editorial_languages'
+    name: '20261222_150846_editorial_languages',
+  },
+  {
+    up: migration_20261224_084632_hiy40_feedback_fields.up,
+    down: migration_20261224_084632_hiy40_feedback_fields.down,
+    name: '20261224_084632_hiy40_feedback_fields'
   },
 ];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   entryTypes, listWorks, paramsFromUrl, positivePage, queryString, searchEntries, searchText,
-  timelineEntries, timelineTypes, validSearchText, values, yearMatches, yearParam,
+  timelineEntries, timelineReturnQuery, timelineTypes, validSearchText, values, yearMatches, yearParam,
 } from '../../src/lib/content/queries'
 import { entryHref, type ArchiveEntry } from '../../src/lib/content/types'
 import { pageMetadata, typeLabel } from '../../src/lib/content/metadata'
@@ -78,4 +78,19 @@ it('aggregates the selected timeline types and produces locale-specific canonica
   expect(pageMetadata('zh', '/works', '作品', '档案', {
     ...works[0], images: [{ url: '/art.webp', width: 80, height: 120, alt: '画' }],
   })).toMatchObject({ description: '档案', openGraph: { images: [{ alt: '画' }] } })
+})
+
+describe('timelineReturnQuery', () => {
+  const fallback = { types: 'article' }
+  it('keeps the filters of the timeline the visitor came from', () => {
+    expect(timelineReturnQuery('types=article&articleKind=news&brief=off', fallback))
+      .toBe('?types=article&articleKind=news&brief=off')
+    expect(timelineReturnQuery('from=1980&to=1989&types=biography%2Cexhibition', fallback))
+      .toBe('?types=biography%2Cexhibition&from=1980&to=1989')
+  })
+  it('uses the fallback without context and ignores anything that is not a timeline filter', () => {
+    expect(timelineReturnQuery(undefined, fallback)).toBe('?types=article')
+    expect(timelineReturnQuery('redirect=https://example.test&types=%3Cscript%3E', fallback)).toBe('?types=article')
+    expect(timelineReturnQuery(['types=a'], fallback)).toBe('?types=article')
+  })
 })

@@ -17,6 +17,7 @@ export function ArchiveCard({ entry, locale, href }: { entry: ArchiveEntry; loca
       <div className={styles.cardText}>
         <strong>{entry.title}</strong>
         {entry.date && <div>{entry.date}</div>}
+        {entry.type === 'artwork' && entry.details?.length ? <div>{entry.details.join(' / ')}</div> : null}
         {entry.dimensions && <div>{entry.dimensions}</div>}
         {entry.type !== 'artwork' && entry.summary && <p>{entry.summary}</p>}
       </div>
