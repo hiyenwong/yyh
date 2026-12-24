@@ -100,6 +100,9 @@ it('keeps prototype queries accessible only in the fixture test environment', as
 it('loads the design sample through Payload and preserves editorial changes when reimported', async () => {
   const { importLocalDesign } = await import('../../../scripts/lib/import-local-design')
   await importLocalDesign(cms)
+  // UI-only examples must never enter the persistent design catalogue.
+  expect((await cms.find({ collection: 'exhibitions', where: { slug: { equals: 'test-overflow-exhibition' } }, draft: true })).totalDocs).toBe(0)
+  expect((await cms.find({ collection: 'articles', where: { slug: { equals: 'test-undated-literature' } }, draft: true })).totalDocs).toBe(0)
   const archive = await getArchive('zh')
   expect(archive.entries).toEqual(expect.arrayContaining([
     expect.objectContaining({ slug: 'circle', title: '圆', date: '', images: [expect.objectContaining({ url: expect.stringContaining('/api/media/file/') })] }),

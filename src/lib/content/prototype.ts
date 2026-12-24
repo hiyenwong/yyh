@@ -21,7 +21,7 @@ export function isPrototypeImage(name: string): boolean {
   return Object.hasOwn(dimensions, name)
 }
 
-export function prototypeArchive(locale: Locale): Archive {
+export function prototypeArchive(locale: Locale, { includeTestExamples = true }: { includeTestExamples?: boolean } = {}): Archive {
   const local = (en: string, zh: string) => locale === 'zh' ? zh : en
   const image = (name: keyof typeof dimensions, alt: string): ArchiveImage => {
     const [width, height] = dimensions[name]
@@ -141,16 +141,18 @@ export function prototypeArchive(locale: Locale): Archive {
       images: [],
     },
   )
-  // Test-only overflow example exercises yearly expansion without inventing archive dates.
-  entries.push({ type: 'article', slug: 'test-undated-literature', category: 'literature', date: '', title: local('Additional undated literature (test fixture)', '未标年文献（测试样例）'), images: [] })
-  entries.push({
-    type: 'exhibition', slug: 'test-overflow-exhibition', date: '', title: local('Overflow exhibition (test fixture)', '长正文展览（测试样例）'),
-    body: { root: { type: 'root', version: 1, direction: 'ltr', format: '', indent: 0, children: Array.from({ length: 12 }, (_, index) => ({
-      type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text: local(`Test paragraph ${index + 1}: Exhibition body text demonstrates eight-line expansion.`, `测试段落 ${index + 1}：用于验证完整正文默认八行与展开行为。`), format: 0, detail: 0, mode: 'normal', style: '' }],
-    })) } },
-    images: [image('exhibition', 'Test poster'), image('gallery', 'Test view 1'), image('museum', 'Test view 2')],
-    related: ['landscape-study'],
-  })
+  if (includeTestExamples) {
+    // Test-only overflow example exercises yearly expansion without inventing archive dates.
+    entries.push({ type: 'article', slug: 'test-undated-literature', category: 'literature', date: '', title: local('Additional undated literature (test fixture)', '未标年文献（测试样例）'), images: [] })
+    entries.push({
+      type: 'exhibition', slug: 'test-overflow-exhibition', date: '', title: local('Overflow exhibition (test fixture)', '长正文展览（测试样例）'),
+      body: { root: { type: 'root', version: 1, direction: 'ltr', format: '', indent: 0, children: Array.from({ length: 12 }, (_, index) => ({
+        type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text: local(`Test paragraph ${index + 1}: Exhibition body text demonstrates eight-line expansion.`, `测试段落 ${index + 1}：用于验证完整正文默认八行与展开行为。`), format: 0, detail: 0, mode: 'normal', style: '' }],
+      })) } },
+      images: [image('exhibition', 'Test poster'), image('gallery', 'Test view 1'), image('museum', 'Test view 2')],
+      related: ['landscape-study'],
+    })
+  }
   return {
     entries,
     featured: 'circle',
