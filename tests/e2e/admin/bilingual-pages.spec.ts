@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import sharp from 'sharp'
 import { test } from './archive-fixtures'
 
 async function signIn(page: Page) {
@@ -86,3 +87,57 @@ for (const width of [320, 390]) {
     expect(second!.y).toBeGreaterThan(first!.y)
   })
 }
+
+test('keeps English that someone else changed while the form was open, and says when it would be overwritten', async ({ cms, page }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  const id = await cms.create('articles', { title: '并发中文', _other_title: 'Race A', summary: '摘要' }, '?draft=true&locale=zh')
+  const saved = () => page.request.get(`/api/articles/${id}?locale=all&draft=true&depth=0`).then((response) => response.json())
+  await page.goto(`/admin/collections/articles/${id}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  await cms.update(`/api/articles/${id}?locale=en&draft=true`, { title: 'Race B' })
+  await page.locator('#field-title').fill('并发中文改')
+  await page.getByRole('button', { name: /Save Draft|保存草稿/ }).click()
+  await expect(page.locator('#field-_other_title')).toHaveValue('Race B')
+  expect((await saved()).title).toMatchObject({ zh: '并发中文改', en: 'Race B' })
+
+  // Now the English itself is edited from a page that no longer shows the latest.
+  await page.reload()
+  await page.waitForLoadState('networkidle')
+  await cms.update(`/api/articles/${id}?locale=en&draft=true`, { title: 'Race C' })
+  await page.locator('#field-_other_title').fill('Race D')
+  await page.getByRole('button', { name: /Save Draft|保存草稿/ }).click()
+  await expect(page.getByText(/changed by someone else|被别人改过/)).toBeVisible()
+  expect((await saved()).title.en).toBe('Race C')
+})
+
+test('saves an old image and an old term that have no English text, changing only the Chinese', async ({ cms, page }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  // Written in Chinese only, as the older records were.
+  const buffer = await sharp({ create: { width: 64, height: 40, channels: 3, background: '#7a6d58' } }).webp().toBuffer()
+  const uploaded = await cms.request.post('/api/media?locale=zh', {
+    headers: cms.headers,
+    multipart: { file: { name: 'no-english-plate.webp', mimeType: 'image/webp', buffer }, _payload: JSON.stringify({ alt: '没有英文的图', credit: '旧署名', copyright: '旧署名' }) },
+  })
+  expect(uploaded.ok(), await uploaded.text()).toBeTruthy()
+  const image = (await uploaded.json()).doc.id as number
+  const term = await cms.create('taxonomyTerms', { kind: 'genre', slug: 'no-english-term', name: '没有英文的词条' }, '?locale=zh')
+  await page.goto(`/admin/collections/media/${image}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  await page.locator('#field-credit').fill('新的署名')
+  await page.getByRole('button', { name: /^(保存并公开|Save and make public)$/ }).click()
+  await expect(page.getByText(/更新成功|Updated successfully/)).toBeVisible()
+  const media = await (await page.request.get(`/api/media/${image}?locale=all&depth=0`)).json()
+  expect(media.credit).toBe('新的署名')
+  expect(media.alt.en ?? null).toBeNull()
+
+  await page.goto(`/admin/collections/taxonomyTerms/${term}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  await page.locator('#field-name').fill('改过的词条')
+  await page.getByRole('button', { name: /^(保存并公开|Save and make public)$/ }).click()
+  await expect(page.getByText(/更新成功|Updated successfully/)).toBeVisible()
+  const saved = await (await page.request.get(`/api/taxonomyTerms/${term}?locale=all&depth=0`)).json()
+  expect(saved.name.zh).toBe('改过的词条')
+  expect(saved.name.en ?? null).toBeNull()
+})

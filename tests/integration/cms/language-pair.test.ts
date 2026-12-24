@@ -6,6 +6,8 @@ import { getPayloadClient } from '../../../src/lib/payload/server'
 let cms: Payload
 // What the edit form sends for the English text next to each Chinese field.
 const other = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([name, value]) => [`_other_${name}`, value]))
+// What the form also sends: the English text as it was when the page opened.
+const opened = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([name, value]) => [`_base_${name}`, value]))
 beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
@@ -227,5 +229,66 @@ describe('pages without drafts, where a save is public at once', () => {
     expect((await cms.findGlobal({ slug: 'homePage', locale: 'en', draft: false, depth: 0 })).introduction ?? null).toBeNull()
     await cms.updateGlobal({ slug: 'homePage', locale: 'zh', data: { introduction: '中文简介', _status: 'published', ...other({ introduction: 'English introduction' }) } as never })
     expect((await cms.findGlobal({ slug: 'homePage', locale: 'en', draft: false, depth: 0 })).introduction).toBe('English introduction')
+  })
+})
+
+describe('two editors at once, and records that have no English yet', () => {
+  const english = async (id: number | string) => ((await draftOf(id)) as unknown as { title: Record<string, string> }).title.en
+
+  it('does not write the English text back when only the Chinese changed', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { slug: 'two-editors-1', title: '甲', ...other({ title: 'A' }) } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'en', draft: true, data: { title: 'B' } })
+    // The form was opened while the English was A and still carries it.
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '乙', ...other({ title: 'A' }), ...opened({ title: 'A' }) } as never })
+    expect(await english(created.id)).toBe('B')
+    expect((await draftOf(created.id) as unknown as { title: Record<string, string> }).title.zh).toBe('乙')
+  })
+
+  it('refuses to overwrite English that someone else changed, and keeps nothing of the save', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { slug: 'two-editors-2', title: '甲', ...other({ title: 'A' }) } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'en', draft: true, data: { title: 'B' } })
+    const attempt = cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '乙', ...other({ title: 'C' }), ...opened({ title: 'A' }) } as never })
+    await expect(attempt).rejects.toMatchObject({ status: 409, message: expect.stringContaining('someone else') })
+    expect(await english(created.id)).toBe('B')
+    expect((await draftOf(created.id) as unknown as { title: Record<string, string> }).title.zh).toBe('甲')
+  })
+
+  it('saves an English change when the English is still as the page found it', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { slug: 'two-editors-3', title: '甲', ...other({ title: 'A' }) } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...other({ title: 'C' }), ...opened({ title: 'A' }) } as never })
+    expect(await english(created.id)).toBe('C')
+  })
+
+  it('answers with the English that is saved, not the stale copy the form sent', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { slug: 'two-editors-4', title: '甲', ...other({ title: 'A' }) } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'en', draft: true, data: { title: 'B' } })
+    const answer = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '乙', ...other({ title: 'A' }), ...opened({ title: 'A' }) } as never })
+    expect((answer as unknown as Record<string, unknown>)._other_title).toBe('B')
+  })
+
+  const plate = async (name: string) => sharp({ create: { width: 20, height: 20, channels: 3, background: '#555' } }).png().toBuffer().then((data) => ({ data, mimetype: 'image/png', name, size: data.length }))
+
+  it('saves an image that has no English text when only the Chinese credit changes', async () => {
+    const created = await cms.create({ collection: 'media', locale: 'zh', data: { alt: '旧图', credit: 'Old', copyright: 'Old' }, file: await plate('old-media.png') })
+    const answer = await cms.update({
+      collection: 'media', id: created.id, locale: 'zh',
+      data: { credit: '新署名', ...other({ alt: null, caption: null }), ...opened({ alt: null, caption: null }) } as never,
+    })
+    expect(answer.credit).toBe('新署名')
+    const saved = await cms.findByID({ collection: 'media', id: created.id, locale: 'all', depth: 0 }) as unknown as { alt: Record<string, string | null> }
+    expect(saved.alt.en ?? null).toBeNull()
+  })
+
+  it('still requires the English text when it is written on purpose and left empty on a new image', async () => {
+    const attempt = cms.create({ collection: 'media', locale: 'zh', data: { alt: '新图', credit: 'X', copyright: 'X', ...other({ alt: '' }) } as never, file: await plate('new-media.png') })
+    await expect(attempt).rejects.toMatchObject({ data: { errors: [{ path: '_other_alt' }] } })
+  })
+
+  it('saves a taxonomy term that has no English name when only the Chinese changes', async () => {
+    const term = await cms.create({ collection: 'taxonomyTerms', locale: 'zh', data: { kind: 'genre', slug: 'pair-old-genre', name: '旧题材' } })
+    const answer = await cms.update({ collection: 'taxonomyTerms', id: term.id, locale: 'zh', data: { name: '新题材', ...other({ name: null }), ...opened({ name: null }) } as never })
+    expect(answer.name).toBe('新题材')
+    const saved = await cms.findByID({ collection: 'taxonomyTerms', id: term.id, locale: 'all', depth: 0 }) as unknown as { name: Record<string, string | null> }
+    expect(saved.name.en ?? null).toBeNull()
   })
 })
