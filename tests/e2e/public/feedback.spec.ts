@@ -38,7 +38,7 @@ test('pins navigation and pagination, applies filters immediately and zooms artw
   const mark = await wordmark.boundingBox()
   const lang = await language.boundingBox()
   expect(Math.abs((mark!.x + mark!.width) - (lang!.x + lang!.width))).toBeLessThan(2)
-  await expect(header.getByRole('link', { name: 'About', exact: true })).toHaveCSS('color', 'rgb(108, 108, 108)')
+  await expect(header.getByRole('link', { name: 'About', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
   await expect(page.getByRole('contentinfo')).toHaveCount(0)
   const pagination = page.getByRole('navigation', { name: 'Pagination' })
   const before = await pagination.boundingBox()

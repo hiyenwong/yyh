@@ -21,11 +21,11 @@ Design: repository desgin/modao_file (existing version).
 | HIY-43 | P11-1 | 「缺少前缀和其他信息，参考墨刀设计稿」 | timeline/detail pages, archive adapter, Editorial collection; CMS integration + editorial E2E |
 | HIY-43 | P12-1 | 「“NEWS”和“literature”页面做法可以保持一致」 | timeline/detail pages, archive adapter, Editorial collection; CMS integration + editorial E2E |
 | HIY-43 | P13-1 | 「“NEWS”详情页和“literature”详情页保持一致」 | timeline/detail pages, archive adapter, Editorial collection; CMS integration + editorial E2E |
-| HIY-44 | P1-1 | 「所有未选中状态色号#6C6C6C」 | shell styles, locale layout, ViewerNav; shell/feedback E2E (contrast unresolved) |
-| HIY-44 | P1-2 | 「所有“搜索按钮+中文按钮”最右边和“ARCHIVE”的“E”对齐」 | shell styles, locale layout, ViewerNav; shell/feedback E2E (contrast unresolved) |
-| HIY-44 | P1-3 | 「所有存在导航栏的页面，导航栏横线以上置顶固定，不随着上下滑动而滑动」 | shell styles, locale layout, ViewerNav; shell/feedback E2E (contrast unresolved) |
-| HIY-44 | P2-4 | 「所有页面删除此部分」 | shell styles, locale layout, ViewerNav; shell/feedback E2E (contrast unresolved) |
-| HIY-44 | P7-1 | 「所有页面有“关闭”按钮的，保持在页面置顶固定，不随着上下滑动而滑动」 | shell styles, locale layout, ViewerNav; shell/feedback E2E (contrast unresolved) |
+| HIY-44 | P1-1 | 「所有未选中状态色号#6C6C6C」 | shell styles, locale layout, ViewerNav; shell/feedback E2E (owner replaced #6C6C6C with #606060 for AA contrast, per design director review and owner approval) |
+| HIY-44 | P1-2 | 「所有“搜索按钮+中文按钮”最右边和“ARCHIVE”的“E”对齐」 | shell styles, locale layout, ViewerNav; shell/feedback E2E (owner replaced #6C6C6C with #606060 for AA contrast, per design director review and owner approval) |
+| HIY-44 | P1-3 | 「所有存在导航栏的页面，导航栏横线以上置顶固定，不随着上下滑动而滑动」 | shell styles, locale layout, ViewerNav; shell/feedback E2E (owner replaced #6C6C6C with #606060 for AA contrast, per design director review and owner approval) |
+| HIY-44 | P2-4 | 「所有页面删除此部分」 | shell styles, locale layout, ViewerNav; shell/feedback E2E (owner replaced #6C6C6C with #606060 for AA contrast, per design director review and owner approval) |
+| HIY-44 | P7-1 | 「所有页面有“关闭”按钮的，保持在页面置顶固定，不随着上下滑动而滑动」 | shell styles, locale layout, ViewerNav; shell/feedback E2E (owner replaced #6C6C6C with #606060 for AA contrast, per design director review and owner approval) |
 | HIY-45 | P7-2 | 「缺少前缀，参考墨刀设计稿」 | detail page, ExpandableText, MediaRail, archive cards; editorial E2E + CMS integration |
 | HIY-45 | P7-3 | 「这里需要显示完整“正文”，默认显示8行文字，如有超出，点击“more”查看（参考墨刀设计稿）」 | detail page, ExpandableText, MediaRail, archive cards; editorial E2E + CMS integration |
 | HIY-45 | P7-4 | 「展览现场图只在这里展示，“自动轮播”的形式（参考墨刀设计稿）」 | detail page, ExpandableText, MediaRail, archive cards; editorial E2E + CMS integration |

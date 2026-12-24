@@ -36,10 +36,10 @@ CMS validation uses a separate SQLite database created and removed by the integr
 - Playwright screenshots: `test-results/public/feedback-viewer.png`, `test-results/public/feedback-about.png`. Accessibility failure snapshots are in each `test-results/public/accessibility-*/error-context.md`.
 - Orca interactive browser use was unavailable (`browser_use_disabled`); no settings were changed. Visual evidence was captured by the existing Playwright test harness.
 
-## Unresolved design acceptance
+## Inactive navigation colour decision
 
-P1-1 explicitly requires foreground `#6C6C6C`; the existing canvas is `#DDDDD5`. Relative-luminance contrast is **3.845:1**, below the 4.5:1 AA requirement for normal text. Navigation is normal weight (400), with `clamp(.75rem, 1.35vw, 1.3rem)` sizing: 12px at 320px width and 19.44px at 1440px width. The shared header affects every public page where navigation is displayed; detail/viewer pages hide it.
+P1-1 specified foreground `#6C6C6C` on the `#DDDDD5` canvas, which is only **3.845:1** relative-luminance contrast, below the 4.5:1 AA requirement for normal text. The owner decided to replace the annotated `#6C6C6C` with `#606060` (rgb 96,96,96; **4.605:1** on `#DDDDD5`), based on the design director's review and the owner's approval. `#606060` is used only for the inactive header navigation, search icon and language link (`.navigation a` in `shell.module.css`, the single definition); hover and selected stay `#111111`. Filter labels, decade/catalogue-year inactive items and the `#54544E` caption text are unchanged, and `#606060` is not used on the `#CCCCCC` timeline background. The axe assertions are unchanged and not relaxed.
 
-The existing, unchanged axe test fails on the English and Chinese homepages in all three browsers for the inactive navigation and language links. It stops at the homepage on this failure; this is not evidence of a complete axe audit of subsequent pages. Separate layout coverage continues across the changed pages. The coordinator explicitly required retaining both the specified color and the original axe checks, and prohibited changing size/background or masking the failure. P1-1 is implemented to the requested color; accessibility acceptance remains open. No claim of all checks passing or full acceptance is made.
+Before this decision the unchanged axe test failed on the English and Chinese pages in all three browsers for the inactive navigation and language links. Re-check results after the colour change are recorded in the PR description.
 
 Other limitations: existing MoDao export version needs stakeholder confirmation; missing CMS content remains empty or explicitly undated; final visual acceptance belongs to HIY-47. No Linear issue is automatically marked complete.
