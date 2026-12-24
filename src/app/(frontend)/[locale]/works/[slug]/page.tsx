@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { assertLocale } from '../../../../../i18n/locale'
 import { getArchive } from '../../../../../lib/content/archive'
 import { listWorks, queryString, type SearchParams } from '../../../../../lib/content/queries'
-import { WorkImage } from '../../../../../components/archive/ArchiveCard'
+import { ZoomImage } from '../../../../../components/archive/ZoomImage'
 import { ViewerNav } from '../../../../../components/archive/ViewerNav'
 import styles from '../../../../../components/archive/archive.module.css'
 
@@ -39,7 +39,7 @@ export default async function Viewer({ params, searchParams }: {
       <EntryJsonLd entry={work} />
       <ViewerNav previous={destination(-1)} next={destination(1)} close={root + query} zh={locale === 'zh'} />
       <div className={styles.viewerImage}>
-        {work.images[0] && <WorkImage image={work.images[0]} priority sizes="(max-width: 760px) 92vw, 60vw" />}
+        {work.images[0] && <ZoomImage image={work.images[0]} zh={locale === 'zh'} />}
       </div>
       <div className={styles.viewerFacts}>
       <h1>{work.title}</h1>

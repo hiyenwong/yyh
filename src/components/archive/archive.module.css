@@ -187,3 +187,11 @@
 .catalogueYears a { display: inline-block; border: 1px solid #d0d0cc; border-radius: .3rem; padding: .17rem .35rem; margin: .15rem .25rem .15rem 0; text-decoration: none; }
 .catalogueYears a[aria-current] { background: var(--ink); color: white; }
 .catalogue .artCard { aspect-ratio: .94; }
+
+.catalogue { padding-bottom: 4rem; }
+.catalogue .pagination { position: fixed; bottom: 0; inset-inline: clamp(1rem, 3.125vw, 4rem); z-index: 4; background: var(--canvas); margin: 0; }
+.viewerFacts :is(h1,p) { color: var(--ink); }
+.zoomImage { position: relative; width: 100%; }
+.zoomViewport { overflow: auto; display: grid; place-items: center; height: 75svh; }
+.zoomControls { position: absolute; bottom: 0; right: 0; display: flex; align-items: center; gap: .5rem; background: var(--canvas); z-index: 2; }
+.zoomControls button { min-width: 44px; min-height: 44px; font: inherit; cursor: pointer; }

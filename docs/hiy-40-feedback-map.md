@@ -36,9 +36,3 @@ Design: repository desgin/modao_file (existing version).
 | HIY-46 | P2-3 | 「按照墨刀设计稿修改，横线以下置顶固定在页面下方，不随上下滑动而滑动」 | Pending |
 | HIY-46 | P3-1 | 「作品信息一个颜色」 | Pending |
 | HIY-46 | P3-2 | 「增加放大缩小按钮」 | Pending |
-| HIY-47 | P1-1 | - [ ] F1 全局壳层（HIY-44）：P1-1、P1-2、P1-3、P2-4、P7-1 | Pending |
-| HIY-47 | P2-1 | - [ ] F2 作品列表与作品详情页（HIY-46）：P2-1、P2-2、P2-3、P3-1、P3-2 | Pending |
-| HIY-47 | P4-1 | - [ ] F3 生平时间轴框架与内部 Works 视图（HIY-42）：P4-1、P4-2、P4-3、P14-1、P14-2 | Pending |
-| HIY-47 | P7-2 | - [ ] F4 展览详情页（HIY-45）：P7-2、P7-3、P7-4、P7-5、P7-6 | Pending |
-| HIY-47 | P8-1 | - [ ] F5 文献、新闻与出版物（HIY-43）：P8-1、P9-1、P9-2、P10-1、P11-1、P12-1、P13-1 | Pending |
-| HIY-47 | P15-1 | - [ ] F6 About 关于页（HIY-41）：P15-1、P15-2、P15-3、P15-4 | Pending |
