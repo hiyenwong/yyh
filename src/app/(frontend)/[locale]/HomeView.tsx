@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { WorkImage } from '../../../components/archive/WorkImage'
 import type { Locale } from '../../../i18n/locale'
-import { belongsToGroup, exhibitionSlots, homeGenres, homeLimits, homeWorkGroups, literatureSlots, workSlots, type HomeWorkGroup } from '../../../lib/content/home'
+import { belongsToGroup, exhibitionSlots, homeGenres, homeLimits, literatureSlots, workSlots, type HomeWorkGroup } from '../../../lib/content/home'
 import { entryHref, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from '../../../lib/content/types'
 import styles from './home.module.css'
 
@@ -52,13 +52,11 @@ export function HomeView({ archive, locale }: { archive: Archive; locale: Locale
   const works = archive.entries.filter((entry) => entry.type === 'artwork')
   const featured = works.find(({ slug }) => slug === archive.featured) ?? works[0]
   const intro = archive.homeIntro ?? archive.intro
-  const isCurated = homeWorkGroups.some((group) => selection(works, archive.homeWorks?.[group]).length)
-  const groupWorks = (group: HomeWorkGroup) => isCurated
-    ? selection(works, archive.homeWorks?.[group])
+  const groupWorks = (group: HomeWorkGroup) => archive.homeWorks
+    ? selection(works, archive.homeWorks[group])
     : works.filter((entry) => belongsToGroup(entry.genre ?? [], group))
   const exhibitions = archive.entries.filter((entry) => entry.type === 'exhibition')
-  const featuredExhibitions = selection(exhibitions, archive.featuredExhibitions)
-  const shownExhibitions = featuredExhibitions.length ? featuredExhibitions : exhibitions
+  const shownExhibitions = archive.featuredExhibitions ? selection(exhibitions, archive.featuredExhibitions) : exhibitions
   const quotes = archive.featuredQuotes ?? []
   const [firstQuote, secondQuote] = quotes
   const [leadExhibition] = shownExhibitions

@@ -44,6 +44,16 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
   if (gaps.length) {
     payload.logger.warn(`Artworks whose Chinese page showed the English summary and now shows none: ${gaps.map(({ slug }) => slug).join(', ')}`)
   }
+  // Rich text can be stored without any words in it. Only a missing Chinese body borrowed the English one.
+  const bodyGaps = await db.all<{ slug: string }>(sql`SELECT a."slug" AS "slug" FROM \`artworks\` a
+    JOIN \`artworks_locales\` en ON en."_parent_id" = a."id" AND en."_locale" = 'en'
+    LEFT JOIN \`artworks_locales\` zh ON zh."_parent_id" = a."id" AND zh."_locale" = 'zh'
+    WHERE a."_status" = 'published' AND zh."body" IS NULL
+    AND EXISTS (SELECT 1 FROM json_tree(CASE WHEN json_valid(en."body") THEN en."body" END) node WHERE (node.key = 'text' AND TRIM(node.value) <> '')
+      OR (node.key = 'type' AND node.value NOT IN ('root', 'paragraph', 'heading', 'quote', 'list', 'listitem', 'link', 'autolink', 'text', 'linebreak', 'tab')));`)
+  if (bodyGaps.length) {
+    payload.logger.warn(`Artworks whose Chinese page showed the English body and now shows none: ${bodyGaps.map(({ slug }) => slug).join(', ')}`)
+  }
 
   await db.run(sql`DROP INDEX \`artworks__status_idx\`;`)
   await db.run(sql`ALTER TABLE \`artworks\` DROP COLUMN \`_status\`;`)

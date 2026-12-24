@@ -46,6 +46,12 @@ function selectedSlugs(published: { id: number; slug: string }[], selected: Sele
   return (selected ?? []).flatMap((value) => byId.get(typeof value === 'number' ? value : value.id) ?? [])
 }
 
+// The page fills a section by itself only when the editor selected nothing for it. A selection that
+// is not public in this language stays an empty list, so nothing else takes its place.
+function hasSelection(...lists: Selected[]): boolean {
+  return lists.some((list) => Boolean(list?.length))
+}
+
 function compact(values: (string | null | undefined)[]): string[] {
   return values.filter((value): value is string => Boolean(value))
 }
@@ -125,14 +131,15 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
     terms: { genre: terms('genre'), medium: terms('medium'), support: terms('support') },
     intro: home.introduction ?? undefined,
     featured: selectedSlugs(works.docs, home.featuredArtwork ? [home.featuredArtwork] : [])[0],
-    homeWorks: {
+    homeWorks: hasSelection(...Object.values(homeWorkFields).map((field) => home[field])) ? {
       figure: selectedSlugs(works.docs, home[homeWorkFields.figure]),
       abstract: selectedSlugs(works.docs, home[homeWorkFields.abstract]),
       landscape: selectedSlugs(works.docs, home[homeWorkFields.landscape]),
       other: selectedSlugs(works.docs, home[homeWorkFields.other]),
-    },
+    } : undefined,
     featuredPortrait: images(home.featuredPortrait)[0],
-    featuredExhibitions: selectedSlugs(exhibitions.docs, home.featuredExhibitions),
+    featuredExhibitions: hasSelection(home.featuredExhibitions)
+      ? selectedSlugs(exhibitions.docs, home.featuredExhibitions) : undefined,
     featuredQuotes: selectedQuotes(quotes.docs, home.quotes, locale),
     aboutTitle: about.title ?? undefined, biography: about.biography, portrait: images(about.portrait)[0],
     aboutPhotos: images(...(about.photos ?? [])), studioLogo: images(home.studioLogo)[0], quote: about.quote ?? undefined,

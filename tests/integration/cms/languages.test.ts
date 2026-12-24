@@ -244,7 +244,9 @@ it('lets the home page use a work published in one language and shows it only th
   await publish(id, 'zh')
   await cms.updateGlobal({ slug: 'homePage', data: { featuredArtwork: id, otherWorks: [id], _status: 'published' } })
   expect((await getArchive('zh'))).toMatchObject({ featured: 'home-solo', homeWorks: { other: ['home-solo'] } })
+  // Selected but not public here: the group stays empty, which differs from nothing selected.
   expect((await getArchive('en'))).toMatchObject({ featured: undefined, homeWorks: { other: [] } })
+  expect((await getArchive('en')).featuredExhibitions).toBeUndefined()
   const article = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '文', summary: '摘要', slug: 'linked', relatedArtworks: [id] } })
   await cms.update({ collection: 'articles', id: article.id, locale: 'en', draft: true, data: { title: 'Text', summary: 'Summary' } })
   await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
