@@ -43,7 +43,7 @@ export const Exhibitions = bilingualCollection({
 }, [{ path: 'poster', label: adminLabel('poster', '海报') }, { path: 'startDate', label: adminLabel('start date', '开始日期') }])
 
 export const Articles = bilingualCollection({
-  slug: 'articles',
+  slug: 'articles', isPaired: true,
   labels: { singular: adminLabel('Article', '文章'), plural: adminLabel('Articles', '文章') },
   hooks: { beforeDelete: [protectReferences([{ collection: 'quotes', fields: ['sourceArticle'] }])] },
   fields: [

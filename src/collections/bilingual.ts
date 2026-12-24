@@ -7,8 +7,10 @@ import {
   prepareLanguageChange, publishedOnceField, readPublishedLanguage, rememberPublication, requireForPublication, setBaseLocale, statusField,
   type Requirement,
 } from '../fields/languages'
+import { languagePairs, refusePairedPublication, rememberPair, savePairedLanguage, setPairedSlug } from '../fields/language-pair'
 import { editorialFields, setSlug, slugField } from '../fields/publishing'
 import { adminLabel } from '../i18n/admin'
+import { asLanguage } from '../lib/content/languages'
 import { previewLink, type PreviewCollection } from '../lib/content/preview'
 
 // Payload's own suffix, " - Copy", is not a valid address.
@@ -19,20 +21,26 @@ const copiedSlugField = {
 type Config = Pick<CollectionConfig, 'labels' | 'fields'> & {
   slug: PreviewCollection
   defaultColumns?: string[]
+  // Shows Chinese and English next to each other, saved together as two drafts.
+  isPaired?: boolean
   hooks?: Pick<NonNullable<CollectionConfig['hooks']>, 'beforeValidate' | 'beforeChange' | 'beforeDelete'>
 }
 
 // Content whose Chinese and English are published separately. "required" lists what a language
 // needs before it can be published, besides its title.
-export function bilingualCollection({ slug, labels, fields, defaultColumns, hooks }: Config, required: Requirement[] = []): CollectionConfig {
+export function bilingualCollection({ slug, labels, fields, defaultColumns, hooks, isPaired = false }: Config, required: Requirement[] = []): CollectionConfig {
+  const pairing = { canPublishTogether: false }
+  // The form starts with the language it is opened in, as a record created through the API does.
+  const original = { ...baseLocaleField, defaultValue: ({ locale }: { locale?: string }) => asLanguage(locale) } as Field
+  const content = [...editorialFields.filter((field) => field !== slugField), isPaired ? original : baseLocaleField, statusField, publishedOnceField, ...fields]
   const requirements = [{ path: 'title', label: adminLabel('title', '标题') }, ...required]
   return {
     slug, labels,
     admin: {
       useAsTitle: 'title', preview: previewLink(slug), defaultColumns,
       components: { edit: {
-        beforeDocumentControls: ['/components/admin/LanguageStatus#LanguageStatus'],
-        PublishButton: '/components/admin/PublishLanguage#PublishLanguage',
+        beforeDocumentControls: ['/components/admin/LanguageStatus#LanguageStatus', ...(isPaired ? ['/components/admin/LanguagePair#LanguagePair'] : [])],
+        PublishButton: isPaired ? '/components/admin/PublishPair#PublishPair' : '/components/admin/PublishLanguage#PublishLanguage',
       } },
     },
     // Which text a visitor may receive depends on the status, so a query always reads it.
@@ -43,19 +51,17 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
       create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
     },
     hooks: {
-      beforeOperation: [limitVisitorQueries, rememberPublication],
-      beforeValidate: [setSlug, setBaseLocale, ...(hooks?.beforeValidate ?? [])],
-      beforeChange: [...(hooks?.beforeChange ?? []), requireForPublication(requirements), lockPublishedSlug, prepareLanguageChange],
-      afterChange: [finishLanguageChange],
+      beforeOperation: [limitVisitorQueries, rememberPublication, ...(isPaired ? [rememberPair] : [])],
+      beforeValidate: [...(isPaired ? [setPairedSlug] : []), setSlug, setBaseLocale, ...(hooks?.beforeValidate ?? [])],
+      beforeChange: [...(isPaired ? [refusePairedPublication(pairing)] : []), ...(hooks?.beforeChange ?? []), requireForPublication(requirements), lockPublishedSlug, prepareLanguageChange],
+      afterChange: [finishLanguageChange, ...(isPaired ? [savePairedLanguage(pairing)] : [])],
       beforeRead: [hideUnpublishedLanguages],
       beforeDelete: hooks?.beforeDelete,
       afterDelete: [forgetReview],
     },
     endpoints: languageEndpoints(slug, requirements),
     fields: [
-      ...editorialFields.filter((field) => field !== slugField),
-      baseLocaleField, statusField, publishedOnceField,
-      ...fields,
+      ...(isPaired ? languagePairs(content) : content),
       { type: 'collapsible', label: adminLabel('Advanced', '高级'), admin: { initCollapsed: true }, fields: [copiedSlugField] },
     ],
   }

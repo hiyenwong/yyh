@@ -352,8 +352,25 @@ export interface Exhibition {
 export interface Article {
   id: number;
   title: string;
+  _other_title?: string | null;
   summary?: string | null;
+  _other_summary?: string | null;
   body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _other_body?: {
     root: {
       type: string;
       children: {
@@ -375,7 +392,9 @@ export interface Article {
   publishedOnce?: string | null;
   type: 'literature' | 'news';
   author?: string | null;
+  _other_author?: string | null;
   source?: string | null;
+  _other_source?: string | null;
   publishedAt?: string | null;
   image?: (number | null) | Media;
   relatedArtworks?: (number | Artwork)[] | null;
@@ -403,7 +422,9 @@ export interface Quote {
    * Shown on the home page only in the languages filled in here.
    */
   text?: string | null;
+  _other_text?: string | null;
   author?: string | null;
+  _other_author?: string | null;
   /**
    * The quote links to this article once it is published.
    */
@@ -791,13 +812,18 @@ export interface ExhibitionsSelect<T extends boolean = true> {
  */
 export interface ArticlesSelect<T extends boolean = true> {
   title?: T;
+  _other_title?: T;
   summary?: T;
+  _other_summary?: T;
   body?: T;
+  _other_body?: T;
   baseLocale?: T;
   publishedOnce?: T;
   type?: T;
   author?: T;
+  _other_author?: T;
   source?: T;
+  _other_source?: T;
   publishedAt?: T;
   image?: T;
   relatedArtworks?: T;
@@ -820,7 +846,9 @@ export interface ArticlesSelect<T extends boolean = true> {
  */
 export interface QuotesSelect<T extends boolean = true> {
   text?: T;
+  _other_text?: T;
   author?: T;
+  _other_author?: T;
   sourceArticle?: T;
   sourceUrl?: T;
   updatedAt?: T;

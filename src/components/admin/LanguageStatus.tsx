@@ -11,7 +11,7 @@ export function languageName(ui: string, language: Language): string {
   return language === 'zh' ? adminMessage(ui, 'Chinese', '中文') : adminMessage(ui, 'English', '英文')
 }
 
-function describe(ui: string, { isPublished, hasChanges, missing }: Status['languages'][Language]): string {
+export function describe(ui: string, { isPublished, hasChanges, missing }: Status['languages'][Language]): string {
   const state = isPublished
     ? hasChanges ? adminMessage(ui, 'published, newer draft', '已发布，有新草稿') : adminMessage(ui, 'published', '已发布')
     : adminMessage(ui, 'not published', '未发布')

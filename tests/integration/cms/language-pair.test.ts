@@ -1,0 +1,162 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { Payload } from 'payload'
+import { getPayloadClient } from '../../../src/lib/payload/server'
+
+let cms: Payload
+// What the edit form sends for the English text next to each Chinese field.
+const other = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([name, value]) => [`_other_${name}`, value]))
+beforeAll(async () => {
+  cms = await getPayloadClient()
+  await cms.db.migrate()
+})
+afterAll(async () => { await cms?.destroy() })
+
+// The edit form submits the Chinese text as the document and the English text as "otherLanguage".
+const richText = (text: string) => ({
+  root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [
+    { type: 'paragraph', version: 1, direction: null, format: '', indent: 0, textFormat: 0, textStyle: '', children: [
+      { type: 'text', version: 1, detail: 0, format: 0, mode: 'normal', style: '', text },
+    ] },
+  ] },
+})
+
+const draftOf = (id: number | string) => cms.findByID({ collection: 'articles', id, locale: 'all', fallbackLocale: false, draft: true, depth: 0 })
+const versionCount = async (id: number | string) =>
+  (await cms.countVersions({ collection: 'articles', where: { parent: { equals: id } } })).totalDocs
+
+describe('articles edited in two languages at once', () => {
+  it('creates both drafts in one save, keeps Chinese as the original and builds the slug from the English title', async () => {
+    const created = await cms.create({
+      collection: 'articles', locale: 'zh', draft: true,
+      data: { title: '中文标题', summary: '中文摘要', ...other({ title: 'Pair Create Title', summary: 'English summary' }) },
+    })
+    const saved = await draftOf(created.id) as unknown as Record<string, Record<string, unknown>> & { slug: string; baseLocale: string }
+    expect(saved.title).toMatchObject({ zh: '中文标题', en: 'Pair Create Title' })
+    expect(saved.summary).toMatchObject({ zh: '中文摘要', en: 'English summary' })
+    expect(saved.baseLocale).toBe('zh')
+    expect(saved.slug).toBe('pair-create-title')
+  })
+
+  it('falls back to a random address only when neither title can make one', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '只有中文', ...other({}) } })
+    expect((await draftOf(created.id) as unknown as { slug: string }).slug).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('lets the editor choose English as the original language', async () => {
+    const created = await cms.create({
+      collection: 'articles', locale: 'zh', draft: true, data: { title: '译文', baseLocale: 'en', ...other({ title: 'Pair Original English' }) },
+    })
+    expect((await draftOf(created.id) as unknown as { baseLocale: string }).baseLocale).toBe('en')
+  })
+
+  it('returns the other language, drafts included, when the document is read for editing', async () => {
+    const created = await cms.create({
+      collection: 'articles', locale: 'zh', draft: true,
+      data: { title: '读取', author: '作者', ...other({ title: 'Pair Read', author: 'Author', body: richText('English body') }) },
+    })
+    const read = await cms.findByID({ collection: 'articles', id: created.id, locale: 'zh', draft: true, depth: 0, overrideAccess: false, user: await anyUser() })
+    expect(read).toMatchObject({ _other_title: 'Pair Read', _other_author: 'Author' })
+    expect(JSON.stringify((read as unknown as Record<string, unknown>)._other_body)).toContain('English body')
+  })
+
+  it('never exposes the other language to visitors through the editing field', async () => {
+    const created = await cms.create({
+      collection: 'articles', locale: 'zh', data: { title: '公开', summary: '摘要', ...other({ title: 'Pair Private', summary: 'Hidden' }), _status: 'draft' }, draft: true,
+    })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', data: { _status: 'published' } })
+    const visitor = await cms.findByID({ collection: 'articles', id: created.id, locale: 'zh', overrideAccess: false, depth: 0 })
+    expect(JSON.stringify(visitor)).not.toContain('Pair Private')
+  })
+
+  it('writes the other language only when it changed, so one save is one version', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '版本', ...other({ title: 'Pair Versions' }) } })
+    const before = await versionCount(created.id)
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '版本二', ...other({ title: 'Pair Versions' }) } })
+    expect(await versionCount(created.id)).toBe(before + 1)
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '版本二', ...other({ title: 'Pair Versions Two' }) } })
+    expect(await draftOf(created.id)).toMatchObject({ title: { zh: '版本二', en: 'Pair Versions Two' } })
+  })
+
+  it('answers with the saved other language, so the form is not reset to old text', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '回显', ...other({ title: 'Pair Echo' }) } })
+    const result = await cms.update({
+      collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '回显', ...other({ title: 'Pair Echo Changed' }) },
+    })
+    expect(result).toMatchObject({ _other_title: 'Pair Echo Changed' })
+  })
+
+  it('publishes one language and leaves the public text of the other, and its newer draft, as they were', async () => {
+    const created = await cms.create({
+      collection: 'articles', locale: 'zh', draft: true,
+      data: { title: '甲', summary: '甲摘要', ...other({ title: 'Pair Publish', summary: 'First' }) },
+    })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', data: { _status: 'published' } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'en', data: { _status: 'published' } })
+    await cms.update({
+      collection: 'articles', id: created.id, locale: 'zh', draft: true,
+      data: { title: '乙', summary: '乙摘要', ...other({ title: 'Pair Publish Two', summary: 'Second' }) },
+    })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', data: { _status: 'published' }, publishSpecificLocale: 'zh' })
+    const zh = await cms.findByID({ collection: 'articles', id: created.id, locale: 'zh', draft: false, overrideAccess: false, depth: 0 })
+    const en = await cms.findByID({ collection: 'articles', id: created.id, locale: 'en', draft: false, overrideAccess: false, depth: 0 })
+    expect([zh.title, en.title]).toEqual(['乙', 'Pair Publish'])
+    expect(await draftOf(created.id)).toMatchObject({ title: { zh: '乙', en: 'Pair Publish Two' } })
+  })
+
+  it('deletes an article that an editor opened, without the other language failing the answer', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '删除', ...other({ title: 'Pair Delete' }) } })
+    await expect(cms.delete({ collection: 'articles', id: created.id, user: await anyUser(), overrideAccess: false })).resolves.toBeTruthy()
+  })
+
+  it('refuses to publish together with the other language, which could not stay a draft', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '拒绝', summary: '摘要', ...other({ title: 'Pair Refuse' }) } })
+    await expect(cms.update({
+      collection: 'articles', id: created.id, locale: 'zh', data: { title: '拒绝', _status: 'published', ...other({ title: 'Pair Refuse Two' }) },
+    })).rejects.toThrow()
+  })
+
+  it('opens and saves an article that has only one language, with no English body or source', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', data: { title: '历史文章', summary: '只有中文摘要', slug: 'pair-legacy', _status: 'published' } as never })
+    const read = await cms.findByID({ collection: 'articles', id: created.id, locale: 'zh', draft: true, depth: 0, overrideAccess: false, user: await anyUser() })
+    expect(read).toMatchObject({ _other_title: null, _other_source: null })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '历史文章', source: '来源', ...other({}) } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { ...other({ title: 'Pair Legacy' }) } })
+    expect(await draftOf(created.id)).toMatchObject({ title: { zh: '历史文章', en: 'Pair Legacy' }, source: { zh: '来源' } })
+  })
+
+  it('does not let a missing English field block publishing Chinese', async () => {
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '只发中文', summary: '摘要', ...other({ title: '' }) } })
+    await expect(cms.update({ collection: 'articles', id: created.id, locale: 'zh', data: { _status: 'published' } })).resolves.toBeTruthy()
+    await expect(cms.update({ collection: 'articles', id: created.id, locale: 'en', data: { _status: 'published' } })).rejects.toThrow()
+  })
+})
+
+describe('quotes edited in two languages at once', () => {
+  it('accepts a quote written in only one of the two submitted languages', async () => {
+    const english = await cms.create({ collection: 'quotes', locale: 'zh', draft: true, data: { text: '', ...other({ text: 'Only English' }) } })
+    await expect(cms.update({ collection: 'quotes', id: english.id, locale: 'zh', data: { text: '', ...other({ text: 'Only English' }), _status: 'published' } })).resolves.toBeTruthy()
+    expect(await cms.findByID({ collection: 'quotes', id: english.id, locale: 'en', depth: 0 })).toMatchObject({ text: 'Only English' })
+  })
+
+  it('still refuses to publish a quote with no text in either language', async () => {
+    const empty = await cms.create({ collection: 'quotes', locale: 'zh', draft: true, data: { author: '作者', ...other({ author: 'Author' }) } })
+    await expect(cms.update({ collection: 'quotes', id: empty.id, locale: 'zh', data: { text: ' ', ...other({ text: '  ' }), _status: 'published' } })).rejects.toThrow()
+  })
+
+  it('answers a new quote with no text at all with a message about the quote, not "not found"', async () => {
+    await expect(cms.create({ collection: 'quotes', locale: 'zh', data: { _status: 'published' } as never })).rejects.toMatchObject({ name: 'ValidationError' })
+  })
+
+  it('publishes both languages of a quote with one save', async () => {
+    const both = await cms.create({ collection: 'quotes', locale: 'zh', data: { text: '中文金句', ...other({ text: 'English quote' }), _status: 'published' } })
+    expect(await cms.findByID({ collection: 'quotes', id: both.id, locale: 'en', depth: 0 })).toMatchObject({ text: 'English quote' })
+    expect(await cms.findByID({ collection: 'quotes', id: both.id, locale: 'zh', depth: 0 })).toMatchObject({ text: '中文金句' })
+  })
+})
+
+async function anyUser() {
+  const found = await cms.find({ collection: 'users', limit: 1 })
+  const user = found.docs[0]
+    ?? await cms.create({ collection: 'users', data: { email: 'pair@example.test', password: 'long-enough-password', role: 'editor' } })
+  return { ...user, collection: 'users' as const }
+}

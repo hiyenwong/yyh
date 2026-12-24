@@ -1,0 +1,77 @@
+/* The Chinese field and its English copy sit in one row. The row, not the screen, decides when
+   they stack: text and text areas need 600px, an editor with its toolbar needs 840px. */
+.layout { display: none; }
+
+:global(.language-pair) {
+  container-type: inline-size;
+  container-name: language-pair;
+}
+
+/* Payload stacks a row on any screen under 1024px. A row of this kind decides from its own width instead. */
+:global(.language-pair .row__fields > *) {
+  min-width: 0;
+}
+
+/* The suffix Payload adds to a localized label names only the Chinese field. Both labels already name their language. */
+:global(.language-pair .field-label .localized) {
+  display: none;
+}
+
+@container language-pair (max-width: 599px) {
+  :global(.language-pair .row__fields) {
+    display: block;
+    margin-inline: 0;
+  }
+
+  :global(.language-pair .row__fields > *) {
+    margin-inline: 0;
+    margin-bottom: var(--base);
+  }
+}
+
+@container language-pair (min-width: 600px) {
+  :global(.language-pair:not(.language-pair--rich) .row__fields) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    margin-inline: calc(var(--base) / -4);
+  }
+
+  :global(.language-pair:not(.language-pair--rich) .row__fields > *) {
+    flex: 0 1 calc(50% - var(--base) * 0.5);
+    margin-inline: calc(var(--base) / 4);
+  }
+}
+
+@container language-pair (max-width: 839px) {
+  :global(.language-pair--rich .row__fields) {
+    display: block;
+    margin-inline: 0;
+  }
+
+  :global(.language-pair--rich .row__fields > *) {
+    margin-inline: 0;
+    margin-bottom: var(--base);
+  }
+}
+
+@container language-pair (min-width: 840px) {
+  :global(.language-pair--rich .row__fields) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    margin-inline: calc(var(--base) / -4);
+  }
+
+  :global(.language-pair--rich .row__fields > *) {
+    flex: 0 1 calc(50% - var(--base) * 0.5);
+    margin-inline: calc(var(--base) / 4);
+  }
+}
+
+/* There is no content language to choose on a page that shows both. */
+:global(.doc-controls__controls .localizer),
+:global(.app-header__localizer),
+:global(.localizer) {
+  display: none;
+}

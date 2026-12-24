@@ -127,13 +127,20 @@ test('publishes the other types of content one language at a time', async ({ cms
     await expect(page.getByRole('listitem').filter({ hasText: `中文 ${missing}` })).toBeVisible()
     if (missing !== '未发布') {
       await page.locator('#action-save').click()
-      await page.getByRole('dialog').getByRole('button', { name: '发布中文' }).click()
-      await expect(page.getByText(/^发布前请(添加|填写)/).first()).toBeVisible()
+      if (collection === 'articles') {
+        // Chinese cannot be chosen while it lacks what it needs.
+        await expect(page.getByRole('dialog').getByRole('checkbox', { name: /^中文/ })).toBeDisabled()
+        await page.getByRole('dialog').getByRole('button', { name: '取消' }).click()
+      } else {
+        await page.getByRole('dialog').getByRole('button', { name: '发布中文' }).click()
+        await expect(page.getByText(/^发布前请(添加|填写)/).first()).toBeVisible()
+      }
     }
     await page.screenshot({ path: `test-results/languages-${collection}.png` })
     await cms.update(`/api/${collection}/${id}?locale=zh&draft=true`, data)
     await page.goto(address)
     await page.locator('#action-save').click()
+    if (collection === 'articles') await page.getByRole('dialog').getByRole('checkbox', { name: /^中文/ }).check()
     await page.getByRole('dialog').getByRole('button', { name: '发布中文' }).click()
     await expect(page.getByRole('listitem').filter({ hasText: '中文 已发布' })).toBeVisible()
     expect((await request.get(`/api/${collection}/${id}?locale=zh`)).status(), collection).toBe(200)
