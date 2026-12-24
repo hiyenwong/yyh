@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
 
 test('publishing makes bilingual catalogue content visible without exposing the next draft', async ({ page, request, baseURL }) => {
-  const headers = { Origin: baseURL ?? 'http://127.0.0.1:3101' }
+  const headers = { Origin: String(baseURL) }
   const login = await request.post('/api/users/login', {
     data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
   })

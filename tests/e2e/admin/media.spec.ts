@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
 
-test('an editor uploads a work and the CMS generates an image size', async ({ request }) => {
+test('an editor uploads a work and the CMS generates an image size', async ({ baseURL, request }) => {
   const login = await request.post('/api/users/login', {
     data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
   })
@@ -9,7 +9,7 @@ test('an editor uploads a work and the CMS generates an image size', async ({ re
   const buffer = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#68665c' } })
     .png().toBuffer()
   const response = await request.post('/api/media', {
-    headers: { Origin: 'http://127.0.0.1:3101' },
+    headers: { Origin: String(baseURL) },
     multipart: {
       file: { name: 'gallery-art.png', mimeType: 'image/png', buffer },
       _payload: JSON.stringify({ alt: 'Gallery artwork', credit: 'Studio', copyright: 'Artist estate' }),
