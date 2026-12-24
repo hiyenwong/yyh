@@ -58,6 +58,12 @@ export function prototypeArchive(locale: Locale, { includeTestExamples = true }:
     {
       type: 'exhibition', slug: 'early-experience-and-last-style', title: exhibition, date: '2025-03-14',
       details: [local('Shenzhen Art Museum', '深圳美术馆'), local('Liu Ding and Carol Yinghua Lu', '刘鼎、卢迎华'), '2025-07-10'],
+      // Labelled like the CMS entries, so curators and dates are not shown as the venue.
+      metadata: [
+        { label: local('Curators', '策展人'), value: local('Liu Ding and Carol Yinghua Lu', '刘鼎、卢迎华') },
+        { label: local('Dates', '日期'), value: '2025-03-14 – 2025-07-10' },
+        { label: local('Venue', '场馆'), value: local('Shenzhen Art Museum, Shenzhen, China', '深圳美术馆，中国深圳') },
+      ],
       location: [local('Shenzhen Art Museum', '深圳美术馆'), local('Shenzhen, China', '中国深圳')],
       summary: local(
         'The exhibition follows the relationship between Yu Youhan’s early experiments and the visual language of his later work.',

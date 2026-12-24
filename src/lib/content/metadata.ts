@@ -11,6 +11,14 @@ export function siteBasePath(): string {
   return pathname === '/' ? '' : pathname.replace(/\/+$/, '')
 }
 
+/** Title for pages that do not exist; every document needs a non-empty title. */
+export function notFoundMetadata(locale: Locale): Metadata {
+  return {
+    title: `${locale === 'zh' ? '页面未找到' : 'Page not found'} | ${locale === 'zh' ? '余友涵档案' : 'Yu Youhan Archive'}`,
+    robots: { index: false },
+  }
+}
+
 export function pageMetadata(locale: Locale, path: string, title: string, description?: string, entry?: ArchiveEntry, published: readonly Locale[] = ['en', 'zh']): Metadata {
   const origin = siteOrigin()
   const basePath = siteBasePath()

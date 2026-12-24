@@ -1,4 +1,4 @@
-import { pageMetadata } from '../../../../../lib/content/metadata'
+import { notFoundMetadata, pageMetadata } from '../../../../../lib/content/metadata'
 import { EntryJsonLd } from '../../../../../components/archive/EntryJsonLd'
 import { notFound } from 'next/navigation'
 import { assertLocale } from '../../../../../i18n/locale'
@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const locale = assertLocale(rawLocale)
   const archive = await getArchive(locale)
   const entry = archive.entries.find((item) => item.type === 'artwork' && item.slug === slug)
-  if (!entry) return {}
+  if (!entry) return notFoundMetadata(locale)
   return pageMetadata(locale, `/works/${slug}`, entry.title, entry.summary, entry, await entryLanguages(entry))
 }
 

@@ -6,7 +6,7 @@ import styles from '../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../i18n/locale'
 import { getArchive } from '../../../../lib/content/archive'
 import { entryTypes, queryString, timelineEntries, timelineTypes, values, type SearchParams } from '../../../../lib/content/queries'
-import type { ArchiveEntry } from '../../../../lib/content/types'
+import { entryHref, type ArchiveEntry } from '../../../../lib/content/types'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const locale = assertLocale((await params).locale)
@@ -37,6 +37,8 @@ export default async function Timeline({ params, searchParams }: {
     rows.set(year, row)
   }
   const route = `/${locale}/timeline`
+  // Lets a detail page close back to this exact filtered view.
+  const backQuery = queryString(state, { expanded: undefined }).slice(1)
   return <section data-archive-page="timeline" className={styles.history}>
     <h1 className="sr-only">{zh ? '年表' : 'Timeline'}</h1>
     <div className={styles.historyFilters}>
@@ -84,7 +86,8 @@ export default async function Timeline({ params, searchParams }: {
                 {entry.body && <RichText data={entry.body} />}
               </article>
             )) : <div className={styles.grid}>
-              {group.slice(0, open ? undefined : limit).map((entry) => <ArchiveCard key={entry.slug} entry={entry} locale={locale} />)}
+              {group.slice(0, open ? undefined : limit).map((entry) => <ArchiveCard key={entry.slug} entry={entry} locale={locale}
+                href={backQuery ? `${entryHref(locale, entry)}?back=${encodeURIComponent(backQuery)}` : undefined} />)}
             </div>}
             {group.length > limit && <Link className={styles.yearMore} href={route + queryString(state, {
               expanded: open ? expanded.filter((item) => item !== key) : [...expanded, key],

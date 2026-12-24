@@ -1,4 +1,4 @@
-import { pageMetadata } from '../../../../../lib/content/metadata'
+import { notFoundMetadata, pageMetadata } from '../../../../../lib/content/metadata'
 import { EntryJsonLd } from '../../../../../components/archive/EntryJsonLd'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 import Link from 'next/link'
@@ -9,22 +9,25 @@ import { ExpandableText } from '../../../../../components/archive/ExpandableText
 import styles from '../../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../../i18n/locale'
 import { entryLanguages, getArchive } from '../../../../../lib/content/archive'
+import { timelineReturnQuery } from '../../../../../lib/content/queries'
 import { entryRoutes } from '../../../../../lib/content/types'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; section: string; slug: string }> }) {
   const { locale: rawLocale, section, slug } = await params
   const locale = assertLocale(rawLocale)
-  if (section !== 'exhibitions' && section !== 'articles' && section !== 'publications') return {}
+  if (section !== 'exhibitions' && section !== 'articles' && section !== 'publications') return notFoundMetadata(locale)
   const archive = await getArchive(locale)
   const entry = archive.entries.find((item) => entryRoutes[item.type] === section && item.slug === slug)
-  if (!entry) return {}
+  if (!entry) return notFoundMetadata(locale)
   return pageMetadata(locale, `/${section}/${slug}`, entry.title, entry.summary, entry, await entryLanguages(entry))
 }
 
-export default async function EditorialDetail({ params }: {
+export default async function EditorialDetail({ params, searchParams }: {
   params: Promise<{ locale: string; section: string; slug: string }>
+  searchParams: Promise<{ back?: string | string[] }>
 }) {
   const { locale: rawLocale, section, slug } = await params
+  const { back } = await searchParams
   const locale = assertLocale(rawLocale)
   if (section !== 'exhibitions' && section !== 'articles' && section !== 'publications') notFound()
   const archive = await getArchive(locale)
@@ -49,7 +52,7 @@ export default async function EditorialDetail({ params }: {
     <article className={styles.detailSheet} data-archive-page="detail" data-entry-type={entry.type}>
       <EntryJsonLd entry={entry} />
       <Link className={styles.detailClose} aria-label={zh ? '关闭，返回年表' : 'Close and return to timeline'}
-        href={`/${locale}/timeline?types=${entry.type}`}>×</Link>
+        href={`/${locale}/timeline${timelineReturnQuery(back, { types: entry.type, articleKind: entry.type === 'article' && entry.category === 'news' ? 'news' : undefined })}`}>×</Link>
       <div className={lead && entry.type !== 'article' ? styles.detailLead : undefined}>
         {heading}
         {lead && entry.type !== 'article' && <MediaRail images={[lead]} zh={zh} leadOnly />}
