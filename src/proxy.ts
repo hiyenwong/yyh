@@ -2,13 +2,16 @@ import { randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import { NextResponse, type NextRequest } from 'next/server'
 import { MinuteBudget, publicCsp } from './lib/http/traffic'
+import { renderErrorDocument } from './lib/http/error-document'
 import { READINESS_HEADER, createReadinessGuard, readinessToken } from './lib/http/readiness'
 
 const apiBudget = new MinuteBudget(120)
 const searchBudget = new MinuteBudget(30)
 // A healthy catalogue is re-checked every 5 seconds, a failed one every 2, so recovery shows quickly.
 const readiness = createReadinessGuard({ okMs: 5_000, failMs: 2_000 })
-const PROBE_TIMEOUT_MS = 8_000
+// A hung probe holds every page view up to this long. Shorter means fewer visitors waiting during an outage; the cost is that a
+// cold start slower than this may show the 500 page once. The probe request keeps running on the server, so the next check passes.
+const PROBE_TIMEOUT_MS = 3_000
 
 async function probeCatalogue(basePath: string): Promise<void> {
   const origin = process.env.__NEXT_PRIVATE_ORIGIN ?? `http://127.0.0.1:${process.env.PORT ?? 3000}`
@@ -32,17 +35,23 @@ export async function proxy(request: NextRequest) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(seconds) } })
   }
 
-  if (isApi || request.headers.get('rsc') === '1') return NextResponse.next()
+  if (isApi) return NextResponse.next()
 
   // Pages cannot answer with their own markup once rendering has failed (Next sends a blank shell that only
   // JavaScript fills in), so an unreadable catalogue is answered here with a complete 500 document.
   if ((request.method === 'GET' || request.method === 'HEAD') && /^\/(en|zh)(\/|$)/.test(pathname)) {
     const status = await readiness.check(() => probeCatalogue(request.nextUrl.basePath))
     if (!status.ok) {
-      const url = request.nextUrl.clone()
-      url.pathname = '/error-document'
-      url.search = new URLSearchParams({ locale: pathname.slice(1, 3), path: pathname + request.nextUrl.search, ref: status.reference }).toString()
-      return NextResponse.rewrite(url)
+      // Answered here rather than rewritten to another route: nothing from the request but the path is used, the
+      // reference is the one the server logged, and no internal rewrite header reaches the visitor.
+      const html = renderErrorDocument({
+        locale: pathname.startsWith('/zh') ? 'zh' : 'en', basePath: request.nextUrl.basePath,
+        retryPath: pathname + request.nextUrl.search, reference: status.reference,
+      })
+      return new NextResponse(request.method === 'HEAD' ? null : html, { status: 500, headers: {
+        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-cache, no-store', 'X-Robots-Tag': 'noindex',
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      } })
     }
   }
 

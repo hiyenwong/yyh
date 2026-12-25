@@ -37,7 +37,6 @@ it('issues a distinct CSP nonce for each production document and leaves API and 
   expect(policy?.match(/script-src[^;]+/)?.[0]).not.toContain('unsafe-inline')
   expect(first.headers.get('x-middleware-request-content-security-policy')).toBe(policy)
   expect(second.headers.get('content-security-policy')).not.toBe(policy)
-  expect((await visit('/en/works', { rsc: '1' })).headers.get('content-security-policy')).toBeNull()
   expect((await visit('/api/health')).headers.get('content-security-policy')).toBeNull()
   vi.stubEnv('APP_ENV', 'test')
   expect((await visit('/zh')).headers.get('content-security-policy')).toBeNull()
@@ -63,36 +62,59 @@ it('enforces separate production API and search quotas with a minute reset', asy
   expect((await visit('/api/search', first)).status).toBe(200)
 })
 
-it('rewrites pages to the server-rendered 500 document while the catalogue cannot be read', async () => {
+it('answers pages with the server-rendered 500 document while the catalogue cannot be read', async () => {
   vi.stubEnv('APP_ENV', 'production')
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const probe = stubCatalogue(503)
   const visit = await load()
-  const response = await visit('/zh/works?genre=abstract')
-  const target = new URL(response.headers.get('x-middleware-rewrite') ?? '')
-  expect(target.pathname).toBe('/error-document')
-  expect(target.searchParams.get('locale')).toBe('zh')
-  expect(target.searchParams.get('path')).toBe('/zh/works?genre=abstract')
-  expect(target.searchParams.get('ref')).toMatch(/^[0-9a-f]{8}$/)
+  const response = await visit('/zh/works?genre=abstract&size=L&ref=forged&q=%22x', { 'x-forwarded-ref': 'forged' })
+  const html = await response.text()
+  expect(response.status).toBe(500)
+  expect(response.headers.get('x-middleware-rewrite')).toBeNull()
+  expect(response.headers.get('content-type')).toContain('text/html')
+  expect(response.headers.get('content-security-policy')).toContain("default-src 'none'")
+  expect(html).toContain('<html lang="zh-Hans">')
+  // The retry link keeps the whole query, and a reference the visitor supplied is never shown.
+  expect(html).toContain('href="/zh/works?genre=abstract&amp;size=L&amp;ref=forged&amp;q=%22x"')
+  expect(html).toMatch(/<span lang="zh-Hans">参考编号<\/span> \/ <span lang="en">Reference<\/span>: [0-9a-f]{8}</)
+  expect(html).not.toContain('>forged<')
   // The probe carries the internal token and reaches the readiness route, not a public address.
   const [url, init] = probe.mock.calls[0] as unknown as [string, RequestInit]
   expect(url).toMatch(/\/api\/ready$/)
   expect((init.headers as Record<string, string>)['x-readiness-token']).toMatch(/^[0-9a-f]{64}$/)
+  expect(await (await visit('/en', {}, 'HEAD')).text()).toBe('')
 })
 
-it('leaves API calls, RSC requests and writes alone, and recovers when the catalogue comes back', async () => {
+it('gives up on a hung probe after three seconds', async () => {
+  vi.stubEnv('APP_ENV', 'production')
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', (_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+    init.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+  }))
+  const visit = await load()
+  const pending = visit('/en')
+  await vi.advanceTimersByTimeAsync(2_900)
+  let settled = false
+  void pending.then(() => { settled = true })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(settled).toBe(false)
+  await vi.advanceTimersByTimeAsync(200)
+  expect((await pending).status).toBe(500)
+})
+
+it('leaves API calls and writes alone, and recovers when the catalogue comes back', async () => {
   vi.stubEnv('APP_ENV', 'production')
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.useFakeTimers()
   const probe = stubCatalogue(0)
   const visit = await load()
-  expect((await visit('/en')).headers.get('x-middleware-rewrite')).toContain('/error-document')
-  expect((await visit('/api/search')).headers.get('x-middleware-rewrite')).toBeNull()
-  expect((await visit('/en/works', { rsc: '1' })).headers.get('x-middleware-rewrite')).toBeNull()
-  expect((await visit('/en/works', {}, 'POST')).headers.get('x-middleware-rewrite')).toBeNull()
+  expect((await visit('/en')).status).toBe(500)
+  expect((await visit('/api/search')).status).toBe(200)
+  expect((await visit('/en/works', {}, 'POST')).status).toBe(200)
   stubCatalogue(200)
   vi.advanceTimersByTime(2_500)
-  expect((await visit('/en')).headers.get('x-middleware-rewrite')).toBeNull()
+  expect((await visit('/en')).status).toBe(200)
   expect(probe).toHaveBeenCalledTimes(1)
 })
 

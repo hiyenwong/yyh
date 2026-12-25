@@ -42,7 +42,7 @@ export function renderErrorDocument({ locale, basePath, retryPath, reference }: 
 <main>
 <a class="wordmark" href="${escapeHtml(`${basePath}/${locale}`)}">${escapeHtml(locale === 'zh' ? siteName.zh : siteName.en.toUpperCase())}</a>
 ${sections.join('\n')}
-<p class="reference">${escapeHtml(`${errorCopy[locale].reference} / ${errorCopy[locale === 'zh' ? 'en' : 'zh'].reference}`)}: ${escapeHtml(reference)}</p>
+<p class="reference">${order.map((language) => `<span lang="${htmlLang(language)}">${escapeHtml(errorCopy[language].reference)}</span>`).join(' / ')}: ${escapeHtml(reference)}</p>
 </main>
 </body>
 </html>

@@ -1,5 +1,4 @@
 import { expect, it, vi } from 'vitest'
-import { GET } from '../../src/app/(frontend)/error-document/route'
 import { createReadinessGuard } from '../../src/lib/http/readiness'
 import { renderErrorDocument } from '../../src/lib/http/error-document'
 import { errorCopy } from '../../src/i18n/error-copy'
@@ -32,15 +31,9 @@ it('keeps the base path on every link and escapes what it prints', () => {
   expect(html).toContain('&lt;x&gt;')
 })
 
-it('serves the document with status 500 and refuses retry targets outside the site', async () => {
-  const response = GET(new Request('https://archive.example.test/error-document?locale=zh&path=//evil.example&ref=zz-12ab'))
-  expect(response.status).toBe(500)
-  expect(response.headers.get('content-type')).toContain('text/html')
-  expect(response.headers.get('cache-control')).toContain('no-store')
-  const html = await response.text()
-  expect(html).toContain('lang="zh-Hans"')
-  expect(html).not.toContain('evil.example')
-  expect(html).toContain('12ab')
+it('marks the language of each part of the reference line', () => {
+  const html = renderErrorDocument({ ...page, locale: 'en' })
+  expect(html).toContain('<span lang="en">Reference</span> / <span lang="zh-Hans">参考编号</span>: abc123')
 })
 
 it('probes once per interval, shares a running probe and remembers failures briefly', async () => {
