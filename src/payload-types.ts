@@ -180,8 +180,8 @@ export interface Media {
    * Optional heading for this image in a publication gallery.
    */
   gallerySection?: string | null;
-  credit: string;
-  copyright: string;
+  credit?: string | null;
+  copyright?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -267,9 +267,6 @@ export interface Artwork {
   dateValue?: string | null;
   datePrecision?: ('day' | 'month' | 'year') | null;
   year?: number | null;
-  /**
-   * Optional order for works with the same creation date.
-   */
   displayOrder?: number | null;
   genre?: (number | TaxonomyTerm)[] | null;
   medium?: (number | TaxonomyTerm)[] | null;

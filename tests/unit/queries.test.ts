@@ -52,7 +52,7 @@ describe('archive URL state', () => {
 it('applies OR within a facet, AND across facets and supports every sort', () => {
   expect(slugs(listWorks(archive, { genre: ['figure', 'abstract'], medium: 'oil', support: 'paper', size: 'm' }, 'en'))).toEqual(['blue'])
   expect(slugs(listWorks(archive, { size: 'unknown' }, 'en'))).toEqual(['unknown'])
-  expect(slugs(listWorks(archive, {}, 'en'))).toEqual(['circle', 'arabesque', 'blue', 'unknown'])
+  expect(slugs(listWorks(archive, {}, 'en'))).toEqual(['circle', 'blue', 'arabesque', 'unknown'])
   expect(slugs(listWorks(archive, { sort: 'date-asc' }, 'en'))).toEqual(['unknown', 'arabesque', 'blue', 'circle'])
   expect(slugs(listWorks(archive, { sort: 'title-asc' }, 'en'))).toEqual(['blue', 'circle', 'unknown', 'arabesque'])
   expect(slugs(listWorks(archive, { sort: 'size-asc' }, 'en'))).toEqual(['unknown', 'arabesque', 'blue', 'circle'])

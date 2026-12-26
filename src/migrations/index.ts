@@ -9,6 +9,7 @@ import * as migration_20261222_095534_home_sections from './20261222_095534_home
 import * as migration_20261222_105424_artwork_languages from './20261222_105424_artwork_languages';
 import * as migration_20261222_150846_editorial_languages from './20261222_150846_editorial_languages';
 import * as migration_20261224_084632_hiy40_feedback_fields from './20261224_084632_hiy40_feedback_fields';
+import * as migration_20261226_162208_media_rights_optional from './20261226_162208_media_rights_optional';
 
 export const migrations = [
   {
@@ -65,5 +66,10 @@ export const migrations = [
     up: migration_20261224_084632_hiy40_feedback_fields.up,
     down: migration_20261224_084632_hiy40_feedback_fields.down,
     name: '20261224_084632_hiy40_feedback_fields'
+  },
+  {
+    up: migration_20261226_162208_media_rights_optional.up,
+    down: migration_20261226_162208_media_rights_optional.down,
+    name: '20261226_162208_media_rights_optional'
   },
 ];

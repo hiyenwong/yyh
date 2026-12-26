@@ -35,7 +35,11 @@ describe('managed media and taxonomy', () => {
     const data = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: '#68665c' } })
       .jpeg().toBuffer()
     const file = { data, mimetype: 'image/jpeg', name: 'art.jpg', size: data.length }
-    await expect(cms.create({ collection: 'media', file, data: { alt: 'Artwork', credit: '', copyright: '' } })).rejects.toThrow()
+    // Rights information is optional; the description of the image is not.
+    await expect(cms.create({ collection: 'media', file, data: { credit: 'Studio', copyright: 'Studio' } as never })).rejects.toThrow()
+    const bare = await cms.create({ collection: 'media', file, locale: 'en', data: { alt: 'Artwork' } })
+    expect(bare).toMatchObject({ credit: null, copyright: null })
+    await cms.delete({ collection: 'media', id: bare.id })
     const media = await cms.create({
       collection: 'media', file, locale: 'en',
       data: { alt: 'Artwork', credit: 'Studio', copyright: 'Artist estate' },
