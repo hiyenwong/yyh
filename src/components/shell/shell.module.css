@@ -3,6 +3,7 @@
 .navigation { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .15rem; width: 100%; font-size: clamp(.75rem, 1.35vw, 1.3rem); }
 .navigation nav, .tools { display: flex; align-items: center; gap: .3rem clamp(.6rem, 1.6vw, 1.65rem); flex-wrap: wrap; }
 .tools { flex-wrap: nowrap; gap: .6rem; }
+.langSwitch { font-size: clamp(.85rem, 1.25vw, 1.5rem); line-height: 1; }
 .navigation a { color: #606060; text-decoration: none; }
 .navigation a:hover, .navigation a[aria-current] { color: var(--ink); }
 .navigation nav a { text-transform: lowercase; white-space: nowrap; }

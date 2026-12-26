@@ -32,7 +32,7 @@ export default async function Timeline({ params, searchParams }: {
   const hideBrief = values(state, 'brief').includes('off')
   const labels = zh
     ? { biography: '生平', artwork: '作品', exhibition: '展览', article: '文献与新闻', publication: '出版物' }
-    : { biography: 'biography', artwork: 'works', exhibition: 'exhibitions', article: 'literature and news', publication: 'publications' }
+    : { biography: 'biography', artwork: 'works', exhibition: 'exhibition', article: 'literature and news', publication: 'publication' }
   const undated = zh ? '日期未录' : 'Undated'
   const rows = new Map<string, ArchiveEntry[]>()
   for (const entry of timelineEntries(archive.entries, state)) {
@@ -54,7 +54,7 @@ export default async function Timeline({ params, searchParams }: {
           const active = values(state, 'from')[0] === from?.toString() && values(state, 'to')[0] === to?.toString()
           return <Link key={from ?? 0} aria-current={active ? 'true' : undefined} href={route + queryString(state, {
             from: from?.toString(), to: to?.toString(), expanded: undefined,
-          })}>{from === undefined ? (zh ? '1970 年前' : 'Before 1970') : to === undefined ? (zh ? '2020 年至今' : '2020 – Recent') : zh ? `${from} 年代` : `${from}s`}</Link>
+          })}>{from === undefined ? (zh ? '1970 年前' : 'Before 1970') : to === undefined ? (zh ? '2020 年至今' : '2020 - Recent') : zh ? `${from} 年代` : `${from}s`}</Link>
         })}
       </div>
     </div>
@@ -97,7 +97,7 @@ export default async function Timeline({ params, searchParams }: {
             </div>}
             {group.length > limit && <Link className={styles.yearMore} href={route + queryString(state, {
               expanded: open ? expanded.filter((item) => item !== key) : [...expanded, key],
-            })} scroll={false}>{open ? (zh ? '收起' : 'Collapse') : (zh ? '展开' : 'more')}</Link>}
+            })} scroll={false}>{open ? (zh ? '收起' : 'Collapse') : (zh ? '展开' : 'More')}</Link>}
           </section>
         })}
       </div>

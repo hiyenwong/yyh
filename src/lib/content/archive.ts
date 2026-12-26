@@ -4,6 +4,7 @@ import { isBlank, languages as locales } from './languages'
 import type { Artwork, Media, Quote, TaxonomyTerm, User } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
 import { homeWorkFields } from './home'
+import { articleByline, formatExhibitionDates } from './dates'
 import { entryCollections, entryRoutes, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from './types'
 import { siteBasePath, siteOrigin } from './metadata'
 import { prototypeArchive } from './prototype'
@@ -104,7 +105,7 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       details: compact([item.venue, item.city, item.country, item.curators, item.endDate?.slice(0, 10)]),
       metadata: [
         { label: locale === 'zh' ? '策展人' : 'Curators', value: item.curators ?? '' },
-        { label: locale === 'zh' ? '日期' : 'Dates', value: compact([item.startDate?.slice(0, 10), item.endDate?.slice(0, 10)]).join(' – ') },
+        { label: locale === 'zh' ? '日期' : 'Dates', value: formatExhibitionDates(item.startDate, item.endDate, locale) },
         { label: locale === 'zh' ? '场馆' : 'Venue', value: compact([item.venue, item.city, item.country]).join(', ') },
         { label: locale === 'zh' ? '主办方' : 'Organizer', value: item.organizer ?? '' },
         { label: locale === 'zh' ? '协办方' : 'Co-organizer', value: item.coOrganizer ?? '' },
@@ -112,18 +113,20 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       location: compact([item.venue, compact([item.city, item.country]).join(locale === 'zh' ? '，' : ', ')]),
       related: publishedSlugs(item.artworks),
     })),
-    ...articles.docs.map((item): ArchiveEntry => ({
-      type: 'article', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
-      // The page shows the summary only without a body, and a cleared body is still stored.
-      summary: item.summary ?? undefined, body: isBlank(item.body) ? null : item.body, images: images(item.image),
-      category: item.type, author: item.author ?? undefined, details: compact([item.source]),
-      metadata: [
-        { label: locale === 'zh' ? '作者' : 'Author', value: item.author ?? '' },
-        { label: locale === 'zh' ? '年份' : 'Year', value: item.publishedAt?.slice(0, 4) ?? '' },
-        { label: locale === 'zh' ? '来源' : 'Source', value: item.source ?? '' },
-      ].filter(({ value }) => value),
-      related: publishedSlugs(item.relatedArtworks),
-    })),
+    ...articles.docs.map((item): ArchiveEntry => {
+      const byline = articleByline(item.author, item.publishedAt, locale)
+      return {
+        type: 'article', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
+        // The page shows the summary only without a body, and a cleared body is still stored.
+        summary: item.summary ?? undefined, body: isBlank(item.body) ? null : item.body, images: images(item.image),
+        category: item.type, author: item.author ?? undefined, details: compact([item.source]),
+        metadata: [
+          ...(byline ? [byline] : []),
+          { label: locale === 'zh' ? '来源' : 'Source', value: item.source ?? '' },
+        ].filter(({ value }) => value),
+        related: publishedSlugs(item.relatedArtworks),
+      }
+    }),
     ...publications.docs.map((item): ArchiveEntry => ({
       type: 'publication', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
       summary: item.summary ?? undefined, body: item.body, images: images(item.cover, ...(item.gallery ?? []), item.backCover),

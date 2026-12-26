@@ -2,6 +2,11 @@
 
 版本号规则见 [README](README.md#version-numbers)。最新版本在最上面。
 
+## 1.1.2 - 2026-12-26
+
+- 优化：作品列表按墨刀原型对齐为吸顶筛选面板与排序栏（`Sort by: Date / Title / Size`）、`All` + 题材/年代 + `Years` 下拉、动态材质/基底与 `S/M/L` 尺寸筛选（移除 `Unknown` 与可见 `From year / To year`、`Apply filters`，无脚本兜底保留在 `<noscript>`），底部完整分页栏支持 7 页内全显、省略号、`20/40/60` 每页条数与 `Go to Page` 边界处理。
+- 调整：按墨刀统一前台文案——英文页头语言切换为 `中`（中文保持 `EN`，保留 DC-001 `#606060`）；英文年表侧栏与读屏标题改为单数 `exhibition` / `publication`（保留 `NEWS`）；年表年代短横改为 `2020 - Recent`；年表与展览展开/收起统一为 `More` / `Collapse`；About 小标题小写 `photograph` / `collection`；文章署名合并为 `Author: Zhao Chuan, 2004`；展览日期格式化为 `March 14 – July 10, 2025`。
+
 ## 1.1.1 - 2026-12-24
 
 - 修复：年表中没有年份的条目（英文 "Undated"）不再与右侧正文或卡片重叠、被裁切。
