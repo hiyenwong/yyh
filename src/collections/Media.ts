@@ -38,8 +38,8 @@ export function mediaCollection(directory: string): CollectionConfig {
       { name: 'alt', label: adminLabel('Alternative Text', '替代文字'), type: 'text', localized: true, required: true },
       { name: 'caption', label: adminLabel('Caption', '图片说明'), type: 'textarea', localized: true },
       { name: 'gallerySection', label: adminLabel('Gallery Section', '图册区块'), type: 'text', localized: true, admin: { description: adminLabel('Optional heading for this image in a publication gallery.', '可为这张图片指定出版物图册中的区块标题。') } },
-      { name: 'credit', label: adminLabel('Credit', '署名'), type: 'text', required: true },
-      { name: 'copyright', label: adminLabel('Copyright', '版权'), type: 'text', required: true },
+      { name: 'credit', label: adminLabel('Credit', '署名'), type: 'text' },
+      { name: 'copyright', label: adminLabel('Copyright', '版权'), type: 'text' },
     ],
   }
 }
