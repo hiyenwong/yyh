@@ -27,6 +27,7 @@ import { LanguageStatus as LanguageStatus_234836b959a568034b2ec69a3233677f } fro
 import { PublishLanguage as PublishLanguage_0d3e5fd6861b3d8eaec449975bfe1567 } from '../../../components/admin/PublishLanguage'
 import { ExhibitionPeriodCell as ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { ExhibitionStatusCell as ExhibitionStatusCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
+import { RetiredImage as RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819 } from '../../../components/admin/RetiredImage'
 import { HomeSection as HomeSection_5c066b59bcbcb7b4b53837c8a3842195 } from '../../../components/admin/HomeSection'
 import { HomeSelection as HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2 } from '../../../components/admin/HomeSelection'
 import { NoUnpublish as NoUnpublish_2cd51b07477114a79a4ba4c35a501f68 } from '../../../components/admin/NoUnpublish'
@@ -66,6 +67,7 @@ export const importMap = {
   "/components/admin/PublishLanguage#PublishLanguage": PublishLanguage_0d3e5fd6861b3d8eaec449975bfe1567,
   "/components/admin/ListCells#ExhibitionPeriodCell": ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/ListCells#ExhibitionStatusCell": ExhibitionStatusCell_07f513c68167caf320c51b8dc6c45309,
+  "/components/admin/RetiredImage#RetiredImage": RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819,
   "/components/admin/HomeSection#HomeSection": HomeSection_5c066b59bcbcb7b4b53837c8a3842195,
   "/components/admin/HomeSelection#HomeSelection": HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2,
   "/components/admin/NoUnpublish#NoUnpublish": NoUnpublish_2cd51b07477114a79a4ba4c35a501f68,

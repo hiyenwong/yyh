@@ -4,13 +4,13 @@ import type { CollectionBeforeChangeHook, Field } from 'payload'
 import { checkDate, dateFields } from '../fields/date'
 import { exhibitionPeriodColumn, exhibitionStatusColumn } from '../fields/list-columns'
 import { failField } from '../fields/publishing'
-import { retiredAdmin } from '../fields/retired'
+import { retiredAdmin, retiredImageAdmin } from '../fields/retired'
 import { seoField } from '../fields/seo'
 import { bilingualCollection } from './bilingual'
 
 const localizedText = (name: string, en: string, zh: string): Field => ({ name, label: adminLabel(en, zh), type: 'text', localized: true })
 const media = (name: string, en: string, zh: string, hasMany = false, retired = false): Field =>
-  ({ name, label: adminLabel(en, zh), type: 'upload', relationTo: 'media', hasMany, ...(retired && { admin: retiredAdmin }) })
+  ({ name, label: adminLabel(en, zh), type: 'upload', relationTo: 'media', hasMany, ...(retired && { admin: retiredImageAdmin }) })
 const relatedArtworks = (name: string): Field => ({
   name, label: adminLabel(name === 'artworks' ? 'Artworks' : 'Related Artworks', '相关作品'), type: 'relationship', relationTo: 'artworks', hasMany: true,
   validate: (value: unknown, { req }) => !Array.isArray(value) || new Set(value).size === value.length
