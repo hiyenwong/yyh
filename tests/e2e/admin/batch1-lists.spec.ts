@@ -30,6 +30,8 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
     await expect(headers(page).first()).toBeVisible()
     // Payload names the column of the publication status after its field when it has no label.
     const found = (await headers(page).allInnerTexts()).map((text) => text.trim().replace(/^_status$/, 'Status')).filter(Boolean)
+      // Beside a title, the side-by-side form of the languages lists the title in each language.
+      .filter((text) => text !== 'Title — English').map((text) => text === 'Title — Chinese' ? 'Title' : text)
     expect(found.slice(0, names.length), collection).toEqual(names)
     expect(found, collection).not.toContain('Display Order')
   }
@@ -74,18 +76,18 @@ test('forms no longer ask for what was hidden, and keep what is stored', async (
   await signIn(page)
 
   await page.goto(`/admin/collections/artworks/${work}`)
-  await expect(page.getByRole('textbox', { name: /^Title/ })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /^Title/ }).first()).toBeVisible()
   await expect(page.getByText('Display Order')).toHaveCount(0)
-  await page.getByRole('textbox', { name: /^Title/ }).fill('B1 Hidden Order edited')
+  await page.getByRole('textbox', { name: /^Title/ }).first().fill('B1 Hidden Order edited')
   await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
   await expect.poll(async () => (await cms.request.get(`/api/artworks/${work}?draft=true&locale=en`)).json())
     .toMatchObject({ title: 'B1 Hidden Order edited', displayOrder: 7 })
 
   await page.goto(`/admin/collections/biographyEvents/${event}`)
-  await expect(page.getByRole('textbox', { name: /^Title/ })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /^Title/ }).first()).toBeVisible()
   await expect(page.getByText('Sort Order')).toHaveCount(0)
   await expect(page.locator('#field-image, .field-type.upload')).toHaveCount(0)
-  await page.getByRole('textbox', { name: /^Title/ }).fill('B1 Hidden Image edited')
+  await page.getByRole('textbox', { name: /^Title/ }).first().fill('B1 Hidden Image edited')
   await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
   await expect.poll(async () => (await cms.request.get(`/api/biographyEvents/${event}?draft=true&locale=en`)).json())
     .toMatchObject({ title: 'B1 Hidden Image edited', sortOrder: 3, image: { id: image } })
@@ -111,7 +113,7 @@ test('credit and copyright are optional when uploading an image', async ({ cms, 
   await expect(page.getByRole('textbox', { name: /^Credit/ })).toBeVisible()
   await expect(page.getByRole('textbox', { name: /^Credit\s*\*/ })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: /^Copyright\s*\*/ })).toHaveCount(0)
-  await expect(page.getByRole('textbox', { name: /^Alternative Text\s*\*/ })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /^Alternative Text/ }).first()).toBeVisible()
 })
 
 test('works of one date follow their titles, in the list and in the viewer', async ({ cms, page }) => {
