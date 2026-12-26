@@ -71,9 +71,9 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
     expect.objectContaining({ type: 'biography', date: '1989-01' }),
     expect.objectContaining({ type: 'exhibition', related: ['studio-landscape'], date: '2000-01-01' }),
     expect.objectContaining({ type: 'publication', author: 'Archive team', contents: 'Paintings' }),
-    expect.objectContaining({ type: 'exhibition', metadata: expect.arrayContaining([{ label: 'Organizer', value: 'Studio' }, { label: 'Co-organizer', value: 'Museum' }]) }),
+    expect.objectContaining({ type: 'exhibition', metadata: expect.arrayContaining([{ label: 'Dates', value: 'January 1 – January 2, 2000' }, { label: 'Organizer', value: 'Studio' }, { label: 'Co-organizer', value: 'Museum' }]) }),
     expect.objectContaining({ type: 'publication', metadata: expect.arrayContaining([{ label: 'Publisher', value: 'Archive Press' }, { label: 'Place', value: 'Shanghai' }]) }),
-    expect.objectContaining({ type: 'article', metadata: expect.arrayContaining([{ label: 'Author', value: 'Writer' }, { label: 'Year', value: '2004' }]), body: { root: expect.objectContaining({ children: expect.arrayContaining([expect.objectContaining({ type: 'upload', value: expect.objectContaining({ alt: 'Catalogue plate' }) })]) }) } }),
+    expect.objectContaining({ type: 'article', metadata: expect.arrayContaining([{ label: 'Author', value: 'Writer, 2004' }]), body: { root: expect.objectContaining({ children: expect.arrayContaining([expect.objectContaining({ type: 'upload', value: expect.objectContaining({ alt: 'Catalogue plate' }) })]) }) } }),
   ]))
   expect((await searchArchive('zh', '工作室', 1)).totalDocs).toBe(3)
   expect((await searchArchive('en', 'Archive team', 1)).docs).toMatchObject([{ slug: 'studio-catalogue' }])

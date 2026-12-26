@@ -38,7 +38,7 @@ test('renders the MoDao homepage composition and its published navigation target
   await studioLogo.scrollIntoViewIfNeeded()
   await expect.poll(() => studioLogo.evaluate((image) => image instanceof HTMLImageElement && image.naturalWidth)).toBeGreaterThan(0)
 
-  await page.getByRole('link', { name: '中文', exact: true }).click()
+  await page.getByRole('link', { name: '中', exact: true }).click()
   await expect(page).toHaveURL(/\/zh$/)
   await page.setViewportSize({ width: 390, height: 900 })
   await expect(page.getByRole('heading', { name: /余友涵/ })).toBeVisible()

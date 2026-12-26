@@ -19,6 +19,6 @@ export function ExpandableText({ children, zh }: { children: ReactNode; zh: bool
   return <div>
     <div ref={content} className={expanded ? undefined : styles.eightLines}>{children}</div>
     {overflow && <button className={styles.moreButton} type="button" aria-expanded={expanded}
-      onClick={() => setExpanded(!expanded)}>{expanded ? (zh ? '收起' : 'less') : (zh ? '更多' : 'more')}</button>}
+      onClick={() => setExpanded(!expanded)}>{expanded ? (zh ? '收起' : 'Collapse') : (zh ? '更多' : 'More')}</button>}
   </div>
 }

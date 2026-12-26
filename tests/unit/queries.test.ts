@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  entryTypes, listWorks, paramsFromUrl, positivePage, queryString, searchEntries, searchText,
-  timelineEntries, timelineReturnQuery, timelineTypes, validSearchText, values, yearMatches, yearParam,
+  clampPage, entryTypes, formatWorkGenres, listWorks, pageSize, paginationItems, paramsFromUrl,
+  parseSort, positivePage, queryString, resolvedYearRange, resolveGoToPage, searchEntries,
+  searchText, selectedDecade, selectedYearDropdown, timelineEntries, timelineReturnQuery,
+  timelineTypes, validSearchText, values, workYears, yearMatches, yearParam,
 } from '../../src/lib/content/queries'
 import { entryHref, type ArchiveEntry } from '../../src/lib/content/types'
 import { pageMetadata, typeLabel } from '../../src/lib/content/metadata'
@@ -37,15 +39,75 @@ describe('archive URL state', () => {
     'parses page %s as %s', (page, expected) => expect(positivePage({ page })).toBe(expected),
   )
 
-  it('matches year ranges and handles undated work', () => {
+  it('matches year ranges, decades, exact years, legacy custom ranges and undated work', () => {
     expect(yearParam({ from: 'bad' }, 'from')).toBeUndefined()
+    expect(yearParam({ year: '0000' }, 'year')).toBeUndefined()
+    expect(yearParam({ year: '9999' }, 'year')).toBeUndefined()
     expect(yearParam({ from: '1989' }, 'from')).toBe(1989)
+    expect(yearParam({ year: '1989' }, 'year')).toBe(1989)
+    expect(resolvedYearRange({ decade: '1980' })).toEqual({ from: 1980, to: 1989 })
+    expect(resolvedYearRange({ year: '1989', decade: '1980' })).toEqual({ from: 1989, to: 1989 })
+    expect(resolvedYearRange({ from: '2010', to: '1980' })).toEqual({})
     expect(yearMatches('', {})).toBe(true)
     expect(yearMatches('', { from: '1980' })).toBe(false)
     expect(yearMatches('1989-01', { from: '1990' })).toBe(false)
     expect(yearMatches('1989-01', { from: '1989' })).toBe(true)
     expect(yearMatches('1989-01', { to: '1989' })).toBe(true)
     expect(yearMatches('1992', { to: '1989' })).toBe(false)
+    expect(yearMatches('1989-01', { from: '1989', to: '1989' })).toBe(true)
+    expect(yearMatches('1992-01', { from: '1989', to: '1989' })).toBe(false)
+    expect(yearMatches('1989-01', { year: 'bad' })).toBe(true)
+    expect(yearMatches('1989-01', { from: '2010', to: '1980' })).toBe(true)
+    expect(selectedDecade({ from: '1980', to: '1989' })).toBe(1980)
+    expect(selectedDecade({ from: '1960', to: '1969' })).toBeUndefined()
+    expect(selectedYearDropdown({ from: '1980', to: '1989' })).toBeUndefined()
+    expect(selectedYearDropdown({ from: '1989', to: '1989' })).toEqual({ value: '1989', label: '1989', custom: false })
+    expect(selectedYearDropdown({ from: '1985', to: '1995' })).toEqual({ value: '1985-1995', label: '1985–1995', custom: true })
+    expect(selectedYearDropdown({ from: '1985' })).toEqual({ value: '1985-', label: '1985–', custom: true })
+    expect(selectedYearDropdown({ to: '1995' })).toEqual({ value: '-1995', label: '–1995', custom: true })
+    expect(selectedYearDropdown({})).toBeUndefined()
+    expect(workYears(archive, 1975)).toEqual([1992, 1989, 1975])
+  })
+
+  it('clamps pages, validates perPage (20/40/60), sort, Go to Page and pagination ellipsis', () => {
+    expect(clampPage({ page: '0' }, 5)).toBe(1)
+    expect(clampPage({ page: '99' }, 5)).toBe(5)
+    expect(clampPage({ page: '3' }, 5)).toBe(3)
+    expect(pageSize({})).toBe(20)
+    expect(pageSize({ perPage: '40' })).toBe(40)
+    expect(pageSize({ perPage: '60' })).toBe(60)
+    expect(pageSize({ perPage: '999' })).toBe(20)
+    expect(parseSort({})).toBe('date-desc')
+    expect(parseSort({ sort: 'title-asc' })).toBe('title-asc')
+    expect(parseSort({ sort: 'bad' })).toBe('date-desc')
+    expect(resolveGoToPage('', 5)).toBeNull()
+    expect(resolveGoToPage('abc', 5)).toBeNull()
+    expect(resolveGoToPage('0', 5)).toBeNull()
+    expect(resolveGoToPage('-2', 5)).toBeNull()
+    expect(resolveGoToPage('99', 5)).toBe(5)
+    expect(resolveGoToPage('03', 5)).toBe(3)
+    expect(paginationItems(1, 1)).toEqual([1])
+    expect(paginationItems(4, 7)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(paginationItems(1, 50)).toEqual([1, 2, 3, 4, 5, 'ellipsis', 50])
+    expect(paginationItems(10, 50)).toEqual([1, 'ellipsis', 9, 10, 11, 'ellipsis', 50])
+    expect(paginationItems(49, 50)).toEqual([1, 'ellipsis', 46, 47, 48, 49, 50])
+  })
+
+  it('orders existing work genres per MoDao without fabricating absent terms', () => {
+    expect(formatWorkGenres([
+      { slug: 'landscape', name: 'Landscape' },
+      { slug: 'custom', name: 'Custom' },
+      { slug: 'abstract', name: 'Abstract' },
+      { slug: 'figure', name: 'Figure' },
+    ], 'en')).toEqual([
+      { slug: 'figure', name: 'Figure' },
+      { slug: 'abstract', name: 'Abstract' },
+      { slug: 'landscape', name: 'landscape' },
+      { slug: 'custom', name: 'Custom' },
+    ])
+    expect(formatWorkGenres([{ slug: 'landscape', name: '风景' }], 'zh')).toEqual([
+      { slug: 'landscape', name: '风景' },
+    ])
   })
 })
 

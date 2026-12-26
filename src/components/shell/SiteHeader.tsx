@@ -60,7 +60,7 @@ function HeaderContent({ locale, pathname, query }: { locale: Locale; pathname: 
         </nav>
         <div className={styles.tools}>
           <Link className={styles.searchIcon} href={`${root}/search`} aria-label={chinese ? '搜索' : 'Search'} />
-          <Link href={translated} lang={chinese ? 'en' : 'zh-Hans'}>{chinese ? 'EN' : '中文'}</Link>
+          <Link className={styles.langSwitch} href={translated} lang={chinese ? 'en' : 'zh-Hans'}>{chinese ? 'EN' : '中'}</Link>
         </div>
     </div>
   </>

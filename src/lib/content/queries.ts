@@ -2,8 +2,14 @@ import type { ArchiveEntry } from './types'
 
 export type SearchParams = Record<string, string | string[] | undefined>
 export const sortOptions = ['date-desc', 'date-asc', 'title-asc', 'size-desc', 'size-asc'] as const
-export const sizes = ['s', 'm', 'l', 'unknown'] as const
+export type SortOption = (typeof sortOptions)[number]
+export const sizes = ['s', 'm', 'l'] as const
+export const pageSizes = [20, 40, 60] as const
+export type PageSize = (typeof pageSizes)[number]
+export const decades = [1970, 1980, 1990, 2000, 2010] as const
 export const entryTypes = ['biography', 'artwork', 'exhibition', 'article', 'publication'] as const
+
+const genreOrder = ['figure', 'abstract', 'landscape'] as const
 
 export function values(params: SearchParams, key: string): string[] {
   const value = params[key]
@@ -17,17 +23,116 @@ export function positivePage(params: SearchParams): number {
   return /^\d+$/.test(value) && Number.isSafeInteger(page) && page >= 1 ? page : 0
 }
 
-export function yearParam(params: SearchParams, key: 'from' | 'to'): number | undefined {
+export function clampPage(params: SearchParams, totalPages: number): number {
+  const maxPage = Math.max(1, totalPages)
+  const parsed = positivePage(params)
+  return parsed < 1 ? 1 : Math.min(parsed, maxPage)
+}
+
+export function pageSize(params: SearchParams): PageSize {
+  const raw = values(params, 'perPage')[0]
+  if (raw === '40') return 40
+  if (raw === '60') return 60
+  return 20
+}
+
+export function parseSort(params: SearchParams): SortOption {
+  const value = values(params, 'sort')[0]
+  return (sortOptions as readonly string[]).includes(value ?? '') ? (value as SortOption) : 'date-desc'
+}
+
+/** Resolves Go to Page input: returns null for blank/0/non-numeric (restore current page), clamps > totalPages to last page. */
+export function resolveGoToPage(raw: string, totalPages: number): number | null {
+  const trimmed = raw.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  const parsed = Number(trimmed)
+  if (!Number.isSafeInteger(parsed) || parsed < 1) return null
+  return Math.min(parsed, Math.max(1, totalPages))
+}
+
+export function yearParam(params: SearchParams, key: 'from' | 'to' | 'year' | 'decade'): number | undefined {
   const value = values(params, key)[0]
-  return value && /^\d{4}$/.test(value) ? Number(value) : undefined
+  if (!value || !/^\d{4}$/.test(value)) return undefined
+  const parsed = Number(value)
+  return parsed >= 1000 && parsed <= 2999 ? parsed : undefined
+}
+
+export function resolvedYearRange(params: SearchParams): { from?: number; to?: number } {
+  const year = yearParam(params, 'year')
+  if (year !== undefined) return { from: year, to: year }
+  const decade = yearParam(params, 'decade')
+  if (decade !== undefined && (decades as readonly number[]).includes(decade)) {
+    return { from: decade, to: decade + 9 }
+  }
+  const from = yearParam(params, 'from')
+  const to = yearParam(params, 'to')
+  if (from !== undefined && to !== undefined && from > to) return {}
+  return { from, to }
+}
+
+export function selectedDecade(params: SearchParams): number | undefined {
+  const { from, to } = resolvedYearRange(params)
+  return from !== undefined && to === from + 9 && (decades as readonly number[]).includes(from) ? from : undefined
+}
+
+export type YearDropdownSelection = { value: string; label: string; custom: boolean }
+
+export function selectedYearDropdown(params: SearchParams): YearDropdownSelection | undefined {
+  if (selectedDecade(params) !== undefined) return undefined
+  const { from, to } = resolvedYearRange(params)
+  if (from !== undefined && to !== undefined) {
+    if (from === to) return { value: String(from), label: String(from), custom: false }
+    return { value: `${from}-${to}`, label: `${from}–${to}`, custom: true }
+  }
+  if (from !== undefined) return { value: `${from}-`, label: `${from}–`, custom: true }
+  if (to !== undefined) return { value: `-${to}`, label: `–${to}`, custom: true }
+  return undefined
 }
 
 export function yearMatches(date: string, params: SearchParams) {
-  const from = yearParam(params, 'from')
-  const to = yearParam(params, 'to')
+  const { from, to } = resolvedYearRange(params)
   if (from === undefined && to === undefined) return true
   const year = Number(date.slice(0, 4))
   return year !== 0 && (from === undefined || year >= from) && (to === undefined || year <= to)
+}
+
+export function workYears(entries: ArchiveEntry[], extraYear?: number): number[] {
+  const found = new Set<number>()
+  for (const entry of entries) {
+    if (entry.type !== 'artwork') continue
+    const raw = entry.date.slice(0, 4)
+    if (!/^\d{4}$/.test(raw)) continue
+    const year = Number(raw)
+    if (year >= 1000 && year <= 2999) found.add(year)
+  }
+  if (extraYear !== undefined && extraYear >= 1000 && extraYear <= 2999) found.add(extraYear)
+  return [...found].sort((left, right) => right - left)
+}
+
+/** Orders existing genre terms per Modao (Figure, Abstract, landscape, then any extras) without fabricating absent terms. */
+export function formatWorkGenres(
+  terms: { name: string; slug: string }[],
+  locale: 'en' | 'zh',
+): { name: string; slug: string }[] {
+  const rank = (slug: string) => {
+    const index = (genreOrder as readonly string[]).indexOf(slug)
+    return index === -1 ? genreOrder.length : index
+  }
+  return [...terms]
+    .sort((left, right) => rank(left.slug) - rank(right.slug))
+    .map((term) => ({
+      slug: term.slug,
+      name: locale === 'en' && term.slug === 'landscape' && term.name === 'Landscape' ? 'landscape' : term.name,
+    }))
+}
+
+export function paginationItems(currentPage: number, totalPages: number): (number | 'ellipsis')[] {
+  const total = Math.max(1, totalPages)
+  const current = Math.min(Math.max(1, currentPage), total)
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1)
+  if (current <= 4) return [1, 2, 3, 4, 5, 'ellipsis', total]
+  if (current >= total - 3) return [1, 'ellipsis', total - 4, total - 3, total - 2, total - 1, total]
+  return [1, 'ellipsis', current - 1, current, current + 1, 'ellipsis', total]
 }
 
 export function queryString(params: SearchParams, changes: SearchParams = {}): string {
@@ -56,7 +161,7 @@ export function timelineReturnQuery(raw: string | string[] | undefined, fallback
 export function listWorks(entries: ArchiveEntry[], params: SearchParams, locale: string): ArchiveEntry[] {
   const facets = (['genre', 'medium', 'support'] as const).map((key) => [key, values(params, key)] as const)
   const size = values(params, 'size')
-  const sort = values(params, 'sort')[0]
+  const sort = parseSort(params)
   return entries.filter((entry) => entry.type === 'artwork'
     && yearMatches(entry.date, params)
     && (!size.length || size.includes(entry.size ?? 'unknown'))

@@ -21,5 +21,10 @@ a { color: inherit; }
 .site-footer { margin-top: clamp(3rem, 9vw, 8rem); border-top: 1px solid var(--line); padding-top: 1rem; display: flex; flex-wrap: wrap; gap: .75rem 2rem; justify-content: space-between; }
 .site-footer a { text-decoration: none; }
 .site-footer a:hover { text-decoration: underline; }
+.archive:has([data-archive-page="works"]) { overflow-x: clip; }
 .archive:has([data-archive-page="works"]) > header { border-bottom: 0; }
+@media (min-width: 1050px) {
+  .archive:has([data-archive-page="works"]) { padding-top: 0; }
+  .archive:has([data-archive-page="works"]) > header { padding-top: clamp(1rem, 2.29vw, 2.75rem); padding-bottom: 0; width: max-content; background: transparent; z-index: 7; }
+}
 .archive:has([data-home-section="studio"]) > .site-footer { display: none; }
