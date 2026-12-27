@@ -98,6 +98,9 @@ test('a new image with only an English caption is refused whole, and saving agai
   const save = page.getByRole('button', { name: /^(Save and make public|保存并公开|Save|保存)$/ })
   await save.click()
   await expect(page.getByText(/English: |英文：/).first()).toBeVisible()
+  // The refusal names the field as the form does, not by its internal name.
+  await expect(page.getByText(/field is invalid: Alternative Text — English/).first()).toBeVisible()
+  await expect(page.getByText('_other_alt')).toHaveCount(0)
   expect(await count()).toBe(0)
   await page.locator('#field-_other_alt').fill('English alt text')
   await save.click()

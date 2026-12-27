@@ -205,6 +205,14 @@ function pairedPaths(fields: Field[], from = ''): string[] {
   })
 }
 
+// The name the form gives the copy of a text: "Alternative Text — English". The error names the field by it.
+function pairLabel(fields: Field[], path: string, ui: string, language: Language): string {
+  const field = findField(fields, path.split('.')) as (Field & { label?: Label }) | undefined
+  const raw = typeof field?.label === 'object' ? field.label[ui] ?? Object.values(field.label)[0] : field?.label
+  const plain = String(raw ?? path.split('.').at(-1) ?? path).replace(/\s—\s(Chinese|English|中文|英文)$/, '')
+  return `${plain} — ${languageName(ui, language)}`
+}
+
 // Checks the other language before the main one is written, so a refusal keeps the whole save out.
 // Drafts are not validated, so only saves that go public at once can be refused here.
 export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook & GlobalBeforeChangeHook => async (args) => {
@@ -214,7 +222,7 @@ export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook 
   if (!isPublic || !Object.keys(submitted).length || req.context.isPairWrite) return data
   const fields = ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
   const language = otherLanguage(asLanguage(req.locale))
-  const errors: { path: string; message: string }[] = []
+  const errors: { path: string; label: string; message: string }[] = []
   // When no English text was touched, none is written, so none can fail: an old record may lack them. Once the
   // editor writes one, every required English text must be there, and all are checked before anything is saved.
   // A text typed and cleared again on a new record is not a text written. On an old record, a text is written
@@ -232,7 +240,7 @@ export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook 
     const field = findField(fields, path.split('.')) as (Field & { validate?: (value: unknown, options: Record<string, unknown>) => unknown | Promise<unknown>; required?: boolean }) | undefined
     if (!field?.validate) continue
     const result = await field.validate(value, { ...field, req, data, siblingData: data, path: path.split('.'), operation: 'update', event: 'submit', required: field.required, id: 'id' in data ? data.id : undefined })
-    if (typeof result === 'string') errors.push({ path: path.split('.').map((part, index, parts) => index === parts.length - 1 ? pairName(part) : part).join('.'), message: result })
+    if (typeof result === 'string') errors.push({ path: path.split('.').map((part, index, parts) => index === parts.length - 1 ? pairName(part) : part).join('.'), label: pairLabel(fields, path, req.i18n.language, language), message: result })
   }
   if (errors.length) {
     const name = languageName(req.i18n.language, language)
@@ -251,12 +259,12 @@ function nestedPairRequest(req: PayloadRequest, context: Record<string, unknown>
 const languageName = (ui: string, language: Language) => adminMessage(ui, language === 'zh' ? 'Chinese' : 'English', language === 'zh' ? '中文' : '英文')
 
 // The save of the other language failed after the main one went through. Says which text to look at.
-function explainFailure(req: PayloadRequest, language: Language, error: unknown): never {
+function explainFailure(req: PayloadRequest, language: Language, error: unknown, fields: Field[]): never {
   const ui = req.i18n.language
   const name = languageName(ui, language)
   if (error instanceof ValidationError) {
     const errors = error.data.errors.map((entry: { path: string; message: string }) => ({
-      path: entry.path.split('.').map((part, index, parts) => index === parts.length - 1 ? pairName(part) : part).join('.'), message: adminMessage(ui, `${name}: ${entry.message}`, `${name}：${entry.message}`),
+      path: entry.path.split('.').map((part, index, parts) => index === parts.length - 1 ? pairName(part) : part).join('.'), label: pairLabel(fields, entry.path, ui, language), message: adminMessage(ui, `${name}: ${entry.message}`, `${name}：${entry.message}`),
     }))
     throw new ValidationError({ errors }, req.t)
   }
@@ -302,6 +310,6 @@ export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & 
     }, doc)
     return typeof written?.updatedAt === 'string' ? { ...shown, updatedAt: written.updatedAt } : shown
   } catch (error) {
-    explainFailure(req, language, error)
+    explainFailure(req, language, error, ('collection' in args ? args.collection?.fields : args.global?.fields) ?? [])
   }
 }

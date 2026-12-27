@@ -289,3 +289,13 @@ describe('a new record whose English was typed and cleared', () => {
     await expect(cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '乙', _other_alt: '' } as never })).rejects.toMatchObject({ data: { errors: [{ path: '_other_alt' }] } })
   })
 })
+
+describe('the error for a refused English text', () => {
+  it('names the field as the form does, not by its internal name', async () => {
+    const attempt = plate('named-error.png').then((file) => cms.create({
+      collection: 'media', locale: 'zh', data: { alt: '只有中文', credit: 'S', copyright: 'S', ...sent('caption', 'English caption', null) } as never, file,
+    }))
+    await expect(attempt).rejects.toMatchObject({ message: expect.stringContaining('— English') })
+    await expect(attempt).rejects.not.toMatchObject({ message: expect.stringContaining('_other_') })
+  })
+})

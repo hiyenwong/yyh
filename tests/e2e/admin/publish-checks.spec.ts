@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, request, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
 
 // The publish dialog of a record edited in both languages: it must not publish what the editor has not seen,
@@ -21,7 +21,15 @@ const open = async (page: Page, id: number) => {
   await page.waitForLoadState('networkidle')
 }
 const statusBar = (page: Page) => page.getByRole('group', { name: /Language status|语言状态/ })
-const publicTitle = async (page: Page, id: number, locale: 'en' | 'zh') => (await (await page.request.get(`/api/articles/${id}?locale=${locale}&depth=0`)).json()).title
+// What a visitor reads: a request with no sign-in, which cannot see drafts.
+const publicTitle = async (page: Page, id: number, locale: 'en' | 'zh') => {
+  const visitor = await request.newContext({ baseURL: new URL(page.url()).origin })
+  try {
+    return (await (await visitor.get(`/api/articles/${id}?locale=${locale}&depth=0`)).json()).title
+  } finally {
+    await visitor.dispose()
+  }
+}
 
 test.beforeEach(async ({ page }) => {
   page.setDefaultTimeout(10_000)
