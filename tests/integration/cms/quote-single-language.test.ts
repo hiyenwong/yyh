@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import type { Payload } from 'payload'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { createLocalReq, type Payload } from 'payload'
 import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
 
@@ -117,15 +117,138 @@ it('goes back to the published version afterwards without losing the other langu
   expect(await draftText(id, 'zh')).toBe('新的中文')
 })
 
-it('reports an error when the other language cannot be put back, instead of hiding it', async () => {
+// The published versions of one quote, newest first, with both languages of each text.
+async function publishedVersions(id: number): Promise<{ id: number; version: { text?: Record<string, string | null>; author?: Record<string, string | null> } }[]> {
+  const { json } = await api('GET', `/quotes/versions?locale=all&depth=0&sort=-updatedAt&limit=50&where[parent][equals]=${id}&where[version._status][equals]=published`)
+  return json.docs.filter((doc: { snapshot?: boolean }) => doc.snapshot !== true)
+}
+
+it.each([
+  ['after 26 drafts of the other language', async (id: number) => { for (let n = 0; n < 26; n += 1) await draft(id, 'en', `Draft ${n}`) }],
+  ['with a draft of the other language', async (id: number) => { await draft(id, 'en', 'Draft one') }],
+] as const)('%s, the new published version holds the public other language, so restoring it and publishing keeps it', async (_name, prepare) => {
+  const id = await publishedQuote('Public English', '公开中文')
+  await prepare(id)
+  expect((await publishOnly(id, 'zh', '新的中文')).status).toBe(200)
+  const [latest] = await publishedVersions(id)
+  expect(latest.version.text).toEqual({ en: 'Public English', zh: '新的中文' })
+  expect((await api('POST', `/quotes/versions/${latest.id}`)).status).toBe(200)
+  expect((await api('PATCH', `/quotes/${id}?locale=zh`, { body: { text: '新的中文', _status: 'published' } })).status).toBe(200)
+  expect(await publicText(id, 'en')).toBe('Public English')
+  expect(await publicText(id, 'zh')).toBe('新的中文')
+})
+
+it('after a take-down, the new published version carries no old text of the other language', async () => {
+  const id = await publishedQuote('Old English', '旧中文')
+  expect((await api('PATCH', `/quotes/${id}?locale=en`, { body: { _status: 'draft' } })).status).toBe(200)
+  expect((await publishOnly(id, 'zh', '新的中文')).status).toBe(200)
+  const [latest] = await publishedVersions(id)
+  expect(latest.version.text?.en ?? null).toBeNull()
+  expect(latest.version.text?.zh).toBe('新的中文')
+})
+
+it('keeps the other language in the new published version for the author too, and leaves drafts as they were', async () => {
+  const id = await publishedQuote('Public English', '公开中文')
+  await draft(id, 'en', 'Draft English')
+  const before = (await api('GET', `/quotes/versions?locale=all&depth=0&limit=50&where[parent][equals]=${id}&where[version._status][equals]=draft`)).json.docs
+  expect((await publishOnly(id, 'zh', '新的中文')).status).toBe(200)
+  const after = (await api('GET', `/quotes/versions?locale=all&depth=0&limit=50&where[parent][equals]=${id}&where[version._status][equals]=draft`)).json.docs
+  // The text of the draft versions that were there is untouched; Payload adds its own snapshot of the draft.
+  const kept = after.filter((doc: { id: number }) => before.some((old: { id: number }) => old.id === doc.id))
+  expect(kept.map((doc: { version: unknown }) => doc.version)).toEqual(before.map((doc: { version: unknown }) => doc.version))
+  expect(await draftText(id, 'en')).toBe('Draft English')
+})
+
+it('does not carry the text of one quote into the next save on the same request', async () => {
+  const first = await publishedQuote('First English', '第一中文')
+  const second = await publishedQuote('Second English', '第二中文')
+  await draft(first, 'en', 'First draft')
+  await draft(second, 'en', 'Second draft')
+  const req = await createLocalReq({}, cms)
+  req.user = (await cms.find({ collection: 'users', where: { email: { equals: 'one-language@example.test' } }, limit: 1 })).docs[0] as never
+  req.context = {}
+  await cms.update({ collection: 'quotes', id: first, locale: 'zh', data: { text: '新的第一', _status: 'published' }, publishSpecificLocale: 'zh', req })
+  expect(req.context.publicBefore).toBeUndefined()
+  await cms.update({ collection: 'quotes', id: second, locale: 'zh', data: { text: '新的第二' }, draft: true, req })
+  expect(await publicText(second, 'en')).toBe('Second English')
+  expect(await publicText(second, 'zh')).toBe('第二中文')
+  expect(await publicText(first, 'en')).toBe('First English')
+})
+
+it('answers a record ID that is not a number as before, with a 400 and no database read', async () => {
+  const spy = vi.spyOn(cms.db, 'findOne')
+  const result = await api('PATCH', '/quotes/abc?locale=zh&publishSpecificLocale=zh', { body: { text: '中文', _status: 'published' } })
+  const reads = spy.mock.calls.filter(([args]) => (args as { locale?: string }).locale === 'all').length
+  vi.restoreAllMocks()
+  expect(result.status).toBe(400)
+  expect(reads).toBe(0)
+})
+
+it('does not read the public record for a request with no signed-in user', async () => {
+  const id = await publishedQuote('Public English', '公开中文')
+  const spy = vi.spyOn(cms.db, 'findOne')
+  const result = await api('PATCH', `/quotes/${id}?locale=zh&publishSpecificLocale=zh`, { body: { text: '中文', _status: 'published' }, signedIn: false })
+  const reads = spy.mock.calls.filter(([args]) => (args as { locale?: string }).locale === 'all').length
+  vi.restoreAllMocks()
+  expect([401, 403]).toContain(result.status)
+  expect(reads).toBe(0)
+})
+
+it('puts the public quote back when the correction fails twice, and a second publication then comes out right', async () => {
+  const id = await publishedQuote('Public English', '公开中文')
+  await draft(id, 'en', 'Draft English')
+  const original = cms.db.updateOne.bind(cms.db)
+  let calls = 0
+  vi.spyOn(cms.db, 'updateOne').mockImplementation((args) => {
+    calls += 1
+    // 1: Payload's own save. 2 and 3: the correction and its retry. 4: putting the record back.
+    return calls === 2 || calls === 3 ? Promise.reject(new Error('locked')) : original(args)
+  })
+  const failed = await publishOnly(id, 'zh', '新的中文')
+  vi.restoreAllMocks()
+  expect(failed.status).toBeGreaterThanOrEqual(500)
+  expect(await publicText(id, 'en')).toBe('Public English')
+  expect(await publicText(id, 'zh')).toBe('公开中文')
+  expect((await publishOnly(id, 'zh', '新的中文')).status).toBe(200)
+  expect(await publicText(id, 'en')).toBe('Public English')
+  expect(await publicText(id, 'zh')).toBe('新的中文')
+})
+
+it('retries the correction once, so one failed write does not fail the publication', async () => {
   const id = await publishedQuote('Public English', '公开中文')
   const original = cms.db.updateOne.bind(cms.db)
   let calls = 0
   vi.spyOn(cms.db, 'updateOne').mockImplementation((args) => {
     calls += 1
-    return calls === 1 ? original(args) : Promise.reject(new Error('locked'))
+    return calls === 2 ? Promise.reject(new Error('locked')) : original(args)
   })
   const result = await publishOnly(id, 'zh', '新的中文')
   vi.restoreAllMocks()
-  expect(result.status).toBeGreaterThanOrEqual(500)
+  expect(result.status).toBe(200)
+  expect(await publicText(id, 'en')).toBe('Public English')
+})
+
+describe('publishing only one language needs text that becomes public', () => {
+  it('refuses "only Chinese" for a quote that has only an English draft and no Chinese text', async () => {
+    const created = await api('POST', '/quotes?locale=en&draft=true', { body: { text: 'Only English draft' } })
+    const id = created.json.doc.id as number
+    const result = await publishOnly(id, 'zh', '')
+    expect(result.status).toBe(400)
+    expect(JSON.stringify(result.json)).toContain('Enter the quote in at least one language before publishing.')
+    expect(await publicText(id, 'zh')).toBe('HTTP 404')
+  })
+
+  it('accepts it when the other language is already public, with no new text in this one', async () => {
+    const id = await publishedQuote('Public English', '公开中文')
+    const result = await publishOnly(id, 'zh', '')
+    expect(result.status).toBe(200)
+    expect(await publicText(id, 'en')).toBe('Public English')
+  })
+
+  it('accepts it when text is entered for the language published', async () => {
+    const created = await api('POST', '/quotes?locale=en&draft=true', { body: { text: 'Only English draft' } })
+    const id = created.json.doc.id as number
+    expect((await publishOnly(id, 'zh', '中文')).status).toBe(200)
+    expect(await publicText(id, 'zh')).toBe('中文')
+  })
 })

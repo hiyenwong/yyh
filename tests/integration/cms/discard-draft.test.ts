@@ -22,11 +22,11 @@ afterAll(async () => { await cms?.destroy() })
 beforeEach(() => { vi.restoreAllMocks() })
 
 type Method = 'GET' | 'POST' | 'PATCH'
-async function api(method: Method, path: string, { body, signedIn = true }: { body?: unknown; signedIn?: boolean } = {}) {
+async function api(method: Method, path: string, { body, signedIn = true, language }: { body?: unknown; signedIn?: boolean; language?: string } = {}) {
   const url = new URL(`/api${path}`, origin)
   const request = new Request(url, {
     method, body: body === undefined ? undefined : JSON.stringify(body),
-    headers: { 'Content-Type': 'application/json', Origin: origin, ...(signedIn && { Authorization: `JWT ${token}` }) },
+    headers: { 'Content-Type': 'application/json', Origin: origin, ...(language && { 'Accept-Language': language }), ...(signedIn && { Authorization: `JWT ${token}` }) },
   })
   const response = await { GET, POST, PATCH }[method](request, { params: Promise.resolve({ slug: url.pathname.split('/').slice(2) }) })
   const text = await response.text()
@@ -236,3 +236,16 @@ it('refuses Payload\'s own restore of a quote version', async () => {
   const version = (await cms.findVersions({ collection: 'quotes', where: { parent: { equals: id } }, limit: 1 })).docs[0]
   await expect(cms.restoreVersion({ collection: 'quotes', id: version.id })).rejects.toThrow()
 })
+
+it.each([['en', 'Updated successfully.'], ['zh', '更新成功。']] as const)(
+  'says "%s" success with the same sentence Payload shows for its own button',
+  async (language, sentence) => {
+    const id = await publishedQuote('Public English', '公开中文')
+    await saveDraft(id, 'en', 'Unfinished')
+    const quote = await api('POST', `/quotes/${id}/discard-draft?locale=${language}`, { language })
+    expect(quote.json.message).toBe(sentence)
+    const home = await api('POST', `/globals/homePage/discard-draft?locale=${language}`, { language })
+    // The home page may have nothing published here; when it has, the sentence is the same.
+    if (home.status === 200) expect(home.json.message).toBe(sentence)
+  },
+)

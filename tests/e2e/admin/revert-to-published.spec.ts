@@ -36,6 +36,8 @@ for (const ui of ['en', 'zh'] as const) {
     await openAsEditor(page, cms, `/admin/collections/quotes/${id}?locale=${ui}`, ui)
     await revert(page, ui, 'quote')
     await expect(page.locator('.status__value')).toHaveText(ui === 'zh' ? '已发布' : 'Published')
+    await expect(page.locator('.payload-toast-item.toast-success, .Toastify__toast--success').first())
+      .toContainText(ui === 'zh' ? '更新成功。' : 'Updated successfully.')
     expect({ en: await read('en'), zh: await read('zh') }).toEqual({ en: 'Public English', zh: '公开中文' })
     const draft = await (await cms.request.get(`/api/quotes/${id}?locale=${draftIn}&draft=true&depth=0`)).json()
     expect(draft.text).toBe(draftIn === 'en' ? 'Public English' : '公开中文')
@@ -69,6 +71,33 @@ for (const ui of ['en', 'zh'] as const) {
     await visitor.dispose()
   })
 }
+
+test('a slow request keeps the window open on "Reverting..." and is sent once', async ({ cms, page }) => {
+  const id = await cms.create('quotes', { text: 'Public English', _status: 'published' }, '?locale=en')
+  await cms.update(`/api/quotes/${id}?locale=zh`, { text: '公开中文', _status: 'published' })
+  await cms.update(`/api/quotes/${id}?locale=zh&draft=true`, { text: 'unfinished 未写完' })
+  await openAsEditor(page, cms, `/admin/collections/quotes/${id}?locale=en`, 'en')
+  let sent = 0
+  await page.route(/\/discard-draft/, async (route) => {
+    sent += 1
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    await route.continue()
+  })
+  await page.locator('#action-revert-to-published').click()
+  const modal = page.locator('.confirmation-modal').first()
+  await expect(modal).toBeVisible()
+  const confirm = modal.locator('button', { hasText: /Confirm/ }).first()
+  await confirm.click()
+  // The window stays and shows the working label; clicking again sends nothing more.
+  await expect(modal).toContainText('Reverting...')
+  if (shots) await modal.screenshot({ path: `${shots}/quote-en-reverting.png` })
+  await confirm.click({ force: true, timeout: 500 }).catch(() => undefined)
+  await page.waitForTimeout(500)
+  await expect(modal).toBeVisible()
+  await expect(modal).toBeHidden({ timeout: 10_000 })
+  expect(sent).toBe(1)
+  await expect(page.locator('.status__value')).toHaveText('Published')
+})
 
 // The other five kinds of content keep Payload's own button. This replays its two requests.
 const bilingual = [

@@ -80,7 +80,7 @@ export function discardCollectionDraft(slug: CollectionSlug): Endpoint {
       const doc = await req.payload.findByID({
         collection: slug, id, draft: true, locale: req.locale, fallbackLocale: false, depth: 0, req: nestedRequest(req),
       })
-      return Response.json({ doc, message: adminMessage(req.i18n.language, 'Reverted to the published version.', '已还原到已发布的版本。') })
+      return Response.json({ doc, message: req.t('general:updatedSuccessfully') })
     },
   }
 }
@@ -107,7 +107,7 @@ export function discardGlobalDraft(slug: GlobalSlug): Endpoint {
       const doc = await req.payload.findGlobal({
         slug, draft: true, locale: req.locale, fallbackLocale: false, depth: 0, req: nestedRequest(req),
       })
-      return Response.json({ doc, message: adminMessage(req.i18n.language, 'Reverted to the published version.', '已还原到已发布的版本。') })
+      return Response.json({ doc, message: req.t('general:updatedSuccessfully') })
     },
   }
 }

@@ -62,7 +62,7 @@ export function RevertToPublished() {
             </Button>
             <ConfirmationModal
               body={t('version:aboutToRevertToPublished')} confirmingLabel={t('version:reverting')}
-              heading={t('version:confirmRevertToSaved')} modalSlug={revertModalSlug} onConfirm={() => { void performAction() }}
+              heading={t('version:confirmRevertToSaved')} modalSlug={revertModalSlug} onConfirm={() => performAction()}
             />
           </Fragment>
         )}
