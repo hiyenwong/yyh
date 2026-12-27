@@ -36,7 +36,7 @@ export const HomePage: GlobalConfig = {
   slug: 'homePage',
   label: adminLabel('Home Page', '首页设置'),
   access: { read: readPublished, readVersions: isAuthenticated, update: isAuthenticated },
-  versions: { drafts: { validate: true }, max: 25 },
+  versions: { drafts: { validate: true }, max: 50 },
   hooks: {
     beforeOperation: [blockDirectRestore, rememberPair],
     beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), keepHomePublished],

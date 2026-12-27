@@ -46,7 +46,7 @@ export const Quotes: CollectionConfig = {
     useAsTitle: 'text', defaultColumns: ['text', '_other_text', 'author', 'sourceArticle', '_status'],
     components: { edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'] } },
   },
-  versions: { drafts: true, maxPerDoc: 25 },
+  versions: { drafts: true, maxPerDoc: 50 },
   access: {
     read: readPublished, readVersions: isAuthenticated,
     create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,

@@ -46,7 +46,7 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
     },
     // Which text a visitor may receive depends on the status, so a query always reads it.
     forceSelect: { _status: true },
-    versions: { drafts: { localizeStatus: true }, maxPerDoc: 25 },
+    versions: { drafts: { localizeStatus: true }, maxPerDoc: 50 },
     access: {
       read: readPublishedLanguage, readVersions: isAuthenticated,
       create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
