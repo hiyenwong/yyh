@@ -127,14 +127,14 @@ export function PublishPair() {
 
   const confirmLabel = (language: Language) => adminMessage(ui, `Confirm: take down ${languageName(ui, language)}`, `确认下线${languageName(ui, language)}`)
 
-  const askTakeDown = (language: Language) => {
-    confirmShownAt.current = Date.now()
+  const askTakeDown = (event: MouseEvent, language: Language) => {
+    confirmShownAt.current = event.timeStamp
     setTakingDown(language)
   }
 
   // A click that is part of a double click, or that comes right after the question appeared, is the same gesture that opened it.
   const confirmTakeDown = (event: MouseEvent, language: Language) => {
-    if (event.detail > 1 || Date.now() - confirmShownAt.current < CONFIRM_DELAY_MS) return
+    if (event.detail > 1 || event.timeStamp - confirmShownAt.current < CONFIRM_DELAY_MS) return
     void takeDown(language)
   }
 
@@ -245,7 +245,7 @@ export function PublishPair() {
               <span className={styles.confirmRow}><button type="button" onClick={(event) => confirmTakeDown(event, language)}>{confirmLabel(language)}</button></span>
             </>
             : <>
-              <button type="button" onClick={() => askTakeDown(language)}>{adminMessage(ui, `Take down ${languageName(ui, language)}…`, `下线${languageName(ui, language)}…`)}</button>
+              <button type="button" onClick={(event) => askTakeDown(event, language)}>{adminMessage(ui, `Take down ${languageName(ui, language)}…`, `下线${languageName(ui, language)}…`)}</button>
               {/* An invisible copy of the confirmation holds its room, so the dialog (centred on the screen) does not move when the question appears. */}
               <span className={`${styles.confirmRow} ${styles.reserved}`} aria-hidden="true"><button type="button" tabIndex={-1}>{confirmLabel(language)}</button></span>
             </>}
