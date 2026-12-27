@@ -271,3 +271,21 @@ describe('publishing only one language of a quote or the home page', () => {
     })
   }
 })
+
+// English typed and cleared again on a new record is no English at all.
+describe('a new record whose English was typed and cleared', () => {
+  it('saves a new image with only Chinese', async () => {
+    const created = await cms.create({ collection: 'media', locale: 'zh', data: { alt: '只有中文', credit: 'S', copyright: 'S', _other_alt: '', _other_caption: '' } as never, file: await plate('cleared.png') })
+    expect(created.id).toBeTruthy()
+  })
+
+  it('saves a new taxonomy term with only Chinese', async () => {
+    const term = await cms.create({ collection: 'taxonomyTerms', locale: 'zh', data: { kind: 'genre', slug: 'cleared-genre', name: '只有中文', _other_name: '' } as never })
+    expect(term.id).toBeTruthy()
+  })
+
+  it('still refuses to clear an English required text that is saved', async () => {
+    const created = await cms.create({ collection: 'media', locale: 'zh', data: { alt: '甲', _other_alt: 'Saved alt', credit: 'S', copyright: 'S' } as never, file: await plate('clear-saved.png') })
+    await expect(cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '乙', _other_alt: '' } as never })).rejects.toMatchObject({ data: { errors: [{ path: '_other_alt' }] } })
+  })
+})

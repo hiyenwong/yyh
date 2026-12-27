@@ -217,12 +217,16 @@ export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook 
   const errors: { path: string; message: string }[] = []
   // When no English text was touched, none is written, so none can fail: an old record may lack them. Once the
   // editor writes one, every required English text must be there, and all are checked before anything is saved.
+  // A text typed and cleared again on a new record is not a text written. On an old record, a text is written
+  // when it differs from the saved one, or from what the page was opened with.
   const baseline = sentBaseline(req)
-  if (!Object.entries(submitted).some(([path, value]) => !(path in baseline) || isEdited(req, path, value))) return data
   const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
   const id = 'originalDoc' in args ? (args.originalDoc as Doc | undefined)?.id : undefined
+  const isNew = Boolean(subject.collection) && id === undefined
   // A new record has no English yet. For an old one, a text the request leaves out is the saved one.
-  const saved = (subject.collection && id === undefined) ? {} : await readLanguage(req, subject, id, language, true)
+  const saved = isNew ? {} : await readLanguage(req, subject, id, language, true)
+  const isWritten = ([path, value]: [string, unknown]) => isNew ? !isBlank(value) : path in baseline ? isEdited(req, path, value) : !sameText(readPath(saved, `${path}.${language}`), value)
+  if (!Object.entries(submitted).some(isWritten)) return data
   for (const path of pairedPaths(fields)) {
     const value = path in submitted ? submitted[path] : readPath(saved, `${path}.${language}`)
     const field = findField(fields, path.split('.')) as (Field & { validate?: (value: unknown, options: Record<string, unknown>) => unknown | Promise<unknown>; required?: boolean }) | undefined
