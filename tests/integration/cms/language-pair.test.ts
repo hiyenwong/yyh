@@ -279,8 +279,10 @@ describe('two editors at once, and records that have no English yet', () => {
     expect(saved.alt.en ?? null).toBeNull()
   })
 
-  it('still requires the English text when it is written on purpose and left empty on a new image', async () => {
-    const attempt = cms.create({ collection: 'media', locale: 'zh', data: { alt: '新图', credit: 'X', copyright: 'X', ...other({ alt: '' }) } as never, file: await plate('new-media.png') })
+  it('saves a new image with only Chinese when the English text was left empty, and asks for it once any English is written', async () => {
+    const created = await cms.create({ collection: 'media', locale: 'zh', data: { alt: '新图', credit: 'X', copyright: 'X', ...other({ alt: '' }) } as never, file: await plate('new-media.png') })
+    expect(created.id).toBeTruthy()
+    const attempt = cms.create({ collection: 'media', locale: 'zh', data: { alt: '新图二', credit: 'X', copyright: 'X', ...other({ alt: '', caption: 'English caption' }) } as never, file: await plate('new-media-two.png') })
     await expect(attempt).rejects.toMatchObject({ data: { errors: [{ path: '_other_alt' }] } })
   })
 
