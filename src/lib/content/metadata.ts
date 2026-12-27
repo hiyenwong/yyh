@@ -11,6 +11,11 @@ export function siteBasePath(): string {
   return pathname === '/' ? '' : pathname.replace(/\/+$/, '')
 }
 
+/** Native form actions bypass the router, so they need the base path spelled out. */
+export function formAction(route: string): string {
+  return `${siteBasePath()}${route}`
+}
+
 /** Title for pages that do not exist; every document needs a non-empty title. */
 export function notFoundMetadata(locale: Locale): Metadata {
   return {

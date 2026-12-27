@@ -3,7 +3,7 @@
 import type { ReactNode, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 
-export function LiveFilters({ children, action, className }: { children: ReactNode; action: string; className: string }) {
+export function LiveFilters({ children, action, nativeAction, className }: { children: ReactNode; action: string; nativeAction: string; className: string }) {
   const router = useRouter()
   function update(event: FormEvent<HTMLFormElement>) {
     const form = event.currentTarget
@@ -14,7 +14,7 @@ export function LiveFilters({ children, action, className }: { children: ReactNo
     })
     router.replace(`${action}?${query}`, { scroll: false })
   }
-  return <form id="works-filter" action={action} className={className} onChange={update}
+  return <form id="works-filter" action={nativeAction} className={className} onChange={update}
     onSubmit={(event) => { event.preventDefault(); update(event) }}>{children}</form>
 }
 
