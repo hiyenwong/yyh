@@ -1,6 +1,5 @@
 import { pageMetadata, siteBasePath, typeLabel } from '../../../../lib/content/metadata'
-import { WorksCatalogueControls } from '../../../../components/archive/LiveFilters'
-import { WorksPagination } from '../../../../components/archive/WorksPagination'
+import { WorksCatalogueShell } from '../../../../components/archive/LiveFilters'
 import { RestoreWorksScroll } from '../../../../components/archive/WorksScroll'
 import { ArchiveCard } from '../../../../components/archive/ArchiveCard'
 import styles from '../../../../components/archive/archive.module.css'
@@ -60,6 +59,7 @@ export default async function Works({ params, searchParams }: {
     perPage: perPage === 20 ? undefined : String(perPage),
     page: page > 1 ? String(page) : undefined,
   }
+  const effectiveRoute = route + queryString(normalizedState)
   const viewerQuery = queryString(state, { page: page > 1 ? String(page) : undefined })
 
   const genres = formatWorkGenres(archive.terms.genre, locale)
@@ -68,10 +68,10 @@ export default async function Works({ params, searchParams }: {
   const sizeTerms = sizes.map((slug) => ({ slug, name: slug.toUpperCase() }))
 
   return (
-    <section data-archive-page="works" className={styles.catalogue}>
-      <RestoreWorksScroll />
+    <section data-archive-page="works" data-works-route={effectiveRoute} className={styles.catalogue}>
+      <RestoreWorksScroll effectiveRoute={effectiveRoute} />
       <h1 className="sr-only">{zh ? '作品' : 'Works'}</h1>
-      <WorksCatalogueControls
+      <WorksCatalogueShell
         action={route}
         formAction={`${siteBasePath()}${route}`}
         zh={zh}
@@ -84,34 +84,28 @@ export default async function Works({ params, searchParams }: {
           to: range.to?.toString(),
           sort,
           perPage,
+          page,
         }}
         genres={genres}
         mediums={mediums}
         supports={supports}
         sizes={sizeTerms}
         years={years}
-        includePerPageInput={result.length === 0}
-      />
-      <div className={styles.grid}>
-        {shown.map((entry) => (
-          <ArchiveCard
-            key={entry.slug}
-            entry={entry}
-            locale={locale}
-            href={`${route}/${entry.slug}${viewerQuery}`}
-          />
-        ))}
-      </div>
-      {!shown.length && <p>{zh ? '没有符合条件的作品。' : 'No works match these filters.'}</p>}
-      <WorksPagination
-        action={route}
-        zh={zh}
-        state={normalizedState}
         total={result.length}
-        page={page}
         totalPages={totalPages}
-        perPage={perPage}
-      />
+      >
+        <div className={styles.grid}>
+          {shown.map((entry) => (
+            <ArchiveCard
+              key={entry.slug}
+              entry={entry}
+              locale={locale}
+              href={`${route}/${entry.slug}${viewerQuery}`}
+            />
+          ))}
+        </div>
+        {!shown.length && <p>{zh ? '没有符合条件的作品。' : 'No works match these filters.'}</p>}
+      </WorksCatalogueShell>
     </section>
   )
 }

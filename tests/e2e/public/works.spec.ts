@@ -220,3 +220,171 @@ test('restores scroll position after closing an artwork opened from a non-canoni
   await expect(page).toHaveURL(/\/en\/works\?sort=title-asc&genre=abstract$/)
   await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - previousScroll)).toBeLessThan(5)
 })
+
+test('preserves concurrent filter and perPage updates under slow 2s RSC responses (QA-01)', async ({ page }) => {
+  test.setTimeout(30_000)
+  await page.goto('/en/works', { waitUntil: 'networkidle' })
+  await page.route('**/en/works**', async (route) => {
+    const request = route.request()
+    const isRsc = Boolean(request.headers()['rsc']) || new URL(request.url()).searchParams.has('_rsc')
+    if (isRsc) await new Promise((resolve) => setTimeout(resolve, 2000))
+    await route.continue().catch(() => {})
+  })
+
+  const figureBox = page.getByRole('checkbox', { name: 'Figure', exact: true })
+  const abstractBox = page.getByRole('checkbox', { name: 'Abstract', exact: true })
+  const perPage = page.getByRole('combobox', { name: 'Artworks per page' })
+
+  // Check Figure then immediately switch perPage to 40 before RSC returns.
+  await figureBox.check()
+  await perPage.selectOption('40')
+  await expect(page).toHaveURL(/genre=figure.*perPage=40|perPage=40.*genre=figure/, { timeout: 10_000 })
+  await expect(figureBox).toBeChecked()
+  await expect(perPage).toHaveValue('40')
+
+  // Switch perPage to 60 then immediately check Abstract before RSC returns.
+  await perPage.selectOption('60')
+  await abstractBox.check()
+  await expect(page).toHaveURL(/genre=abstract/, { timeout: 10_000 })
+  await expect(page).toHaveURL(/genre=figure/, { timeout: 10_000 })
+  await expect(page).toHaveURL(/perPage=60/, { timeout: 10_000 })
+  await expect(abstractBox).toBeChecked()
+  await expect(figureBox).toBeChecked()
+  await expect(perPage).toHaveValue('60')
+})
+
+test('invalidates in-flight optimistic filter when clicking header Works link during slow response (QA-02)', async ({ page }) => {
+  test.setTimeout(30_000)
+  await page.goto('/en/works', { waitUntil: 'networkidle' })
+  await page.route('**/en/works**', async (route) => {
+    const request = route.request()
+    const isRsc = Boolean(request.headers()['rsc']) || new URL(request.url()).searchParams.has('_rsc')
+    if (isRsc) await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue().catch(() => {})
+  })
+
+  const abstractBox = page.getByRole('checkbox', { name: 'Abstract', exact: true })
+  const figureBox = page.getByRole('checkbox', { name: 'Figure', exact: true })
+  await abstractBox.check()
+  await expect(abstractBox).toBeChecked()
+
+  // Click header Works before the 1.5s RSC response settles.
+  await page.getByRole('banner').getByRole('link', { name: 'Works', exact: true }).click()
+  await expect(abstractBox).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  // Wait beyond the delayed RSC timeout to confirm Abstract is not resurrected.
+  await page.waitForTimeout(2000)
+  await expect(page).toHaveURL(/\/en\/works$/)
+  await expect(abstractBox).not.toBeChecked()
+
+  // Next filter click must produce ONLY genre=figure, not genre=abstract&genre=figure.
+  await figureBox.check()
+  await expect(page).toHaveURL(/\/en\/works\?genre=figure$/, { timeout: 10_000 })
+  await expect(figureBox).toBeChecked()
+  await expect(abstractBox).not.toBeChecked()
+})
+
+test('exposes mobile Go to Page confirm button and enterkeyhint without horizontal overflow (QA-03)', async ({ page }) => {
+  for (const [locale, goLabel] of [['en', 'Go'], ['zh', '前往']] as const) {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto(`/${locale}/works`)
+    const pagination = page.getByRole('navigation', { name: locale === 'zh' ? '分页' : 'Pagination' })
+    const jump = pagination.locator('#works-go-to-page')
+    const goButton = pagination.getByRole('button', { name: goLabel, exact: true })
+    await expect(jump).toHaveAttribute('enterkeyhint', 'go')
+    await expect(goButton).toBeVisible()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow, `${locale} at 375px`).toBeLessThanOrEqual(0)
+    await jump.fill('0')
+    await goButton.click()
+    await expect(jump).toHaveValue('1')
+  }
+})
+
+test('allows modifier and middle clicks on Clear Filter to open a new tab without mutating current filters (QA-04)', async ({ context, page }) => {
+  await page.goto('/en/works?genre=abstract&sort=title-asc', { waitUntil: 'networkidle' })
+  const clearLink = page.getByRole('link', { name: /Clear Filter/ })
+  const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+  const [popup] = await Promise.all([
+    context.waitForEvent('page'),
+    clearLink.click({ modifiers: [modifier] }),
+  ])
+  await popup.waitForLoadState('domcontentloaded')
+  await expect(popup).toHaveURL(/\/en\/works\?sort=title-asc$/)
+  await popup.close()
+
+  // Current tab retains its filter state untouched.
+  await expect(page).toHaveURL(/\/en\/works\?genre=abstract&sort=title-asc$/)
+  await expect(page.getByRole('checkbox', { name: 'Abstract', exact: true })).toBeChecked()
+})
+
+test('switches decades and overrides an active year when JavaScript is disabled (QA-05)', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  try {
+    // Active 80s -> check 90s -> Apply filters switches to 90s.
+    await page.goto('/en/works?from=1980&to=1989')
+    await expect(page.getByRole('checkbox', { name: '80s', exact: true })).toBeChecked()
+    await page.getByRole('checkbox', { name: '90s', exact: true }).check()
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
+    await expect(page.getByRole('checkbox', { name: '90s', exact: true })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: '80s', exact: true })).not.toBeChecked()
+
+    // Active 90s -> check 70s (earlier in DOM) -> Apply filters switches to 70s.
+    await page.getByRole('checkbox', { name: '70s', exact: true }).check()
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
+    await expect(page.getByRole('checkbox', { name: '70s', exact: true })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: '90s', exact: true })).not.toBeChecked()
+
+    // Active single year 1989 -> check 90s -> Apply filters switches to 90s and clears year select.
+    await page.goto('/en/works?from=1989&to=1989')
+    await expect(page.getByRole('combobox', { name: 'Years', exact: true })).toHaveValue('1989')
+    await page.getByRole('checkbox', { name: '90s', exact: true }).check()
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
+    await expect(page.getByRole('checkbox', { name: '90s', exact: true })).toBeChecked()
+    await expect(page.getByRole('combobox', { name: 'Years', exact: true })).toHaveValue('')
+  } finally {
+    await context.close()
+  }
+})
+
+test('restores scroll position after closing an artwork opened from out-of-bounds ?page=99 (QA-06)', async ({ page }) => {
+  await page.setViewportSize({ width: 540, height: 500 })
+  await page.goto('/en/works?page=99', { waitUntil: 'networkidle' })
+  const work = page.getByRole('link', { name: /Trees/ })
+  await work.scrollIntoViewIfNeeded()
+  await page.evaluate(() => {
+    document.addEventListener('click', () => {
+      sessionStorage.setItem('test:previous-scroll', String(window.scrollY))
+    }, { capture: true, once: true })
+  })
+  await work.click()
+  await expect(page.getByRole('heading', { name: 'Trees' })).toBeVisible()
+  const previousScroll = await page.evaluate(() => Number(sessionStorage.getItem('test:previous-scroll')))
+  expect(previousScroll).toBeGreaterThan(300)
+  await expect(page.getByRole('navigation', { name: 'Artwork navigation' })).toHaveAttribute('data-keyboard-ready', 'true')
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/\/en\/works$/)
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - previousScroll)).toBeLessThan(5)
+})
+
+test('consistently restores desktop scroll position without sticky-header offset drift across repeated returns (QA-07)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await page.goto('/en/works?sort=title-asc', { waitUntil: 'networkidle' })
+  const work = page.getByRole('link', { name: /Trees/ })
+  for (let round = 1; round <= 5; round++) {
+    await work.scrollIntoViewIfNeeded()
+    const before = await page.evaluate(() => window.scrollY)
+    expect(before, `round ${round}`).toBeGreaterThan(200)
+    await work.click()
+    await expect(page.getByRole('heading', { name: 'Trees' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Artwork navigation' })).toHaveAttribute('data-keyboard-ready', 'true')
+    await page.keyboard.press('Escape')
+    await expect(page).toHaveURL(/\/en\/works\?sort=title-asc$/)
+    await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - before)).toBeLessThan(5)
+    // Wait two frames to ensure post-commit ResizeObserver never pulls scroll up by one header height.
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    const settled = await page.evaluate(() => window.scrollY)
+    expect(Math.abs(settled - before), `round ${round} settled`).toBeLessThan(5)
+  }
+})

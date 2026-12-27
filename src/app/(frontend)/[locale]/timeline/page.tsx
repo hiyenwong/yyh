@@ -97,7 +97,7 @@ export default async function Timeline({ params, searchParams }: {
             </div>}
             {group.length > limit && <Link className={styles.yearMore} href={route + queryString(state, {
               expanded: open ? expanded.filter((item) => item !== key) : [...expanded, key],
-            })} scroll={false}>{open ? (zh ? '收起' : 'Collapse') : (zh ? '展开' : 'More')}</Link>}
+            })} scroll={false}>{open ? (zh ? '收起' : 'Collapse') : (zh ? '更多' : 'More')}</Link>}
           </section>
         })}
       </div>

@@ -42,41 +42,69 @@ export function parseSort(params: SearchParams): SortOption {
   return (sortOptions as readonly string[]).includes(value ?? '') ? (value as SortOption) : 'date-desc'
 }
 
-/** Resolves Go to Page input: returns null for blank/0/non-numeric (restore current page), clamps > totalPages to last page. */
+/** Resolves Go to Page input: returns null for blank/0/non-numeric (restore current page), clamps any positive integer > totalPages (including > MAX_SAFE_INTEGER) to last page. */
 export function resolveGoToPage(raw: string, totalPages: number): number | null {
   const trimmed = raw.trim()
   if (!/^\d+$/.test(trimmed)) return null
-  const parsed = Number(trimmed)
-  if (!Number.isSafeInteger(parsed) || parsed < 1) return null
-  return Math.min(parsed, Math.max(1, totalPages))
+  const stripped = trimmed.replace(/^0+/, '')
+  if (!stripped) return null
+  const maxPage = Math.max(1, totalPages)
+  const parsed = Number(stripped)
+  if (!Number.isSafeInteger(parsed)) return maxPage
+  return Math.min(parsed, maxPage)
 }
 
-export function yearParam(params: SearchParams, key: 'from' | 'to' | 'year' | 'decade'): number | undefined {
+export function yearParam(params: SearchParams, key: 'from' | 'to' | 'year' | 'decade' | 'prevDecade'): number | undefined {
   const value = values(params, key)[0]
   if (!value || !/^\d{4}$/.test(value)) return undefined
   const parsed = Number(value)
   return parsed >= 1000 && parsed <= 2999 ? parsed : undefined
 }
 
+function parseYearString(raw?: string): { from?: number; to?: number } | null {
+  if (!raw) return null
+  if (/^\d{4}$/.test(raw)) {
+    const parsed = Number(raw)
+    return parsed >= 1000 && parsed <= 2999 ? { from: parsed, to: parsed } : null
+  }
+  const custom = /^(\d{4})?-(\d{4})?$/.exec(raw)
+  if (!custom) return null
+  const from = custom[1] ? Number(custom[1]) : undefined
+  const to = custom[2] ? Number(custom[2]) : undefined
+  const validFrom = from !== undefined && from >= 1000 && from <= 2999 ? from : undefined
+  const validTo = to !== undefined && to >= 1000 && to <= 2999 ? to : undefined
+  if ((validFrom !== undefined || validTo !== undefined) && (validFrom === undefined || validTo === undefined || validFrom <= validTo)) {
+    return { from: validFrom, to: validTo }
+  }
+  return null
+}
+
+function validDecadeList(params: SearchParams): number[] {
+  return values(params, 'decade')
+    .filter((value) => /^\d{4}$/.test(value))
+    .map(Number)
+    .filter((value) => (decades as readonly number[]).includes(value))
+}
+
 export function resolvedYearRange(params: SearchParams): { from?: number; to?: number } {
   const rawYear = values(params, 'year')[0]
-  const year = yearParam(params, 'year')
-  if (year !== undefined) return { from: year, to: year }
-  if (rawYear) {
-    const custom = /^(\d{4})?-(\d{4})?$/.exec(rawYear)
-    if (custom) {
-      const from = custom[1] ? Number(custom[1]) : undefined
-      const to = custom[2] ? Number(custom[2]) : undefined
-      const validFrom = from !== undefined && from >= 1000 && from <= 2999 ? from : undefined
-      const validTo = to !== undefined && to >= 1000 && to <= 2999 ? to : undefined
-      if ((validFrom !== undefined || validTo !== undefined) && (validFrom === undefined || validTo === undefined || validFrom <= validTo)) {
-        return { from: validFrom, to: validTo }
-      }
-    }
+  const prevYear = values(params, 'prevYear')[0]
+  const parsedYear = parseYearString(rawYear)
+
+  const prevDecade = yearParam(params, 'prevDecade')
+  const submittedDecades = validDecadeList(params)
+  const newDecade = prevDecade !== undefined
+    ? submittedDecades.find((value) => value !== prevDecade)
+    : undefined
+  const chosenDecade = newDecade ?? submittedDecades[0]
+
+  // When a no-JS form submits both an unchanged previous year and a newly checked decade, prefer the new decade.
+  if (parsedYear && chosenDecade !== undefined && prevYear !== undefined && rawYear === prevYear) {
+    return { from: chosenDecade, to: chosenDecade + 9 }
   }
-  const decade = yearParam(params, 'decade')
-  if (decade !== undefined && (decades as readonly number[]).includes(decade)) {
-    return { from: decade, to: decade + 9 }
+  if (parsedYear) return parsedYear
+  if (chosenDecade !== undefined) {
+    return { from: chosenDecade, to: chosenDecade + 9 }
   }
   const from = yearParam(params, 'from')
   const to = yearParam(params, 'to')
@@ -262,4 +290,15 @@ export function resolveOptimisticBase<T>(
   initial: T,
 ): T {
   return latest && latest.epoch === epoch ? latest.state : initial
+}
+
+/** Returns true only for unmodified primary-button clicks so modifier/middle clicks keep native browser behavior (e.g. open in new tab). */
+export function isPlainLeftClick(event: {
+  button: number
+  metaKey: boolean
+  ctrlKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+}): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }

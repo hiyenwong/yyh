@@ -25,6 +25,6 @@ a { color: inherit; }
 .archive:has([data-archive-page="works"]) > header { border-bottom: 0; }
 @media (min-width: 1050px) {
   .archive:has([data-archive-page="works"]) { padding-top: 0; }
-  .archive:has([data-archive-page="works"]) > header { padding-top: clamp(1rem, 2.29vw, 2.75rem); padding-bottom: 0; width: max-content; background: transparent; z-index: 7; }
+  .archive:has([data-archive-page="works"]) > header { padding-top: clamp(1.2rem, 2.66vw, 3.19rem); padding-bottom: 0; width: max-content; background: transparent; z-index: 7; }
 }
 .archive:has([data-home-section="studio"]) > .site-footer { display: none; }

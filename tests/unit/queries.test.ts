@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canonicalWorksRoute, clampPage, entryTypes, formatWorkGenres, listWorks, pageSize, paginationItems,
+  canonicalWorksRoute, clampPage, entryTypes, formatWorkGenres, isPlainLeftClick, listWorks, pageSize, paginationItems,
   paramsFromUrl, parseSort, positivePage, queryString, resolvedYearRange, resolveGoToPage,
   resolveOptimisticBase, searchEntries, searchText, selectedDecade, selectedYearDropdown,
   syncOptimisticState, timelineEntries, timelineReturnQuery, timelineTypes, validSearchText,
@@ -48,6 +48,12 @@ describe('archive URL state', () => {
     expect(yearParam({ year: '1989' }, 'year')).toBe(1989)
     expect(resolvedYearRange({ decade: '1980' })).toEqual({ from: 1980, to: 1989 })
     expect(resolvedYearRange({ year: '1989', decade: '1980' })).toEqual({ from: 1989, to: 1989 })
+    expect(resolvedYearRange({ prevDecade: '1980', decade: ['1980', '1990'] })).toEqual({ from: 1990, to: 1999 })
+    expect(resolvedYearRange({ prevDecade: '1990', decade: ['1970', '1990'] })).toEqual({ from: 1970, to: 1979 })
+    expect(resolvedYearRange({ prevYear: '1985', year: '1985', decade: '1990' })).toEqual({ from: 1990, to: 1999 })
+    expect(resolvedYearRange({ prevDecade: '1980', decade: '1980', year: '1985' })).toEqual({ from: 1985, to: 1985 })
+    expect(resolvedYearRange({ prevYear: '1985', year: '1985' })).toEqual({ from: 1985, to: 1985 })
+    expect(resolvedYearRange({ prevYear: '1985-1995', year: '1985-1995', decade: '2000' })).toEqual({ from: 2000, to: 2009 })
     expect(resolvedYearRange({ year: '1985-1995' })).toEqual({ from: 1985, to: 1995 })
     expect(resolvedYearRange({ year: '1985-' })).toEqual({ from: 1985, to: undefined })
     expect(resolvedYearRange({ year: '-1995' })).toEqual({ from: undefined, to: 1995 })
@@ -92,6 +98,10 @@ describe('archive URL state', () => {
     expect(resolveGoToPage('-2', 5)).toBeNull()
     expect(resolveGoToPage('99', 5)).toBe(5)
     expect(resolveGoToPage('03', 5)).toBe(3)
+    expect(resolveGoToPage('99999999999999999999', 5)).toBe(5)
+    expect(resolveGoToPage('123456789012345678901234', 8)).toBe(8)
+    expect(resolveGoToPage('000000000000000000003', 5)).toBe(3)
+    expect(resolveGoToPage('00000000000000000000', 5)).toBeNull()
     expect(paginationItems(1, 1)).toEqual([1])
     expect(paginationItems(4, 7)).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(paginationItems(1, 50)).toEqual([1, 2, 3, 4, 5, 'ellipsis', 50])
@@ -149,6 +159,16 @@ describe('archive URL state', () => {
       .not.toBe(canonicalWorksRoute('/en/works?genre=abstract&perPage=40'))
     expect(canonicalWorksRoute('/zh/works?genre=abstract'))
       .not.toBe(canonicalWorksRoute('/en/works?genre=abstract'))
+  })
+
+  it('recognizes only unmodified primary-button clicks for client interception', () => {
+    expect(isPlainLeftClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false })).toBe(true)
+    expect(isPlainLeftClick({ button: 1, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false })).toBe(false)
+    expect(isPlainLeftClick({ button: 2, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false })).toBe(false)
+    expect(isPlainLeftClick({ button: 0, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false })).toBe(false)
+    expect(isPlainLeftClick({ button: 0, metaKey: false, ctrlKey: true, shiftKey: false, altKey: false })).toBe(false)
+    expect(isPlainLeftClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: true, altKey: false })).toBe(false)
+    expect(isPlainLeftClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: true })).toBe(false)
   })
 })
 
