@@ -5,7 +5,7 @@ import type {
 import { APIError, Forbidden, isolateObjectProperty, NotFound } from 'payload'
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import {
-  asLanguage, isBlank, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
+  asLanguage, isBlank, labelOf, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
   type Language, type LanguageStatus,
 } from '../lib/content/languages'
 import { failField, findSavedLocales, nestedRequest } from './publishing'
@@ -290,7 +290,12 @@ function languageStatusEndpoint(collection: CollectionSlug, required: Requiremen
         hasChanges: (published.includes(language) && hasSharedChanges) || texts.some((path) => !sameValue(readPath(live, `${path}.${language}`), readPath(latest, `${path}.${language}`))),
         missing: missingFrom(required, (path) => readPath(latest, texts.includes(path) ? `${path}.${language}` : path)),
       })
+      const sharedChanges = published.length
+        ? sharedFields(fields).filter(({ path, isReadOnly }) => !isReadOnly && !sameValue(readPath(live, path), readPath(latest, path)))
+          .map(({ path, label }) => ({ path, label: labelOf(label, path) }))
+        : []
       const status: LanguageStatus = {
+        updatedAt: String(readPath(latest, 'updatedAt') ?? ''), sharedChanges,
         baseLocale, needsReview: needsReview && published.length === languages.length,
         shared: published.length ? Object.fromEntries(sharedFields(fields).map(({ path }) => [path, readPath(live, path) ?? null])) : {},
         languages: { en: describe('en'), zh: describe('zh') },

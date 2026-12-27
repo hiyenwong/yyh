@@ -39,23 +39,23 @@ describe('an article saved twice from the same page', () => {
 
   it('answers with the English it saved as the new baseline', async () => {
     const created = await start('twice-base')
-    const answer = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '乙', ...sent('title', 'C', 'A') } as never }) as Answer
+    const answer = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '乙', ...sent('title', 'C', 'A') } as never }) as unknown as Answer
     expect(answer._base_title).toBe('C')
     expect(answer._other_title).toBe('C')
   })
 
   it('saves a second English change that follows the answer of the first', async () => {
     const created = await start('twice-two')
-    const first = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '乙', ...sent('title', 'C', 'A') } as never }) as Answer
-    const second = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '丙', ...sent('title', 'D', first._base_title) } as never }) as Answer
+    const first = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '乙', ...sent('title', 'C', 'A') } as never }) as unknown as Answer
+    const second = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '丙', ...sent('title', 'D', first._base_title) } as never }) as unknown as Answer
     expect(await english(created.id)).toBe('D')
     expect(second._base_title).toBe('D')
   })
 
   it('writes the first text again when the editor goes A, C, A', async () => {
     const created = await start('twice-back')
-    const first = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('title', 'C', 'A') } as never }) as Answer
-    const back = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('title', 'A', first._base_title) } as never }) as Answer
+    const first = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('title', 'C', 'A') } as never }) as unknown as Answer
+    const back = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('title', 'A', first._base_title) } as never }) as unknown as Answer
     expect(await english(created.id)).toBe('A')
     expect(back._other_title).toBe('A')
     expect(back._base_title).toBe('A')
@@ -66,25 +66,25 @@ describe('an article saved twice from the same page', () => {
     const answer = await cms.update({
       collection: 'articles', id: created.id, locale: 'zh', draft: true,
       data: { title: '乙', ...sent('title', 'A', 'A'), ...sent('summary', 'S2', 'S') } as never,
-    }) as Answer
+    }) as unknown as Answer
     expect(answer._base_title).toBe('A')
     expect(answer._base_summary).toBe('S2')
   })
 
   it('does not call a save of its own a save of someone else, for rich text as well', async () => {
     const created = await start('twice-rich', { _other_body: richText('one') })
-    const first = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('body', richText('two'), richText('one')) } as never }) as Answer
+    const first = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('body', richText('two'), richText('one')) } as never }) as unknown as Answer
     expect(textOf(first._base_body)).toContain('two')
-    const second = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('body', richText('three'), first._base_body) } as never }) as Answer
+    const second = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('body', richText('three'), first._base_body) } as never }) as unknown as Answer
     expect(textOf(await english(created.id, 'body'))).toContain('three')
-    const back = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('body', richText('one'), second._base_body) } as never }) as Answer
+    const back = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('body', richText('one'), second._base_body) } as never }) as unknown as Answer
     expect(textOf(await english(created.id, 'body'))).toContain('one')
     expect(textOf(back._base_body)).toContain('one')
   })
 
   it('still refuses to hide the English of someone else, whatever the baseline of the page', async () => {
     const created = await start('twice-other')
-    const first = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('title', 'C', 'A') } as never }) as Answer
+    const first = await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('title', 'C', 'A') } as never }) as unknown as Answer
     await cms.update({ collection: 'articles', id: created.id, locale: 'en', draft: true, data: { title: 'Z' } })
     await expect(cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '甲', ...sent('title', 'D', first._base_title) } as never }))
       .rejects.toMatchObject({ status: 409 })
@@ -96,25 +96,25 @@ describe('records that save at once, saved twice from the same page', () => {
   it('leaves the baseline alone when the English text fails, so the editor can fix it and save again', async () => {
     const created = await cms.create({ collection: 'media', locale: 'zh', data: { alt: '甲', credit: 'S', copyright: 'S', _other_alt: 'Alt' } as never, file: await plate('twice-fail.png') })
     await expect(cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '乙', ...sent('alt', '', 'Alt') } as never })).rejects.toMatchObject({ data: { errors: [{ path: '_other_alt' }] } })
-    const again = await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '乙', ...sent('alt', 'Alt Two', 'Alt') } as never }) as Answer
+    const again = await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '乙', ...sent('alt', 'Alt Two', 'Alt') } as never }) as unknown as Answer
     expect(again._base_alt).toBe('Alt Two')
     expect(await cms.findByID({ collection: 'media', id: created.id, locale: 'en', depth: 0 })).toMatchObject({ alt: 'Alt Two' })
   })
 
   it('keeps an image in step: the time, then the English text back again', async () => {
     const created = await cms.create({ collection: 'media', locale: 'zh', data: { alt: '甲', credit: 'S', copyright: 'S', _other_alt: 'A' } as never, file: await plate('twice-media.png') })
-    const first = await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '甲', ...sent('alt', 'C', 'A') } as never }) as Answer
+    const first = await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '甲', ...sent('alt', 'C', 'A') } as never }) as unknown as Answer
     expect(first.updatedAt).toBe((await cms.findByID({ collection: 'media', id: created.id, locale: 'zh', depth: 0 })).updatedAt)
-    const second = await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '甲', ...sent('alt', 'A', first._base_alt) } as never }) as Answer
+    const second = await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '甲', ...sent('alt', 'A', first._base_alt) } as never }) as unknown as Answer
     expect(second._base_alt).toBe('A')
     expect(await cms.findByID({ collection: 'media', id: created.id, locale: 'en', depth: 0 })).toMatchObject({ alt: 'A' })
   })
 
   it('keeps a taxonomy term in step', async () => {
     const term = await cms.create({ collection: 'taxonomyTerms', locale: 'zh', data: { kind: 'genre', slug: 'twice-genre', name: '甲', _other_name: 'A' } as never })
-    const first = await cms.update({ collection: 'taxonomyTerms', id: term.id, locale: 'zh', data: { name: '甲', ...sent('name', 'C', 'A') } as never }) as Answer
+    const first = await cms.update({ collection: 'taxonomyTerms', id: term.id, locale: 'zh', data: { name: '甲', ...sent('name', 'C', 'A') } as never }) as unknown as Answer
     expect(first.updatedAt).toBe((await cms.findByID({ collection: 'taxonomyTerms', id: term.id, locale: 'zh', depth: 0 })).updatedAt)
-    const second = await cms.update({ collection: 'taxonomyTerms', id: term.id, locale: 'zh', data: { name: '甲', ...sent('name', 'A', first._base_name) } as never }) as Answer
+    const second = await cms.update({ collection: 'taxonomyTerms', id: term.id, locale: 'zh', data: { name: '甲', ...sent('name', 'A', first._base_name) } as never }) as unknown as Answer
     expect(second._base_name).toBe('A')
   })
 

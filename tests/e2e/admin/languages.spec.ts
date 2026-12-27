@@ -52,8 +52,17 @@ test('publishes a work in Chinese, then adds and publishes the English', async (
   await page.locator('#field-catalogueNumber').fill('YYH-77')
   await publish.click()
   await expect(dialog.getByRole('checkbox', { name: /^中文/ })).toBeChecked()
+  // Chinese is not public with English only: no shared change reaches a public Chinese page yet, because it is chosen too.
+  await expect(dialog.getByRole('listitem')).toHaveCount(0)
   await dialog.getByRole('checkbox', { name: /^中文/ }).uncheck()
   await dialog.getByRole('checkbox', { name: /^英文/ }).check()
+  // Publishing English alone also changes what the public Chinese page shows, and the dialog says so at once.
+  await expect(dialog).toContainText('以下内容两种语言共用，中文页面也会同时更新：')
+  await expect(dialog.getByRole('listitem')).toHaveText(['作品编号'])
+  await dialog.getByRole('checkbox', { name: /^中文/ }).check()
+  await expect(dialog.getByRole('listitem')).toHaveCount(0)
+  await dialog.getByRole('checkbox', { name: /^中文/ }).uncheck()
+  await expect(dialog.getByRole('listitem')).toHaveText(['作品编号'])
   await page.screenshot({ path: 'test-results/languages-publish.png' })
   await dialog.getByRole('button', { name: '发布英文' }).click()
   await expect.poll(async () => (await request.get(`/en/works/${slug}`)).status()).toBe(200)

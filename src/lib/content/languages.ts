@@ -7,6 +7,10 @@ export type LanguageStatus = {
   needsReview: boolean
   // The shared values visitors see now. Empty while nothing is published.
   shared: Record<string, unknown>
+  // When the newest draft was saved. A page that opened earlier has not seen what was saved since.
+  updatedAt: string
+  // The shared values whose draft differs from what visitors see, which publishing either language would change.
+  sharedChanges: { path: string; label: { en: string; zh: string } }[]
   languages: Record<Language, { isPublished: boolean; hasChanges: boolean; missing: { path: string; label: { en: string; zh: string } }[] }>
 }
 
@@ -57,6 +61,14 @@ function collect(fields: AnyField[], prefix: string, localized: boolean): Shared
     const isLocalized = Boolean('localized' in field && field.localized)
     return isLocalized === localized ? [{ path: prefix + name, label: 'label' in field ? field.label : name, isReadOnly }] : []
   })
+}
+
+// A field label in both admin languages, whatever form the field gave it.
+export function labelOf(label: unknown, fallback: string): { en: string; zh: string } {
+  if (typeof label === 'string') return { en: label, zh: label }
+  const en = read(label, 'en')
+  const zh = read(label, 'zh')
+  return { en: typeof en === 'string' ? en : fallback, zh: typeof zh === 'string' ? zh : typeof en === 'string' ? en : fallback }
 }
 
 export function sharedFields(fields: AnyField[]): SharedField[] {

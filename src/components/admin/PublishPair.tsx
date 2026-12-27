@@ -8,8 +8,13 @@ import { useState } from 'react'
 import { adminMessage } from '../../i18n/admin'
 import { languages, otherLanguage, type Language, type LanguageStatus } from '../../lib/content/languages'
 import { describe, languageName } from './LanguageStatus'
+import { PublishChangedNotice } from './PublishChangedNotice'
+import { SharedChanges } from './SharedChanges'
 import styles from './language-status.module.css'
+import { lostNotice, type Action } from './publish-text'
+import { requestStatus, type Outcome } from './publish-requests'
 import { statusChanged, useLanguageStatus } from './useLanguageStatus'
+import { useSeenTime } from './useSeenTime'
 
 type Choice = Record<Language, boolean>
 const none: Choice = { zh: false, en: false }
@@ -41,29 +46,50 @@ export function PublishPair() {
   } = useDocumentInfo()
   const { submit } = useForm()
   const isModified = useFormModified()
-  const { openModal } = useModal()
+  const { closeModal, openModal } = useModal()
   const { i18n } = useTranslation()
   const ui = i18n.language
   const { load, status } = useLanguageStatus()
+  const seen = useSeenTime()
   const [choice, setChoice] = useState<Choice>(none)
   const [takingDown, setTakingDown] = useState<Language>()
   const [wasSaved, setWasSaved] = useState(false)
+  const [changed, setChanged] = useState<{ action: Action; hasUnsaved: boolean }>({ action: 'publish', hasUnsaved: false })
   if (!collectionSlug || !hasPublishPermission) return null
 
   const modalSlug = `publish-pair-${id ?? 'new'}`
+  const changedSlug = `publish-changed-${id ?? 'new'}`
   const canOpen = Boolean(id) && uploadStatus !== 'uploading'
   const label = adminMessage(ui, 'Publish…', '发布…')
 
+  const url = (query: Record<string, string>) =>
+    formatAdminURL({ apiRoute: routes.api, path: `/${collectionSlug}/${id}?${new URLSearchParams({ depth: '0', 'fallback-locale': 'null', ...query })}` })
+
+  // Someone else saved a draft after this page was opened: nothing is saved or published from here.
+  const stopForChange = (action: Action) => {
+    setChanged({ action, hasUnsaved: isModified })
+    closeModal(modalSlug)
+    openModal(changedSlug)
+  }
+
+  // Reads the status again. Returns false after stopping, when the draft is newer than the page.
+  const isCurrent = async (action: Action): Promise<LanguageStatus | undefined> => {
+    const current = await load()
+    if (seen.hasChanged(current)) { stopForChange(action); return undefined }
+    return current
+  }
+
   const ask = async () => {
     try {
+      // The check comes first: saving would put this page's text over the newer draft.
+      if (!await isCurrent('publish')) return
       // Unsaved text is saved as a draft first, so the choices below follow what the server holds.
       setWasSaved(isModified)
       if (isModified) {
         const saved = await submit({ action: url({ locale: 'zh', draft: 'true', autosave: 'false' }), method: 'PATCH', overrides: { _status: 'draft' } })
         if (!saved?.res.ok) return
       }
-      const current = await load()
-      setChoice(firstChoice(current))
+      setChoice(firstChoice(await load()))
       openModal(modalSlug)
     } catch (error) {
       console.error(error)
@@ -71,34 +97,44 @@ export function PublishPair() {
     }
   }
 
-  const url = (query: Record<string, string>) =>
-    formatAdminURL({ apiRoute: routes.api, path: `/${collectionSlug}/${id}?${new URLSearchParams({ depth: '0', 'fallback-locale': 'null', ...query })}` })
+  const publishOne = (language: Language): Promise<Outcome> =>
+    requestStatus(url({ locale: language, publishSpecificLocale: language }), 'published', adminMessage(ui, 'It could not be published.', '没有发布成功。'))
 
-  const publishOne = async (language: Language) => {
-    const response = await fetch(url({ locale: language, publishSpecificLocale: language }), {
-      method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ _status: 'published' }),
-    })
-    if (response.ok) return undefined
-    const body: { errors?: { message?: string; data?: { errors?: { message: string }[] } }[] } = await response.json().catch(() => ({}))
-    return body.errors?.flatMap((error) => error.data?.errors?.map(({ message }) => message) ?? [error.message ?? '']).filter(Boolean).join(' ')
-      || adminMessage(ui, 'It could not be published.', '没有发布成功。')
+  // Reads the status again after a request, and tells the language bar. A page that is offline keeps what it has.
+  const refresh = async () => {
+    try {
+      seen.remember(await load())
+      window.dispatchEvent(new Event(statusChanged))
+    } catch (error) {
+      console.error(error)
+    }
   }
 
   // Takes one language off the site. Its draft stays, and the other language is untouched.
   const takeDown = async (language: Language) => {
     setTakingDown(undefined)
-    const response = await fetch(url({ locale: language }), {
-      method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ _status: 'draft' }),
-    })
-    if (!response.ok) {
-      toast.error(adminMessage(ui, `${languageName(ui, language)} could not be taken down. Try again.`, `${languageName(ui, language)}没有下线成功，请重试。`))
+    const name = languageName(ui, language)
+    try {
+      if (!await isCurrent('take-down')) return
+    } catch (error) {
+      console.error(error)
+      toast.error(adminMessage(ui, 'The publication status could not be loaded. Try again.', '无法读取发布状态，请重试。'))
+      return
+    }
+    const outcome = await requestStatus(url({ locale: language }), 'draft', '')
+    if (outcome.kind !== 'done') {
+      toast.error(outcome.kind === 'lost'
+        ? `${name}${adminMessage(ui, ': ', '：')}${lostNotice(ui, 'take-down')}`
+        : adminMessage(ui, `${name} could not be taken down. Try again.`, `${name}没有下线成功，请重试。`))
+      if (outcome.kind === 'lost') await refresh()
       return
     }
     incrementVersionCount()
-    const current = await load()
+    const current = await load().catch(() => undefined)
+    seen.remember(current)
     setChoice(firstChoice(current))
     window.dispatchEvent(new Event(statusChanged))
-    toast.success(adminMessage(ui, `${languageName(ui, language)} is no longer public.`, `${languageName(ui, language)}已下线，不再公开。`))
+    toast.success(adminMessage(ui, `${name} is no longer public.`, `${name}已下线，不再公开。`))
   }
 
   const publish = async () => {
@@ -107,14 +143,25 @@ export function PublishPair() {
       toast.error(adminMessage(ui, 'Choose a language to publish.', '请先勾选要发布的语言。'))
       return
     }
+    // The page may have been open for a while, and someone else can save while the dialog is.
+    try {
+      if (!await isCurrent('publish')) return
+    } catch (error) {
+      console.error(error)
+      toast.error(adminMessage(ui, 'The publication status could not be loaded. Try again.', '无法读取发布状态，请重试。'))
+      return
+    }
     const original = status?.baseLocale ?? 'zh'
     const ordered = [...chosen].sort((left) => left === original ? -1 : 1)
     const done: Language[] = []
     for (const language of ordered) {
-      const problem = await publishOne(language)
-      if (problem) {
+      const outcome = await publishOne(language)
+      if (outcome.kind !== 'done') {
         const published = done.length ? done.map((name) => languageName(ui, name)).join(' ') : adminMessage(ui, 'none', '无')
-        toast.error(adminMessage(ui, `${languageName(ui, language)} was not published: ${problem} Published: ${published}.`, `${languageName(ui, language)}没有发布：${problem}已发布：${published}。`))
+        const name = languageName(ui, language)
+        toast.error(outcome.kind === 'lost'
+          ? adminMessage(ui, `${name}: ${lostNotice(ui, 'publish')} Published: ${published}.`, `${name}：${lostNotice(ui, 'publish')}已发布：${published}。`)
+          : adminMessage(ui, `${name} was not published: ${outcome.problem} Published: ${published}.`, `${name}没有发布：${outcome.problem}已发布：${published}。`))
         break
       }
       done.push(language)
@@ -125,13 +172,13 @@ export function PublishPair() {
       setUnpublishedVersionCount(0)
       incrementVersionCount()
     }
-    await load()
-    window.dispatchEvent(new Event(statusChanged))
+    await refresh()
     if (done.length) toast.success(adminMessage(ui, `Published ${done.map((language) => languageName(ui, language)).join(' and ')}.`, `已发布${done.map((language) => languageName(ui, language)).join('和')}。`))
   }
 
   return <>
     <FormSubmit buttonId="action-save" type="button" size="medium" disabled={!canOpen} onClick={ask}>{label}</FormSubmit>
+    <PublishChangedNotice slug={changedSlug} ui={ui} action={changed.action} hasUnsaved={changed.hasUnsaved} />
     <ConfirmationModal
       modalSlug={modalSlug} heading={adminMessage(ui, 'Publish', '发布')} confirmLabel={labelFor(ui, choice)} onConfirm={publish}
       confirmingLabel={adminMessage(ui, 'Publishing…', '正在发布…')} cancelLabel={adminMessage(ui, 'Cancel', '取消')}
@@ -150,6 +197,7 @@ export function PublishPair() {
           </label>
         })}
         {status && !status.languages[otherLanguage(status.baseLocale)].isPublished && <p>{adminMessage(ui, 'A language that was never public stays hidden unless you choose it.', '从未公开过的语言，不勾选就不会公开。')}</p>}
+        {status && <SharedChanges ui={ui} status={status} chosen={{ zh: choice.zh && canChoose(status, 'zh'), en: choice.en && canChoose(status, 'en') }} />}
         {status && languages.filter((language) => status.languages[language].isPublished).map((language) => <p key={language} className={styles.choice}>
           {takingDown === language
             ? <>
