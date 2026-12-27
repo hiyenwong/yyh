@@ -295,6 +295,54 @@ test.describe('a draft saved by someone else while this page publishes or takes 
     await expect(page.getByRole('dialog')).toContainText(changedNotice)
   })
 
+  const publishBoth = async (page: Page) => {
+    await publishButton(page).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('checkbox', { name: /^(Chinese|中文)/ }).check()
+    await dialog.getByRole('checkbox', { name: /^(English|英文)/ }).check()
+    await dialog.getByRole('button', { name: /^(Publish Chinese and English|发布中文和英文)$/ }).click()
+  }
+  const bothDrafts = async (cms: Parameters<typeof both>[0] & { update: (path: string, data: Record<string, unknown>) => Promise<void> }, title: string) => {
+    const id = await both(cms, title)
+    await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: `${title}草稿` })
+    await cms.update(`/api/articles/${id}?draft=true&locale=en`, { title: `${title} draft` })
+    return id
+  }
+
+  // The original language of a record made in English is English, so it is published first.
+  const isFirstPublication = (url: URL) => url.pathname.startsWith('/api/articles/') && url.searchParams.get('locale') === 'en' && url.searchParams.has('publishSpecificLocale')
+  test('starts the notice with what was published and what was not, when it stops between two languages', async ({ cms, page }) => {
+    const id = await bothDrafts(cms, 'Between Two')
+    await open(page, id)
+    await page.route(isFirstPublication, async (route) => {
+      const response = await route.fetch()
+      await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '两次发布之间写的' })
+      await route.fulfill({ response })
+    })
+    await publishBoth(page)
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(/English was published\. Chinese was not\.|英文已发布，中文没有发布。/)
+    await expect(dialog).toContainText(changedNotice)
+    expect(await publicTitle(page, id, 'zh')).toBe('Between Two中文')
+  })
+
+  test('does not call an unreadable status a change by someone else', async ({ cms, page }) => {
+    const id = await bothDrafts(cms, 'Unreadable')
+    await open(page, id)
+    let hasPublished = false
+    await page.route(isFirstPublication, async (route) => {
+      const response = await route.fetch()
+      hasPublished = true
+      await route.fulfill({ response })
+    })
+    await page.route((url) => url.pathname.endsWith('/languages'), (route) => hasPublished ? route.abort('connectionfailed') : route.continue())
+    await publishBoth(page)
+    await expect(page.getByText(/The publication status could not be loaded|无法读取发布状态/).first()).toBeVisible()
+    await expect(page.getByText(/English was published\. Chinese was not\.|英文已发布，中文没有发布。/).first()).toBeVisible()
+    await expect(page.getByRole('dialog').filter({ hasText: changedNotice })).toHaveCount(0)
+    expect(await publicTitle(page, id, 'zh')).toBe('Unreadable中文')
+  })
+
   test('is still new to the page after a take-down', async ({ cms, page }) => {
     const id = await both(cms, 'During Down')
     await open(page, id)

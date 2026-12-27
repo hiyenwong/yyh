@@ -11,7 +11,7 @@ import { describe, languageName } from './LanguageStatus'
 import { PublishChangedNotice } from './PublishChangedNotice'
 import { SharedChanges } from './SharedChanges'
 import styles from './language-status.module.css'
-import { lostNotice, type Action } from './publish-text'
+import { lostNotice, progressNotice, type Action, type Progress } from './publish-text'
 import { requestStatus, type Outcome } from './publish-requests'
 import { statusChanged, useLanguageStatus } from './useLanguageStatus'
 import { useSeenTime } from './useSeenTime'
@@ -57,7 +57,7 @@ export function PublishPair() {
   const [takingDown, setTakingDown] = useState<Language>()
   const confirmShownAt = useRef(0)
   const [wasSaved, setWasSaved] = useState(false)
-  const [changed, setChanged] = useState<{ action: Action; hasUnsaved: boolean }>({ action: 'publish', hasUnsaved: false })
+  const [changed, setChanged] = useState<{ action: Action; hasUnsaved: boolean; progress?: Progress }>({ action: 'publish', hasUnsaved: false })
   if (!collectionSlug || !hasPublishPermission) return null
 
   const modalSlug = `publish-pair-${id ?? 'new'}`
@@ -69,8 +69,8 @@ export function PublishPair() {
     formatAdminURL({ apiRoute: routes.api, path: `/${collectionSlug}/${id}?${new URLSearchParams({ depth: '0', 'fallback-locale': 'null', ...query })}` })
 
   // Someone else saved a draft after this page was opened: nothing is saved or published from here.
-  const stopForChange = (action: Action) => {
-    setChanged({ action, hasUnsaved: isModified })
+  const stopForChange = (action: Action, progress?: Progress) => {
+    setChanged({ action, hasUnsaved: isModified, progress })
     closeModal(modalSlug)
     openModal(changedSlug)
   }
@@ -125,7 +125,6 @@ export function PublishPair() {
     return { current, isOwn }
   }
 
-  // Takes one language off the site. Its draft stays, and the other language is untouched.
   const confirmLabel = (language: Language) => adminMessage(ui, `Confirm: take down ${languageName(ui, language)}`, `确认下线${languageName(ui, language)}`)
 
   const askTakeDown = (language: Language) => {
@@ -139,6 +138,7 @@ export function PublishPair() {
     void takeDown(language)
   }
 
+  // Takes one language off the site. Its draft stays, and the other language is untouched.
   const takeDown = async (language: Language) => {
     setTakingDown(undefined)
     const name = languageName(ui, language)
@@ -199,16 +199,24 @@ export function PublishPair() {
       setHasPublishedDoc(true)
       setUnpublishedVersionCount(0)
       incrementVersionCount()
-      const { isOwn } = await accept(outcome)
+      const { current, isOwn } = await accept(outcome)
+      const isUnreadable = current === undefined
       // Someone saved a draft since this request: the next language would publish text this page has not seen.
-      if (!isOwn && index < ordered.length - 1) { hasFailed = true; stopForChange('publish'); break }
+      if (!isOwn && index < ordered.length - 1) {
+        hasFailed = true
+        const progress: Progress = { published: done.map((name) => languageName(ui, name)), notPublished: ordered.slice(index + 1).map((name) => languageName(ui, name)) }
+        // A status that could not be read says nothing about someone else, so it is not called a change.
+        if (isUnreadable) toast.error(`${adminMessage(ui, 'The publication status could not be loaded. Try again.', '无法读取发布状态，请重试。')} ${progressNotice(ui, progress)}`)
+        else stopForChange('publish', progress)
+        break
+      }
     }
     if (done.length && !hasFailed) toast.success(adminMessage(ui, `Published ${done.map((language) => languageName(ui, language)).join(' and ')}.`, `已发布${done.map((language) => languageName(ui, language)).join('和')}。`))
   }
 
   return <>
     <FormSubmit buttonId="action-save" type="button" size="medium" disabled={!canOpen} onClick={ask}>{label}</FormSubmit>
-    <PublishChangedNotice slug={changedSlug} ui={ui} action={changed.action} hasUnsaved={changed.hasUnsaved} />
+    <PublishChangedNotice slug={changedSlug} ui={ui} action={changed.action} hasUnsaved={changed.hasUnsaved} progress={changed.progress} />
     <ConfirmationModal
       modalSlug={modalSlug} heading={adminMessage(ui, 'Publish', '发布')} confirmLabel={labelFor(ui, choice)} onConfirm={publish}
       confirmingLabel={adminMessage(ui, 'Publishing…', '正在发布…')} cancelLabel={adminMessage(ui, 'Cancel', '取消')}
