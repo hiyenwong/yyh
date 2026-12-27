@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Payload } from 'payload'
 import sharp from 'sharp'
 import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
@@ -249,3 +249,66 @@ it.each([['en', 'Updated successfully.'], ['zh', '更新成功。']] as const)(
     if (home.status === 200) expect(home.json.message).toBe(sentence)
   },
 )
+
+// Another editor has the quote open: Payload refuses their save with 423, and so must these two.
+describe('a quote another editor has open', () => {
+  let other: number
+  let me: number
+  beforeAll(async () => {
+    me = (await cms.find({ collection: 'users', where: { email: { equals: 'discard@example.test' } }, limit: 1 })).docs[0].id
+    other = (await cms.create({ collection: 'users', data: { email: 'holder@example.test', password: 'long-enough-password', role: 'editor' } })).id
+  })
+  async function lock(id: number, user: number, idleSeconds = 0): Promise<number> {
+    const created = await cms.create({
+      collection: 'payload-locked-documents', overrideAccess: true,
+      data: { document: { relationTo: 'quotes', value: id }, globalSlug: undefined, user: { relationTo: 'users', value: user } },
+    })
+    if (idleSeconds) {
+      await cms.db.updateOne({ collection: 'payload-locked-documents', id: created.id, data: { updatedAt: new Date(Date.now() - idleSeconds * 1000).toISOString() }, returning: false })
+    }
+    return created.id
+  }
+  async function quoteWithDraft() {
+    const id = await publishedQuote('Public English', '公开中文')
+    await saveDraft(id, 'en', 'Unfinished of the other editor')
+    return id
+  }
+  const versionIds = async (id: number) => (await cms.findVersions({ collection: 'quotes', where: { parent: { equals: id } }, limit: 100, pagination: false })).docs.map((doc) => doc.id).sort()
+
+  it('is refused with 423 for both going back and restoring a version, and nothing changes', async () => {
+    const id = await quoteWithDraft()
+    const [any] = (await cms.findVersions({ collection: 'quotes', where: { parent: { equals: id } }, limit: 1 })).docs
+    await lock(id, other)
+    const before = { record: await publicRecord('quotes', id), versions: await versionIds(id), draft: await editor(`/quotes/${id}?locale=en&draft=true&depth=0`), changes: await unpublishedChanges(id) }
+    expect((await discard(id, 'en')).status).toBe(423)
+    expect((await api('POST', `/quotes/versions/${any.id}?locale=en`)).status).toBe(423)
+    expect(await publicRecord('quotes', id)).toBe(before.record)
+    expect(await versionIds(id)).toEqual(before.versions)
+    expect(await editor(`/quotes/${id}?locale=en&draft=true&depth=0`)).toEqual(before.draft)
+    expect(before.draft.text).toBe('Unfinished of the other editor')
+    expect(await unpublishedChanges(id)).toBe(before.changes)
+    // The check only looks: the lock is still there.
+    expect((await cms.find({ collection: 'payload-locked-documents', where: { 'document.value': { equals: id } } })).totalDocs).toBe(1)
+  })
+
+  it('can be gone back on once the other editor has been idle past the lock time', async () => {
+    const id = await quoteWithDraft()
+    await lock(id, other, 301)
+    expect((await discard(id, 'en')).status).toBe(200)
+  })
+
+  it('can be restored from once the lock has run out', async () => {
+    const id = await quoteWithDraft()
+    const [any] = (await cms.findVersions({ collection: 'quotes', where: { parent: { equals: id } }, limit: 1 })).docs
+    await lock(id, other, 301)
+    expect((await api('POST', `/quotes/versions/${any.id}?locale=en`)).status).toBe(200)
+  })
+
+  it('can be gone back on and restored by the editor who holds the lock', async () => {
+    const id = await quoteWithDraft()
+    const [any] = (await cms.findVersions({ collection: 'quotes', where: { parent: { equals: id } }, limit: 1 })).docs
+    await lock(id, me)
+    expect((await api('POST', `/quotes/versions/${any.id}?locale=en`)).status).toBe(200)
+    expect((await discard(id, 'en')).status).toBe(200)
+  })
+})

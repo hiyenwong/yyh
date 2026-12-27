@@ -228,6 +228,49 @@ it('retries the correction once, so one failed write does not fail the publicati
   expect(await publicText(id, 'en')).toBe('Public English')
 })
 
+// Fails the read of the public record that comes right after Payload's own save, as many times as asked.
+function failReadAfterSave(times: number): void {
+  const read = cms.db.findOne.bind(cms.db)
+  const save = cms.db.updateOne.bind(cms.db)
+  let saved = false
+  let failures = 0
+  vi.spyOn(cms.db, 'updateOne').mockImplementation((args) => { saved = true; return save(args) })
+  vi.spyOn(cms.db, 'findOne').mockImplementation((args) => {
+    if (saved && failures < times) { failures += 1; return Promise.reject(new Error('read failed')) }
+    return read(args)
+  })
+}
+
+it('retries a failed read after the save, and the publication succeeds with the other language as it was', async () => {
+  const id = await publishedQuote('Public English', '公开中文')
+  await draft(id, 'en', 'Draft English')
+  failReadAfterSave(1)
+  const result = await publishOnly(id, 'zh', '新的中文')
+  vi.restoreAllMocks()
+  expect(result.status, JSON.stringify(result.json)).toBe(200)
+  expect(await publicText(id, 'en')).toBe('Public English')
+  expect(await publicText(id, 'zh')).toBe('新的中文')
+})
+
+it('puts the whole public record back when the read fails twice, and reports the error', async () => {
+  const created = await api('POST', '/quotes?locale=en', { body: { text: 'Public English', author: 'Author', sourceUrl: 'https://example.test/source', _status: 'published' } })
+  const id = created.json.doc.id as number
+  await api('PATCH', `/quotes/${id}?locale=zh`, { body: { text: '公开中文', author: '署名', _status: 'published' } })
+  await draft(id, 'en', 'Draft English')
+  const before = await cms.db.findOne({ collection: 'quotes', locale: 'all', where: { id: { equals: id } } }) as Record<string, unknown>
+  failReadAfterSave(2)
+  const result = await publishOnly(id, 'zh', '新的中文')
+  vi.restoreAllMocks()
+  expect(result.status).toBeGreaterThanOrEqual(500)
+  const after = await cms.db.findOne({ collection: 'quotes', locale: 'all', where: { id: { equals: id } } }) as Record<string, unknown>
+  expect(after).toEqual(before)
+  expect(await publicText(id, 'en')).toBe('Public English')
+  expect(await publicText(id, 'zh')).toBe('公开中文')
+  expect(after.sourceUrl).toBe('https://example.test/source')
+  expect((await publishOnly(id, 'zh', '新的中文')).status).toBe(200)
+  expect(await publicText(id, 'en')).toBe('Public English')
+})
+
 describe('publishing only one language needs text that becomes public', () => {
   it('refuses "only Chinese" for a quote that has only an English draft and no Chinese text', async () => {
     const created = await api('POST', '/quotes?locale=en&draft=true', { body: { text: 'Only English draft' } })

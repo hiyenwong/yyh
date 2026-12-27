@@ -51,8 +51,9 @@ export function publishOneLanguage(slug: CollectionSlug, paths: string[]): {
       const { db } = req.payload
       const withKept = (current: Doc | null, value: (path: string) => unknown): Doc =>
         Object.fromEntries(paths.map((path) => [path, { ...((current?.[path] ?? {}) as Doc), [kept]: value(path) }]))
-      const now = await db.findOne({ collection: slug, locale: 'all', req, where: { id: { equals: doc.id } } }) as Doc | null
       const correct = async (): Promise<void> => {
+        // The read is part of the attempt, so a failed read is retried and put back like a failed write.
+        const now = await db.findOne({ collection: slug, locale: 'all', req, where: { id: { equals: doc.id } } }) as Doc | null
         // The database replaces the languages of a text it is given, so each text goes in with both of its languages.
         const data = withKept(now, (path) => keptPublicValue(before, path))
         await db.updateOne({ collection: slug, id: doc.id, data, locale: kept, req, returning: false })
@@ -61,7 +62,7 @@ export function publishOneLanguage(slug: CollectionSlug, paths: string[]): {
       try {
         try { await correct() } catch { await correct() }
       } catch (err) {
-        await putBack(req, slug, before, paths, kept)
+        await putBack(req, slug, before, kept)
         throw err
       }
       return doc
@@ -84,15 +85,13 @@ async function fixLatestPublishedVersion(req: PayloadRequest, slug: CollectionSl
   })
 }
 
-// When the correction cannot be written, the public record goes back to what it was before this save, status
-// included, so that publishing again starts from the right content. The error is still reported.
-async function putBack(req: PayloadRequest, slug: CollectionSlug, before: Before, paths: string[], kept: string): Promise<void> {
+// When the correction cannot be written, the whole public record goes back to what it was before this save
+// (every field and the status), so that publishing again starts from the right content. The error is still reported.
+async function putBack(req: PayloadRequest, slug: CollectionSlug, before: Before, kept: string): Promise<void> {
   if (!before.record) return
-  const { db } = req.payload
-  const original = before.record
-  const data: Doc = { _status: original._status, ...Object.fromEntries(paths.map((path) => [path, original[path] ?? {}])) }
+  const data = Object.fromEntries(Object.entries(before.record).filter(([key]) => key !== 'id'))
   try {
-    await db.updateOne({ collection: slug, id: before.id, data, locale: kept, req, returning: false })
+    await req.payload.db.updateOne({ collection: slug, id: before.id, data, locale: kept, req, returning: false })
   } catch (err) {
     req.payload.logger.error({ err, msg: `Could not put the public ${slug}/${before.id} back after a failed save.` })
   }

@@ -99,6 +99,35 @@ test('a slow request keeps the window open on "Reverting..." and is sent once', 
   await expect(page.locator('.status__value')).toHaveText('Published')
 })
 
+test('going back is refused while another editor has the quote open, and the page stays "Changed"', async ({ cms, page, browser, baseURL }) => {
+  const id = await cms.create('quotes', { text: 'Public English', _status: 'published' }, '?locale=en')
+  await cms.update(`/api/quotes/${id}?locale=zh`, { text: '公开中文', _status: 'published' })
+  await cms.update(`/api/quotes/${id}?locale=zh&draft=true`, { text: 'unfinished of A' })
+  // Editor B has the page open first; then editor A opens it and starts typing, which takes the lock.
+  await openAsEditor(page, cms, `/admin/collections/quotes/${id}?locale=en`, 'en')
+  // Editor A opens the quote, which takes the lock.
+  const holder = await browser.newContext({ baseURL })
+  const login = await holder.request.post('/api/users/login', { headers: { Origin: baseURL ?? '' }, data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })
+  expect(login.ok()).toBeTruthy()
+  const holderPage = await holder.newPage()
+  await holderPage.goto(`/admin/collections/quotes/${id}?locale=zh`)
+  await expect(holderPage.locator('#action-revert-to-published')).toBeVisible()
+  // The lock is taken once A starts typing.
+  await holderPage.locator('textarea').first().fill('A is typing')
+  await expect.poll(async () => (await (await holder.request.get(`/api/payload-locked-documents?where[document.value][equals]=${id}`)).json()).totalDocs).toBe(1)
+
+  // Editor B tries to go back.
+  await page.locator('#action-revert-to-published').click()
+  const modal = page.locator('.confirmation-modal').first()
+  await modal.locator('button', { hasText: /Confirm/ }).first().click()
+  await expect(page.locator('.payload-toast-item.toast-error, .Toastify__toast--error').first()).toBeVisible()
+  await expect(modal).toBeHidden()
+  await expect(page.locator('.status__value')).toHaveText('Changed')
+  const draft = await (await cms.request.get(`/api/quotes/${id}?locale=zh&draft=true&depth=0`)).json()
+  expect(draft.text).toBe('unfinished of A')
+  await holder.close()
+})
+
 // The other five kinds of content keep Payload's own button. This replays its two requests.
 const bilingual = [
   { slug: 'artworks', create: (image: number) => ({ dateValue: '1981', datePrecision: 'year', images: [image] }) },

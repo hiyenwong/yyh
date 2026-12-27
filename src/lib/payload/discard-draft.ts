@@ -1,7 +1,7 @@
 import type {
   CollectionBeforeOperationHook, CollectionSlug, Endpoint, GlobalSlug, PayloadRequest, SanitizedCollectionConfig, SanitizedGlobalConfig,
 } from 'payload'
-import { APIError, enforceMaxVersions, Forbidden, NotFound } from 'payload'
+import { APIError, enforceMaxVersions, Forbidden, Locked, NotFound } from 'payload'
 import { nestedRequest } from '../../fields/publishing'
 import { adminMessage } from '../../i18n/admin'
 
@@ -23,6 +23,26 @@ function idFrom(req: PayloadRequest): number {
   const id = Number(req.routeParams?.id)
   if (!Number.isSafeInteger(id)) throw new NotFound(req.t)
   return id
+}
+
+const lockedDocumentsSlug = 'payload-locked-documents'
+const defaultLockSeconds = 300
+
+// Payload does not export its lock check, so this repeats it, without deleting the lock: another editor who has the
+// record open (and has not been idle past the lock time) keeps it, as they do for Payload's own save.
+async function refuseWhenLockedByAnother(req: PayloadRequest, slug: CollectionSlug, id: number): Promise<void> {
+  const setting = req.payload.collections[slug].config.lockDocuments
+  if (setting === false || !req.payload.collections[lockedDocumentsSlug as CollectionSlug]) return
+  const { docs: [lock] } = await req.payload.db.find<{ updatedAt: string; user?: { value?: unknown } }>({
+    collection: lockedDocumentsSlug as CollectionSlug, limit: 1, pagination: false, req, sort: '-updatedAt',
+    where: { and: [{ 'document.relationTo': { equals: slug } }, { 'document.value': { equals: id } }] },
+  })
+  if (!lock) return
+  const seconds = typeof setting === 'object' ? setting.duration : defaultLockSeconds
+  const idle = Date.now() - new Date(lock.updatedAt).getTime()
+  if (lock.user?.value !== req.user?.id && idle <= seconds * 1000) {
+    throw new Locked(`Document with ID ${id} is currently locked by another user and cannot be updated.`)
+  }
 }
 
 function noPublicVersion(req: PayloadRequest): APIError {
@@ -65,6 +85,7 @@ export function discardCollectionDraft(slug: CollectionSlug): Endpoint {
       const { db } = req.payload
       const live = await db.findOne({ collection: slug, locale: 'all', req, where: { id: { equals: id } } }) as Doc | null
       if (!live) throw new NotFound(req.t)
+      await refuseWhenLockedByAnother(req, slug, id)
       if (live._status !== 'published') throw noPublicVersion(req)
       const now = new Date().toISOString()
       try {
@@ -124,6 +145,7 @@ export function restoreCollectionVersionAsDraft(slug: CollectionSlug): Endpoint 
       const { docs: [chosen] } = await db.findVersions<Doc>({ collection: slug, limit: 1, locale: 'all', req, where: { id: { equals: id } } })
       if (!chosen) throw new NotFound(req.t)
       const parent = chosen.parent as number
+      await refuseWhenLockedByAnother(req, slug, parent)
       const now = new Date().toISOString()
       try {
         await db.createVersion({
