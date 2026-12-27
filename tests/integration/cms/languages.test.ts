@@ -220,7 +220,7 @@ it('locks the address after the first publication in any language', async () => 
   await expect(draft(id, 'zh', { slug: 'address-two', title: '仍可保存' })).resolves.toBeTruthy()
 })
 
-it('publishes and takes down several works in the language of the list', async () => {
+it('publishes several works in the language of the list, and a bulk take-down covers both languages', async () => {
   const ids = [await chineseWork('bulk-a'), await chineseWork('bulk-b')]
   const query = `locale=zh&where[and][0][id][in]=${ids.join(',')}`
   const published = await api('PATCH', `/artworks?${query}&where[and][1][_status][not_equals]=published&draft=true`, { body: { _status: 'published' } })
@@ -232,10 +232,11 @@ it('publishes and takes down several works in the language of the list', async (
   const removed = await api('PATCH', `/artworks?${query}`, { body: { _status: 'draft' } })
   expect(removed.json.errors).toEqual([])
   for (const id of ids) {
-    expect(await cms.findByID({ collection: 'artworks', id, locale: 'en', draft: false })).toMatchObject({ catalogueNumber: `N-${id}`, _status: 'published' })
+    // The list has no language to choose, so the take-down covers both; the drafts stay.
+    expect((await api('GET', `/artworks/${id}?locale=en`, { signedIn: false })).status).toBe(404)
     expect(await cms.findByID({ collection: 'artworks', id, locale: 'en', draft: true })).toMatchObject({ catalogueNumber: `D-${id}` })
   }
-  expect((await shown('bulk-b')).zh).toBeUndefined()
+  expect(await shown('bulk-b')).toEqual({ en: undefined, zh: undefined })
 })
 
 it('lets the home page use a work published in one language and shows it only there', async () => {
@@ -348,4 +349,24 @@ it('keeps the address locked after old versions are deleted', async () => {
   for (let index = 0; index < 26; index++) await draft(id, 'zh', { catalogueNumber: String(index) })
   await expect(draft(id, 'zh', { slug: 'moved' })).rejects.toThrow()
   expect(await visit('/artworks?locale=zh')).not.toContain('publishedOnce')
+})
+
+// The list's bulk "Unpublish" sends one language and no ID, and means to take the entries down.
+it('takes both languages down in a bulk take-down from the list, and keeps both drafts', async () => {
+  const work = await chineseWork('bulk-down', { summary: '批量摘要' })
+  await publish(work, 'zh')
+  await publish(work, 'en', { title: 'Bulk down' })
+  const article = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Bulk article', summary: 'Excerpt', type: 'literature' } })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', draft: true, data: { title: '批量文章', summary: '摘录' } })
+  await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
+
+  for (const [collection, id, title] of [['artworks', work, 'Bulk down'], ['articles', article.id, 'Bulk article']] as const) {
+    for (const locale of ['en', 'zh']) expect((await api('GET', `/${collection}/${id}?locale=${locale}`, { signedIn: false })).status, `${collection} ${locale} before`).toBe(200)
+    const down = await api('PATCH', `/${collection}?locale=zh&where[id][in]=${id}`, { body: { _status: 'draft' } })
+    expect(down.status, JSON.stringify(down.json)).toBe(200)
+    for (const locale of ['en', 'zh']) expect((await api('GET', `/${collection}/${id}?locale=${locale}`, { signedIn: false })).status, `${collection} ${locale} after`).toBe(404)
+    const saved = await cms.findByID({ collection, id, locale: 'all', draft: true }) as unknown as { title: Record<string, string> }
+    expect(saved.title.en).toBe(title)
+    expect(saved.title.zh).toBeTruthy()
+  }
 })

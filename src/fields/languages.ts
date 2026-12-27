@@ -25,16 +25,19 @@ export const rememberPublication: CollectionBeforeOperationHook = ({ args, opera
   }
   if (operation !== 'create' && operation !== 'update') return args
   const isDraft = Boolean(readPath(args, 'draft'))
+  // The list's bulk take-down names one language and no ID. The list has no language to choose from, so it means both.
+  const isBulkTakeDown = operation === 'update' && !isDraft && readPath(args, 'id') === undefined && readPath(args, 'data._status') === 'draft'
   const publication: Publication = {
     isDraft, hasStatus: readPath(args, 'data._status') !== undefined,
     // Payload ignores this option for drafts.
     publishAll: !isDraft && Boolean(readPath(args, 'publishAllLocales')),
-    unpublishAll: Boolean(readPath(args, 'unpublishAllLocales')), changes: new Map(),
+    unpublishAll: isBulkTakeDown || Boolean(readPath(args, 'unpublishAllLocales')), changes: new Map(),
   }
   req.context.publication = publication
   // "Copy to locale" saves a draft but copies the status as well, which would publish the copy.
   // Bulk publishing also sends both, without an ID, and does mean to publish.
   const isCopy = operation === 'update' && isDraft && readPath(args, 'id') !== undefined && readPath(args, 'data._status') === 'published'
+  if (isBulkTakeDown) return { ...args, unpublishAllLocales: true }
   return isCopy ? { ...args, data: { ...readPath(args, 'data') as Doc, _status: 'draft' } } : args
 }
 
