@@ -116,16 +116,64 @@ const isEdited = (req: PayloadRequest, path: string, value: unknown, saved?: unk
   return path in baseline ? !sameText(baseline[path], value) : !sameText(saved, value)
 }
 
+// What visitors read of a record right now: the public record itself, not an older published version.
+// A record that is taken down holds no public text.
+async function readPublicRecord(req: PayloadRequest, subject: Subject, id: unknown): Promise<Doc | undefined> {
+  const { db } = req.payload
+  const found = subject.collection
+    ? await db.findOne({ collection: subject.collection.slug as CollectionSlug, locale: 'all', req, where: { id: { equals: id } } })
+    : await db.findGlobal({ slug: subject.global?.slug as GlobalSlug, locale: 'all', req })
+  return (found ?? undefined) as Doc | undefined
+}
+
 // Remembers what the form sent. Later hooks also see the saved text, which Payload merges in.
-export const rememberPair: CollectionBeforeOperationHook & GlobalBeforeOperationHook = ({ args, operation, req }) => {
+export const rememberPair: CollectionBeforeOperationHook & GlobalBeforeOperationHook = async (options) => {
+  const { args, operation, req } = options
   if (operation === 'create' || operation === 'update') {
     const data = (args as { data?: Doc }).data ?? {}
     req.context.pairSubmitted = submittedPair(data)
     req.context.pairBaseline = submittedPair(data, '', baselinePrefix)
     // Publishing one language leaves the other as a draft.
     req.context.pairIsSingleLanguage = Boolean((args as { publishSpecificLocale?: string }).publishSpecificLocale)
+    // Payload fills the other language from the last version marked published, which can be older than the
+    // public record, or gone. The public record is read now, to put the other language back as it is.
+    if (req.context.pairIsSingleLanguage && operation === 'update') {
+      const subject: Subject = { collection: 'collection' in options ? options.collection : null, global: 'global' in options ? options.global : null }
+      req.context.pairPublicBefore = await readPublicRecord(req, subject, (args as { id?: unknown }).id)
+    }
   }
   return args
+}
+
+// The localized fields of a list of fields, by path.
+function localizedPaths(fields: Field[], from = ''): string[] {
+  return fields.flatMap((field): string[] => {
+    if (field.type === 'tabs') return field.tabs.flatMap((tab) => localizedPaths(tab.fields, ('name' in tab && tab.name) ? `${from}${tab.name}.` : from))
+    if (field.type === 'row' || field.type === 'collapsible') return localizedPaths(field.fields, from)
+    if (field.type === 'group' && 'name' in field && field.name) return localizedPaths(field.fields, `${from}${field.name}.`)
+    const named = field as { name?: string; localized?: boolean; virtual?: unknown }
+    return named.name && named.localized && !named.virtual ? [`${from}${named.name}`] : []
+  })
+}
+
+// After one language was published, the other is what visitors read before: the text of the public record while
+// it is public, nothing while it is taken down. What was written in it since stays in the draft only.
+async function restoreOtherLanguage(args: Parameters<CollectionAfterChangeHook>[0] | Parameters<GlobalAfterChangeHook>[0], subject: Subject, language: Language): Promise<void> {
+  const { doc, req } = args
+  if (!('pairPublicBefore' in req.context)) return
+  const before = req.context.pairPublicBefore as Doc | undefined
+  const fields = ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
+  const wasPublic = before?._status === 'published'
+  // The database replaces the languages of a text it is given, so each text goes in with every language it has.
+  const now = await readPublicRecord(req, subject, doc.id)
+  const data = localizedPaths(fields).reduce<Doc>((result, path) => {
+    const kept = wasPublic ? readPath(before, `${path}.${language}`) ?? null : null
+    return writePath(result, path, { ...(readPath(now, path) as Doc | undefined), [language]: kept })
+  }, {})
+  if (!Object.keys(data).length) return
+  const { db } = req.payload
+  if (subject.collection) await db.updateOne({ collection: subject.collection.slug as CollectionSlug, id: doc.id, data, locale: language, req })
+  else await db.updateGlobal({ slug: subject.global?.slug as GlobalSlug, data, req })
 }
 
 // The address is made from the English title, which can become one. A Chinese title cannot.
@@ -298,6 +346,7 @@ export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & 
         ? await req.payload.update({ ...options, collection: subject.collection.slug as CollectionSlug, id: doc.id })
         : await req.payload.updateGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })) as unknown as Doc
     }
+    if (req.context.pairIsSingleLanguage && mode === 'shared-status') await restoreOtherLanguage(args, subject, language)
     // The answer shows what is saved, so a text someone else changed is not put back by the form. It also
     // carries what the page needs for its next save: the time of the English write, which came last, and the
     // English text as the new baseline. Both are only reached when the English text was saved or kept as it is.

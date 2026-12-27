@@ -299,3 +299,51 @@ describe('the error for a refused English text', () => {
     await expect(attempt).rejects.not.toMatchObject({ message: expect.stringContaining('_other_') })
   })
 })
+
+// Publishing one language takes the other from the public record as it is now, not from an older published version.
+describe('publishing one language of a quote after the record was taken down or changed many times', () => {
+  const visitor = { overrideAccess: false as const, depth: 0, fallbackLocale: false as const }
+  const publicText = async (id: number | string, locale: 'zh' | 'en') =>
+    ((await cms.findByID({ collection: 'quotes', id, locale, ...visitor })) as unknown as { text: string | null }).text ?? null
+  const draftText = async (id: number | string, locale: 'zh' | 'en') =>
+    ((await cms.findByID({ collection: 'quotes', id, locale, draft: true, depth: 0, fallbackLocale: false })) as unknown as { text: string | null }).text
+  const publishAll = (id: number | string, zh: string, en: string, baseline: string) =>
+    cms.update({ collection: 'quotes', id, locale: 'zh', data: { text: zh, ...sent('text', en, baseline), _status: 'published' } as never })
+  const publishOne = (id: number | string, language: 'zh' | 'en', own: string, other: string, baseline: string) =>
+    cms.update({
+      collection: 'quotes', id, locale: language, publishSpecificLocale: language,
+      data: { text: own, ...sent('text', other, baseline), _status: 'published' } as never,
+    })
+
+  for (const [chosen, other] of [['zh', 'en'], ['en', 'zh']] as const) {
+    it(`leaves ${other} private after a take-down, when only ${chosen} is published again`, async () => {
+      const quote = await cms.create({ collection: 'quotes', locale: 'zh', data: { text: 'Zold', ...sent('text', 'Eold', null), _status: 'published' } as never })
+      await publishAll(quote.id, 'Zcur', 'Ecur', 'Eold')
+      await cms.update({ collection: 'quotes', id: quote.id, locale: 'zh', data: { _status: 'draft' } })
+      const texts = { zh: 'Zcur', en: 'Ecur' }
+      await publishOne(quote.id, chosen, texts[chosen], texts[other], texts[other])
+      expect(await publicText(quote.id, chosen)).toBe(texts[chosen])
+      expect(await publicText(quote.id, other)).toBeNull()
+      expect(await draftText(quote.id, other)).toBe(texts[other])
+    })
+  }
+
+  it('keeps the public text of the other language when one language is published while both are public', async () => {
+    const quote = await cms.create({ collection: 'quotes', locale: 'zh', data: { text: 'Z1', ...sent('text', 'E1', null), _status: 'published' } as never })
+    await publishOne(quote.id, 'zh', 'Z2', 'E-draft', 'E1')
+    expect(await publicText(quote.id, 'en')).toBe('E1')
+    await publishOne(quote.id, 'en', 'E-draft', 'Z2', 'Z2')
+    expect(await publicText(quote.id, 'zh')).toBe('Z2')
+    expect(await publicText(quote.id, 'en')).toBe('E-draft')
+  })
+
+  it('keeps the public text of the other language after more than fifty drafts since the last publication', async () => {
+    const quote = await cms.create({ collection: 'quotes', locale: 'zh', data: { text: 'Zpub', ...sent('text', 'Epub', null), _status: 'published' } as never })
+    for (let index = 0; index < 55; index += 1) {
+      await cms.update({ collection: 'quotes', id: quote.id, locale: 'zh', draft: true, data: { text: `Zdraft ${index}`, ...sent('text', 'Epub', 'Epub') } as never })
+    }
+    await publishOne(quote.id, 'zh', 'Znew', 'Epub', 'Epub')
+    expect(await publicText(quote.id, 'en')).toBe('Epub')
+    expect(await publicText(quote.id, 'zh')).toBe('Znew')
+  })
+})
