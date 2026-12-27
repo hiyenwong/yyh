@@ -1,0 +1,84 @@
+import { expect, type Page } from '@playwright/test'
+import { test } from './archive-fixtures'
+
+// A page of the edit form keeps working after a save: the second save is not taken for a save of someone else.
+const outOfDate = /updated by another user|其他用户更新|someone else|被别人改过/
+async function signIn(page: Page) {
+  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
+  expect(login.ok()).toBeTruthy()
+}
+const saveDraft = (page: Page) => page.getByRole('button', { name: 'Save Draft', exact: true })
+const english = async (page: Page, id: number, name = 'title') => (await (await page.request.get(`/api/articles/${id}?locale=all&draft=true&depth=0`)).json())[name]?.en
+
+test.beforeEach(async ({ page }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+})
+
+test('saves the English of an article again and again from one page, and back to the first text', async ({ cms, page }) => {
+  const id = await cms.create('articles', { title: '连续保存', summary: '摘', publishedAt: '2081-01-01' }, '?draft=true&locale=zh')
+  await cms.update(`/api/articles/${id}?draft=true&locale=en`, { title: 'Twice A' })
+  await page.goto(`/admin/collections/articles/${id}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  const field = page.locator('#field-_other_title')
+  for (const [text, saved] of [['Twice C', 'Twice C'], ['Twice D', 'Twice D'], ['Twice A', 'Twice A']]) {
+    await field.fill(text)
+    await saveDraft(page).click()
+    await expect.poll(() => english(page, id)).toBe(saved)
+    await expect(page.getByText(outOfDate)).toHaveCount(0)
+  }
+  // The Chinese saves together with the English, and the page is still not out of date.
+  await page.locator('#field-title').fill('连续保存改')
+  await field.fill('Twice E')
+  await saveDraft(page).click()
+  await expect.poll(() => english(page, id)).toBe('Twice E')
+  await expect(page.getByText(outOfDate)).toHaveCount(0)
+})
+
+test('saves the English body of an article twice from one page', async ({ cms, page }) => {
+  const id = await cms.create('articles', { title: '正文两次', summary: '摘', publishedAt: '2081-01-01' }, '?draft=true&locale=zh')
+  await page.goto(`/admin/collections/articles/${id}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  const editor = page.locator('.language-pair--of-body .row__fields > *').nth(1).locator('[contenteditable="true"]').first()
+  await editor.click()
+  await page.keyboard.type('First body')
+  await saveDraft(page).click()
+  await expect.poll(async () => JSON.stringify(await english(page, id, 'body'))).toContain('First body')
+  await editor.click()
+  await page.keyboard.type(' and second')
+  await saveDraft(page).click()
+  await expect.poll(async () => JSON.stringify(await english(page, id, 'body'))).toContain('First body and second')
+  await expect(page.getByText(outOfDate)).toHaveCount(0)
+})
+
+test('saves a page that is public at once twice, and again after an English text that failed', async ({ page }) => {
+  await page.goto('/admin/globals/aboutPage?locale=zh')
+  await page.waitForLoadState('networkidle')
+  const save = page.getByRole('button', { name: /^(Save and make public|保存并公开)$/ })
+  const quote = page.locator('#field-_other_quote')
+  const read = async () => (await (await page.request.get('/api/globals/aboutPage?locale=en&depth=0')).json()).quote
+  for (const text of ['About quote one', 'About quote two', 'About quote one']) {
+    await quote.fill(text)
+    await save.click()
+    await expect.poll(read).toBe(text)
+    await expect(page.getByText(outOfDate)).toHaveCount(0)
+  }
+})
+
+test('keeps what the page knows when the English of an image fails, so the fixed text saves next', async ({ cms, page }) => {
+  const image = await cms.upload('save-twice.webp', 'Save twice')
+  await cms.update(`/api/media/${image}?locale=zh`, { alt: '连续' })
+  await page.goto(`/admin/collections/media/${image}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  const save = page.getByRole('button', { name: /^(Save and make public|保存并公开)$/ })
+  const alt = page.locator('#field-_other_alt')
+  await page.locator('#field-alt').fill('连续改')
+  await alt.fill('')
+  await save.click()
+  await expect(page.getByText(/English: |英文：|alt/i).first()).toBeVisible()
+  await alt.fill('Save twice fixed')
+  await save.click()
+  await expect.poll(async () => (await (await page.request.get(`/api/media/${image}?locale=en&depth=0`)).json()).alt).toBe('Save twice fixed')
+  await expect(page.getByText(outOfDate)).toHaveCount(0)
+})

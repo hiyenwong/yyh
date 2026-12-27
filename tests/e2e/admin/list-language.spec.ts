@@ -51,9 +51,10 @@ test('lists the Chinese text in the list an image field opens to choose a pictur
   await page.locator('#field-images').getByRole('button', { name: /Choose from existing|从现有|选择/ }).first().click()
   const drawer = page.locator('.list-drawer')
   await expect(drawer).toBeVisible()
+  await expect(drawer.locator('table tbody tr', { hasText: 'list-language-plate' }).first()).toBeVisible()
   const heads = await drawer.locator('table thead th').allInnerTexts()
   const index = heads.findIndex((head) => /Alt|替代/.test(head) && /Chinese|中文/.test(head))
-  expect(index).toBeGreaterThan(-1)
+  expect(index, heads.join(' | ')).toBeGreaterThan(-1)
   await expect(drawer.locator('table tbody tr', { hasText: 'list-language-plate' }).first().locator('td').nth(index)).toHaveText('选图中文说明')
 })
 

@@ -154,9 +154,12 @@ export function PublishPair() {
     const original = status?.baseLocale ?? 'zh'
     const ordered = [...chosen].sort((left) => left === original ? -1 : 1)
     const done: Language[] = []
+    // The message of a failure already says what was published, so a success message would only cover it.
+    let hasFailed = false
     for (const language of ordered) {
       const outcome = await publishOne(language)
       if (outcome.kind !== 'done') {
+        hasFailed = true
         const published = done.length ? done.map((name) => languageName(ui, name)).join(' ') : adminMessage(ui, 'none', '无')
         const name = languageName(ui, language)
         toast.error(outcome.kind === 'lost'
@@ -173,7 +176,7 @@ export function PublishPair() {
       incrementVersionCount()
     }
     await refresh()
-    if (done.length) toast.success(adminMessage(ui, `Published ${done.map((language) => languageName(ui, language)).join(' and ')}.`, `已发布${done.map((language) => languageName(ui, language)).join('和')}。`))
+    if (done.length && !hasFailed) toast.success(adminMessage(ui, `Published ${done.map((language) => languageName(ui, language)).join(' and ')}.`, `已发布${done.map((language) => languageName(ui, language)).join('和')}。`))
   }
 
   return <>
