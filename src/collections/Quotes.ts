@@ -4,6 +4,7 @@ import { limitVisitorQueries } from '../access/visitorQueries'
 import { failField, findSavedLocales, readPublished } from '../fields/publishing'
 import { adminLabel, adminMessage } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
+import { publishOneLanguage } from '../lib/payload/publish-one-language'
 import { blockNativeRestore, discardCollectionDraft, restoreCollectionVersionAsDraft } from '../lib/payload/discard-draft'
 
 const validateSourceUrl: TextFieldSingleValidation = (value, { req }) => {
@@ -32,6 +33,8 @@ const requireQuoteText: CollectionBeforeChangeHook = async ({ collection, data, 
   return data
 }
 
+const oneLanguage = publishOneLanguage('quotes', ['text', 'author'])
+
 export const Quotes: CollectionConfig = {
   slug: 'quotes',
   labels: { singular: adminLabel('Quote', '金句'), plural: adminLabel('Quotes', '金句') },
@@ -46,8 +49,9 @@ export const Quotes: CollectionConfig = {
   },
   endpoints: [discardCollectionDraft('quotes'), restoreCollectionVersionAsDraft('quotes')],
   hooks: {
-    beforeOperation: [limitVisitorQueries, blockNativeRestore],
+    beforeOperation: [limitVisitorQueries, blockNativeRestore, oneLanguage.beforeOperation],
     beforeChange: [requireQuoteText],
+    afterChange: [oneLanguage.afterChange],
     beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
   },
   fields: [
