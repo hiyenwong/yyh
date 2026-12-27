@@ -33,7 +33,11 @@ async function publicRow({ rowData, payload, collectionSlug }: DefaultServerCell
   if (row._status === 'published' || typeof row.id !== 'number') return row
   const live = await payload.findByID({
     collection: collectionSlug as 'exhibitions', id: row.id, draft: false, locale: 'all', fallbackLocale: false, depth: 0, overrideAccess: true,
-  }).catch(() => null)
+  }).catch((err: unknown) => {
+    // The list falls back to the draft it already has; the cause is kept here.
+    payload.logger.error({ err, msg: `Could not read the public record of ${collectionSlug}/${row.id} for the list.` })
+    return null
+  })
   return live && publishedLanguages(live._status).length
     ? { ...row, _status: 'published', startDate: live.startDate, endDate: live.endDate }
     : row

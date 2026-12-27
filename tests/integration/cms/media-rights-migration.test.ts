@@ -1,7 +1,9 @@
 import { sql } from '@payloadcms/db-sqlite'
 import type { SQLiteAdapter } from '@payloadcms/db-sqlite'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Migration, Payload } from 'payload'
 import { getPayloadClient } from '../../../src/lib/payload/server'
 import { migrations as registered } from '../../../src/migrations'
@@ -206,5 +208,104 @@ describe.each(['up', 'down'] as const)('a %s run that stopped half way', (direct
     }
     await rerun()
     await expectFinished()
+  })
+})
+
+// The old site keeps reading images while `payload migrate` runs (scripts/deploy.sh migrates before it restarts).
+// Its connection has no busy timeout. The other connections below are separate processes: waiting for a lock
+// blocks the whole process, so a lock held by this one could never be let go while the migration waits for it.
+describe.each(['up', 'down'] as const)('a %s run next to the old site', (direction) => {
+  const adapterDb = () => (cms.db as unknown as SQLiteAdapter).drizzle
+  const migration = () => migrations[position]
+  const apply = () => migration()[direction]({ db: adapterDb(), payload: cms, req: {} } as never)
+  const databasePath = () => fileURLToPath(process.env.DATABASE_URL ?? '')
+  const shape = async () => ({ columns: await rows('PRAGMA table_info(media)'), media: await rowsOfMedia() })
+  // The migration leaves its waiting time on the connection until the migration is recorded; this connection is shared.
+  afterEach(async () => { await run('PRAGMA busy_timeout = 0') })
+
+  const child = (code: string, ...args: string[]) => {
+    const process = spawn(globalThis.process.execPath, ['--no-warnings', '--input-type=module', '-e', code, databasePath(), ...args], { stdio: ['ignore', 'pipe', 'inherit'] })
+    let output = ''
+    process.stdout.on('data', (chunk) => { output += chunk })
+    const ready = new Promise<void>((resolve) => process.stdout.on('data', () => resolve()))
+    const closed = new Promise<string>((resolve) => process.on('close', () => resolve(output)))
+    return { process, ready, closed }
+  }
+  const holder = `import { DatabaseSync } from 'node:sqlite'
+    const db = new DatabaseSync(process.argv[1]); db.exec('BEGIN'); db.prepare('SELECT * FROM media LIMIT 1').get()
+    console.log('ready'); await new Promise((r) => setTimeout(r, Number(process.argv[2]))); db.exec('ROLLBACK'); db.close()`
+  const reader = `import { DatabaseSync } from 'node:sqlite'
+    const db = new DatabaseSync(process.argv[1]); const found = { reads: 0, noColumn: 0, locked: 0, other: 0 }
+    process.on('SIGTERM', () => { console.log(JSON.stringify(found)); process.exit(0) })
+    console.log('ready')
+    for (;;) {
+      try { db.prepare('SELECT id, credit, copyright FROM media LIMIT 50').all(); found.reads++ }
+      catch (error) { const m = String(error.message); if (/no such column/.test(m)) found.noColumn++; else if (/locked|busy/.test(m)) found.locked++; else found.other++ }
+      await new Promise((r) => setTimeout(r, 1))
+    }`
+
+  it('waits for a reader to finish instead of failing', async () => {
+    await start(direction)
+    const lock = child(holder, '1500')
+    await lock.ready
+    const began = Date.now()
+    try {
+      await apply()
+    } finally {
+      await lock.closed
+    }
+    expect(Date.now() - began).toBeGreaterThan(900)
+    expect(await rowsOfMedia()).toEqual(expectedOf(direction))
+    expect(await mediaColumns()).toMatchObject({ credit: shapeAfter(direction), copyright: shapeAfter(direction) })
+  })
+
+  it('keeps its waiting time until the migration has been recorded', async () => {
+    await start(direction)
+    await apply()
+    expect(((await rows('PRAGMA busy_timeout'))[0] as { timeout: number }).timeout).toBe(10_000)
+  })
+
+  it.each([
+    ['filling the copy', `CREATE TRIGGER stop_it BEFORE UPDATE ON media BEGIN SELECT RAISE(ABORT, 'injected failure'); END`, 'DROP TRIGGER stop_it'],
+    ['dropping the old column', 'CREATE INDEX stop_it ON media (credit)', 'DROP INDEX stop_it'],
+    ['dropping the second column', 'CREATE INDEX stop_it ON media (copyright)', 'DROP INDEX stop_it'],
+  ])('leaves nothing half done after a failure in %s', async (_name, cause, remedy) => {
+    await start(direction)
+    const before = await shape()
+    await run(cause)
+    try {
+      await expect(apply()).rejects.toThrow()
+      await run(remedy)
+      expect(await shape()).toEqual(before)
+    } finally {
+      await run(remedy).catch(() => undefined)
+    }
+  })
+
+  it('never lets the old site meet a missing column', async () => {
+    await start(direction)
+    const reading = child(reader)
+    await reading.ready
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    try {
+      await apply()
+    } finally {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      reading.process.kill('SIGTERM')
+    }
+    const found = JSON.parse((await reading.closed).split('\n').filter(Boolean).pop() ?? '{}') as { reads: number; noColumn: number; other: number }
+    // A read can be refused for a moment while the change is committed; it must never see a column missing.
+    expect(found.reads).toBeGreaterThan(0)
+    expect(found.noColumn).toBe(0)
+    expect(found.other).toBe(0)
+    expect(await rowsOfMedia()).toEqual(expectedOf(direction))
+  })
+
+  it('can be run again once it has finished', async () => {
+    await start(direction)
+    await apply()
+    await apply()
+    expect(await rowsOfMedia()).toEqual(expectedOf(direction))
+    expect(await mediaColumns()).toMatchObject({ credit: shapeAfter(direction), copyright: shapeAfter(direction) })
   })
 })

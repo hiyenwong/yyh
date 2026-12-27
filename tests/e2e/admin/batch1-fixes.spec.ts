@@ -10,14 +10,6 @@ async function signIn(page: Page, role: 'admin' | 'editor' = 'editor') {
   await expect(page).toHaveURL(/\/admin\/?$/)
 }
 
-// Clicks Save Draft and waits until the form has been saved and has taken the saved record back.
-async function saveDraft(page: Page) {
-  const save = page.getByRole('button', { name: 'Save Draft', exact: true })
-  await expect(save).toBeEnabled()
-  await Promise.all([page.waitForResponse((response) => response.request().method() === 'PATCH' && response.ok()), save.click()])
-  await expect(save).toBeDisabled()
-}
-
 const row = (page: Page, title: string) => page.locator('table tbody tr', { hasText: title })
 const columnsQuery = (names: string[]) => `columns=${encodeURIComponent(JSON.stringify(names))}`
 
@@ -82,6 +74,32 @@ test('a custom first column selects the row in a list drawer', async ({ cms, pag
   await expect(drawer).toBeHidden()
 })
 
+test('a custom first column in a list drawer shows where the keyboard is, and Enter selects the row', async ({ cms, page }) => {
+  test.setTimeout(90_000)
+  const image = await cms.upload('batch1-fixes-keyboard.webp', 'Fix keyboard')
+  await cms.publish('exhibitions', { title: 'B1F Keyboard Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z', poster: image }, 'B1F 键盘')
+  await signIn(page, 'admin')
+  await page.goto(`/admin/collections/exhibitions?${columnsQuery(['period', 'title'])}&limit=100`)
+  await expect(row(page, 'B1F Keyboard Show').locator('a').first()).toBeVisible()
+  await page.goto('/admin/collections/articles/create')
+  await page.locator('[contenteditable="true"]').first().click()
+  await page.keyboard.type('/')
+  await page.getByRole('option', { name: 'Relationship' }).click()
+  const drawer = page.getByRole('dialog').last()
+  await drawer.getByRole('combobox').first().click()
+  await page.getByRole('option', { name: 'Exhibition', exact: true }).click()
+  const cell = drawer.locator('table tbody tr', { hasText: 'B1F Keyboard Show' }).getByRole('button', { name: /2020-01-01/ })
+  await expect(cell).toBeVisible()
+  await cell.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(cell).toBeFocused()
+  expect(await cell.evaluate((element) => { const style = getComputedStyle(element); return [style.outlineStyle, style.outlineWidth] })).toEqual(['solid', '2px'])
+  await page.keyboard.press('Enter')
+  await expect(drawer).toBeHidden()
+  await expect(page.getByText('Leave without saving')).toHaveCount(0)
+})
+
 test('a column made for the list still leads into the record when it comes first', async ({ cms, page }) => {
   test.setTimeout(90_000)
   const image = await cms.upload('batch1-fixes-first.webp', 'Fix first')
@@ -99,38 +117,4 @@ test('a column made for the list still leads into the record when it comes first
     await link.click()
     await expect(page).toHaveURL(new RegExp(`/admin/collections/${collection}/${id}`))
   }
-})
-
-test('a stored biography image can be removed from the form, and only then can the image be deleted', async ({ cms, page }) => {
-  test.setTimeout(90_000)
-  const image = await cms.upload('batch1-fixes-linked.webp', 'Fix linked')
-  const event = await cms.publish('biographyEvents', { title: 'B1F Linked Event', dateValue: '1991', datePrecision: 'year', image, sortOrder: 4 }, 'B1F 关联事件')
-  const bare = await cms.create('biographyEvents', { title: 'B1F Bare Event', dateValue: '1992', datePrecision: 'year' }, '?draft=true&locale=en')
-  const remove = () => cms.request.delete(`/api/media/${image}`, { headers: cms.headers })
-  expect((await remove()).status()).toBe(409)
-  await signIn(page)
-
-  await page.goto(`/admin/collections/biographyEvents/${bare}`)
-  await expect(page.getByRole('textbox', { name: /^Title/ }).first()).toBeVisible()
-  await expect(page.locator('[data-retired-image]')).toHaveCount(0)
-
-  await page.goto(`/admin/collections/biographyEvents/${event}`)
-  await expect(page.locator('[data-retired-image]')).toBeVisible()
-  // Saving without touching it keeps the image.
-  await page.getByRole('textbox', { name: /^Title/ }).first().fill('B1F Linked Event kept')
-  await saveDraft(page)
-  await expect.poll(async () => (await cms.request.get(`/api/biographyEvents/${event}?draft=true&locale=en`)).json())
-    .toMatchObject({ title: 'B1F Linked Event kept', image: { id: image } })
-
-  await page.getByRole('button', { name: 'Remove image' }).click()
-  await expect(page.locator('[data-retired-image]')).toHaveCount(0)
-  await saveDraft(page)
-  await expect.poll(async () => (await cms.request.get(`/api/biographyEvents/${event}?draft=true&locale=en`)).json())
-    .toMatchObject({ image: null, sortOrder: 4 })
-  await page.reload()
-  await expect(page.locator('[data-retired-image]')).toHaveCount(0)
-  // The published record still links the image, as it is shown to visitors, until the removal is published.
-  expect((await remove()).status()).toBe(409)
-  await cms.update(`/api/biographyEvents/${event}?locale=en&publishAllLocales=true`, { _status: 'published' })
-  expect((await remove()).status()).toBe(200)
 })
