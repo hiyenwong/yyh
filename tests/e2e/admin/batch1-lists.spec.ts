@@ -1,0 +1,141 @@
+import { expect, type Page } from '@playwright/test'
+import { test } from './archive-fixtures'
+
+async function signIn(page: Page) {
+  await page.goto('/admin/login')
+  await page.getByLabel('Email').fill('editor@example.test')
+  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_EDITOR_PASSWORD ?? '')
+  await page.getByRole('button', { name: 'Login', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/?$/)
+}
+
+const headers = (page: Page) => page.locator('table thead th')
+const row = (page: Page, title: string) => page.locator('table tbody tr', { hasText: title })
+
+test('lists show the columns the editors asked for', async ({ cms, page }) => {
+  test.setTimeout(120_000)
+  const image = await cms.upload('batch1-lists.webp', 'Batch one plate')
+  await cms.publish('artworks', { title: 'B1 Column Work', dateValue: '2062', datePrecision: 'year', height: 25, width: 40, depth: 2, images: [image] }, 'B1 栏目作品')
+  await cms.publish('exhibitions', { title: 'B1 Past Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2020-02-01T00:00:00.000Z', venue: 'Past Hall', poster: image }, 'B1 过去')
+  await cms.publish('exhibitions', { title: 'B1 Running Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z', venue: 'Running Hall', poster: image }, 'B1 进行')
+  await cms.publish('exhibitions', { title: 'B1 Coming Show', startDate: '2098-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z', venue: 'Coming Hall', poster: image }, 'B1 将来')
+  await cms.create('exhibitions', { title: 'B1 Draft Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z' }, '?draft=true&locale=en')
+  await cms.publish('articles', { title: 'B1 Essay', type: 'news', author: 'B1 Writer', source: 'B1 Journal', publishedAt: '2004-01-01T00:00:00.000Z' }, 'B1 文章')
+  await cms.publish('publications', { title: 'B1 Book', publisher: 'B1 Press', authors: 'B1 Team', isbn: '9781234567897', publishedAt: '2010-01-01T00:00:00.000Z', cover: image }, 'B1 书')
+  await cms.publish('biographyEvents', { title: 'B1 Event', dateValue: '1989-01', datePrecision: 'month' }, 'B1 事件')
+  await signIn(page)
+
+  const expectColumns = async (collection: string, names: string[]) => {
+    await page.goto(`/admin/collections/${collection}`)
+    await expect(headers(page).first()).toBeVisible()
+    // Payload names the column of the publication status after its field when it has no label.
+    const found = (await headers(page).allInnerTexts()).map((text) => text.trim().replace(/^_status$/, 'Status')).filter(Boolean)
+      // Beside a title, the side-by-side form of the languages lists the title in each language.
+      .filter((text) => text !== 'Title — English').map((text) => text === 'Title — Chinese' ? 'Title' : text)
+    expect(found.slice(0, names.length), collection).toEqual(names)
+    expect(found, collection).not.toContain('Display Order')
+  }
+
+  await expectColumns('artworks', ['Images', 'Title', 'Year', 'Genre', 'Medium', 'Dimensions', 'Size Bucket', 'Status'])
+  await expect(row(page, 'B1 Column Work')).toContainText('25 × 40 × 2 cm')
+  await expect(row(page, 'B1 Column Work')).toContainText('2062')
+  await expect(row(page, 'B1 Column Work').locator('img').first()).toBeVisible()
+
+  await expectColumns('exhibitions', ['Poster', 'Title', 'Venue', 'Period', 'Exhibition Status'])
+  await expect(row(page, 'B1 Past Show')).toContainText('Past Hall')
+  await expect(row(page, 'B1 Past Show')).toContainText('2020-01-01 – 2020-02-01')
+  await expect(row(page, 'B1 Past Show')).toContainText('Ended')
+  await expect(row(page, 'B1 Running Show')).toContainText('On view')
+  await expect(row(page, 'B1 Coming Show')).toContainText('Upcoming')
+  await expect(row(page, 'B1 Draft Show')).toContainText('Draft')
+
+  await expectColumns('articles', ['Title', 'Type', 'Author', 'Source', 'Published At', 'Status'])
+  await expect(row(page, 'B1 Essay')).toContainText('B1 Journal')
+  await expectColumns('publications', ['Cover', 'Title', 'Publisher', 'Authors', 'Published At', 'ISBN', 'Status'])
+  await expect(row(page, 'B1 Book')).toContainText('9781234567897')
+  await expectColumns('biographyEvents', ['Title', 'Year', 'Status'])
+  await expect(row(page, 'B1 Event')).toContainText('1989')
+  await expect(headers(page).filter({ hasText: /Image|Sort Order/ })).toHaveCount(0)
+
+  // The same lists in Chinese.
+  await page.goto('/admin/collections/exhibitions')
+  await page.getByRole('combobox', { name: 'Interface language' }).selectOption('zh')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh')
+  await expect(row(page, 'B1 Past Show')).toContainText('已结束')
+  await expect(page.locator('table thead th').filter({ hasText: '展览状态' })).toBeVisible()
+  await expect(row(page, 'B1 Running Show')).toContainText('展览中')
+  await expect(row(page, 'B1 Coming Show')).toContainText('未开始')
+  await expect(row(page, 'B1 Draft Show')).toContainText('草稿')
+})
+
+test('forms no longer ask for what was hidden, and keep what is stored', async ({ cms, page }) => {
+  test.setTimeout(90_000)
+  const image = await cms.upload('batch1-forms.webp', 'Batch one forms')
+  const work = await cms.create('artworks', { title: 'B1 Hidden Order', displayOrder: 7, images: [image] }, '?draft=true&locale=en')
+  const event = await cms.create('biographyEvents', { title: 'B1 Hidden Image', dateValue: '1990', datePrecision: 'year', image, sortOrder: 3 }, '?draft=true&locale=en')
+  await signIn(page)
+
+  await page.goto(`/admin/collections/artworks/${work}`)
+  await expect(page.getByRole('textbox', { name: /^Title/ }).first()).toBeVisible()
+  await expect(page.getByText('Display Order')).toHaveCount(0)
+  await page.getByRole('textbox', { name: /^Title/ }).first().fill('B1 Hidden Order edited')
+  await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
+  await expect.poll(async () => (await cms.request.get(`/api/artworks/${work}?draft=true&locale=en`)).json())
+    .toMatchObject({ title: 'B1 Hidden Order edited', displayOrder: 7 })
+
+  await page.goto(`/admin/collections/biographyEvents/${event}`)
+  await expect(page.getByRole('textbox', { name: /^Title/ }).first()).toBeVisible()
+  await expect(page.getByText('Sort Order')).toHaveCount(0)
+  await expect(page.locator('#field-image, .field-type.upload')).toHaveCount(0)
+  await page.getByRole('textbox', { name: /^Title/ }).first().fill('B1 Hidden Image edited')
+  await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
+  await expect.poll(async () => (await cms.request.get(`/api/biographyEvents/${event}?draft=true&locale=en`)).json())
+    .toMatchObject({ title: 'B1 Hidden Image edited', sortOrder: 3, image: { id: image } })
+
+  await page.goto('/admin/collections/exhibitions/create')
+  await expect(page.getByText('Exhibition View')).toBeVisible()
+  await expect(page.getByText(/^Gallery$/)).toHaveCount(0)
+  await page.goto('/admin/collections/publications/create')
+  await expect(page.getByText('Gallery', { exact: true }).first()).toBeVisible()
+})
+
+test('credit and copyright are optional when uploading an image', async ({ cms, page }) => {
+  const bare = await cms.request.post('/api/media', {
+    headers: cms.headers,
+    multipart: {
+      file: { name: 'bare.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64') },
+      _payload: JSON.stringify({ alt: 'No rights recorded' }),
+    },
+  })
+  expect(bare.status(), await bare.text()).toBe(201)
+  await signIn(page)
+  await page.goto('/admin/collections/media/create')
+  await expect(page.getByRole('textbox', { name: /^Credit/ })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /^Credit\s*\*/ })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: /^Copyright\s*\*/ })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: /^Alternative Text/ }).first()).toBeVisible()
+})
+
+test('works of one date follow their titles, in the list and in the viewer', async ({ cms, page }) => {
+  test.setTimeout(90_000)
+  const image = await cms.upload('batch1-order.webp', 'Batch one order')
+  // The stored display order says the opposite of the titles.
+  for (const [title, zh, order] of [['Mango', '芒果', 0], ['Apple', '苹果', 9], ['Cherry', '樱桃', 5]] as const) {
+    await cms.publish('artworks', { title: `B1 ${title}`, displayOrder: order, dateValue: '2063', datePrecision: 'year', images: [image] }, `B1 ${zh}`)
+  }
+  await page.goto('/en/works?from=2063&to=2063')
+  const links = page.locator('[data-archive-page=works]').getByRole('link', { name: /B1 (Apple|Cherry|Mango)/ })
+  await expect(links).toHaveCount(3)
+  expect(await links.allInnerTexts().then((texts) => texts.map((text) => text.match(/B1 \w+/)?.[0]))).toEqual(['B1 Apple', 'B1 Cherry', 'B1 Mango'])
+
+  await links.first().click()
+  await expect(page.getByRole('heading', { name: 'B1 Apple' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Previous work' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Next work' }).click()
+  await expect(page.getByRole('heading', { name: 'B1 Cherry' })).toBeVisible()
+  await page.getByRole('link', { name: 'Next work' }).click()
+  await expect(page.getByRole('heading', { name: 'B1 Mango' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Next work' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Previous work' }).click()
+  await expect(page.getByRole('heading', { name: 'B1 Cherry' })).toBeVisible()
+})

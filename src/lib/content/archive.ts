@@ -3,6 +3,7 @@ import type { Locale } from '../../i18n/locale'
 import { isBlank, languages as locales } from './languages'
 import type { Artwork, Media, Quote, TaxonomyTerm, User } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
+import { formatDimensions } from './dimensions'
 import { homeWorkFields } from './home'
 import { entryCollections, entryRoutes, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from './types'
 import { siteBasePath, siteOrigin } from './metadata'
@@ -20,7 +21,7 @@ export function images(...values: (number | Media | null | undefined)[]): Archiv
       url: `${basePath}${mediaPath}`, alt: value.alt ?? '',
       width: value.sizes?.detail?.width ?? value.width,
       height: value.sizes?.detail?.height ?? value.height,
-      caption: value.caption ?? undefined, credit: value.credit, section: value.gallerySection ?? undefined,
+      caption: value.caption ?? undefined, credit: value.credit ?? undefined, section: value.gallerySection ?? undefined,
     }]
   })
 }
@@ -87,14 +88,12 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
   ])
   const entries: ArchiveEntry[] = [
     ...works.docs.map((work): ArchiveEntry => {
-      const dimensions = typeof work.height === 'number' && typeof work.width === 'number'
-        ? compact([String(work.height), String(work.width), work.depth ? String(work.depth) : undefined]).join(' × ') + ' cm'
-        : undefined
+      const dimensions = formatDimensions(work)
       return {
         type: 'artwork', slug: work.slug, title: work.title, date: work.dateValue ?? '',
         summary: work.summary ?? undefined, body: work.body, images: images(...(work.images ?? [])),
         genre: termSlugs(work.genre), medium: termSlugs(work.medium), support: termSlugs(work.support),
-        size: work.sizeBucket ?? 'unknown', displayOrder: work.displayOrder ?? undefined, area: (work.width ?? 0) * (work.height ?? 0),
+        size: work.sizeBucket ?? 'unknown', area: (work.width ?? 0) * (work.height ?? 0),
         details: compact([...termNames(work.medium), ...termNames(work.support)]), dimensions,
       }
     }),

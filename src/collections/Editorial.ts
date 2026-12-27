@@ -2,13 +2,15 @@ import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
 import type { CollectionBeforeChangeHook, Field } from 'payload'
 import { checkDate, dateFields } from '../fields/date'
+import { exhibitionPeriodColumn, exhibitionStatusColumn } from '../fields/list-columns'
 import { failField } from '../fields/publishing'
+import { retiredAdmin, retiredImageAdmin } from '../fields/retired'
 import { seoField } from '../fields/seo'
 import { bilingualCollection } from './bilingual'
 
 const localizedText = (name: string, en: string, zh: string): Field => ({ name, label: adminLabel(en, zh), type: 'text', localized: true })
-const media = (name: string, en: string, zh: string, hasMany = false): Field =>
-  ({ name, label: adminLabel(en, zh), type: 'upload', relationTo: 'media', hasMany })
+const media = (name: string, en: string, zh: string, hasMany = false, retired = false): Field =>
+  ({ name, label: adminLabel(en, zh), type: 'upload', relationTo: 'media', hasMany, ...(retired && { admin: retiredImageAdmin }) })
 const relatedArtworks = (name: string): Field => ({
   name, label: adminLabel(name === 'artworks' ? 'Artworks' : 'Related Artworks', '相关作品'), type: 'relationship', relationTo: 'artworks', hasMany: true,
   validate: (value: unknown, { req }) => !Array.isArray(value) || new Set(value).size === value.length
@@ -26,6 +28,7 @@ const checkPeriod: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => 
 export const Exhibitions = bilingualCollection({
   slug: 'exhibitions',
   labels: { singular: adminLabel('Exhibition', '展览'), plural: adminLabel('Exhibitions', '展览') },
+  defaultColumns: ['poster', 'title', 'venue', 'period', 'exhibitionStatus'],
   hooks: {
     beforeChange: [checkPeriod],
     beforeDelete: [protectReferences([
@@ -38,13 +41,15 @@ export const Exhibitions = bilingualCollection({
     { name: 'endDate', label: adminLabel('End Date', '结束日期'), type: 'date' },
     localizedText('venue', 'Venue', '场馆'), localizedText('city', 'City', '城市'), localizedText('country', 'Country', '国家或地区'), localizedText('curators', 'Curators', '策展人'),
     localizedText('organizer', 'Organizer', '主办方'), localizedText('coOrganizer', 'Co-organizer', '协办方'),
-    media('poster', 'Poster', '海报'), media('gallery', 'Gallery', '图片集', true), relatedArtworks('artworks'), seoField,
+    media('poster', 'Poster', '海报'), media('gallery', 'Exhibition View', '展览现场', true), relatedArtworks('artworks'), seoField,
+    exhibitionPeriodColumn, exhibitionStatusColumn,
   ],
 }, [{ path: 'poster', label: adminLabel('poster', '海报') }, { path: 'startDate', label: adminLabel('start date', '开始日期') }])
 
 export const Articles = bilingualCollection({
   slug: 'articles',
   labels: { singular: adminLabel('Article', '文章'), plural: adminLabel('Articles', '文章') },
+  defaultColumns: ['title', 'type', 'author', 'source', 'publishedAt', '_status'],
   hooks: { beforeDelete: [protectReferences([{ collection: 'quotes', fields: ['sourceArticle'] }])] },
   fields: [
     { name: 'type', label: adminLabel('Type', '文章类型'), type: 'select', options: [adminOption('literature', 'Literature', '文献'), adminOption('news', 'News', '新闻')], defaultValue: 'literature', required: true },
@@ -59,6 +64,7 @@ export const Articles = bilingualCollection({
 export const Publications = bilingualCollection({
   slug: 'publications',
   labels: { singular: adminLabel('Publication', '出版物'), plural: adminLabel('Publications', '出版物') },
+  defaultColumns: ['cover', 'title', 'publisher', 'authors', 'publishedAt', 'isbn', '_status'],
   hooks: {
     beforeValidate: [({ data }) => typeof data?.isbn === 'string'
       ? { ...data, isbn: data.isbn.replace(/[\s-]+/g, '').toUpperCase() || null } : data],
@@ -79,6 +85,12 @@ export const Publications = bilingualCollection({
 export const BiographyEvents = bilingualCollection({
   slug: 'biographyEvents',
   labels: { singular: adminLabel('Biography Event', '生平事件'), plural: adminLabel('Biography Events', '生平事件') },
+  defaultColumns: ['title', 'year', '_status'],
   hooks: { beforeChange: [checkDate] },
-  fields: [...dateFields, media('image', 'Image', '图片'), { name: 'sortOrder', label: adminLabel('Sort Order', '排序'), type: 'number', defaultValue: 0 }],
+  // No longer edited: the timeline follows the years. Stored images and sort orders stay in the database.
+  fields: [
+    ...dateFields,
+    media('image', 'Image', '图片', false, true),
+    { name: 'sortOrder', label: adminLabel('Sort Order', '排序'), type: 'number', defaultValue: 0, admin: retiredAdmin },
+  ],
 }, [{ path: 'dateValue', label: adminLabel('date', '日期') }])

@@ -3,6 +3,8 @@ import { homeWorkFields } from '../lib/content/home'
 import { protectReferences } from '../lib/content/references'
 import type { CollectionBeforeChangeHook, Field } from 'payload'
 import { checkDate, dateFields } from '../fields/date'
+import { workDimensionsColumn } from '../fields/list-columns'
+import { retiredAdmin } from '../fields/retired'
 import { seoField } from '../fields/seo'
 import { bilingualCollection } from './bilingual'
 
@@ -22,7 +24,7 @@ const setSizeBucket: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
 export const Artworks = bilingualCollection({
   slug: 'artworks',
   labels: { singular: adminLabel('Artwork', '作品'), plural: adminLabel('Artworks', '作品') },
-  defaultColumns: ['title', 'images', 'year', 'catalogueNumber', '_status'],
+  defaultColumns: ['images', 'title', 'year', 'genre', 'medium', 'dimensions', 'sizeBucket', '_status'],
   hooks: {
     beforeChange: [checkDate, setSizeBucket],
     beforeDelete: [protectReferences([
@@ -35,7 +37,8 @@ export const Artworks = bilingualCollection({
   fields: [
     { name: 'catalogueNumber', label: adminLabel('Catalogue Number', '作品编号'), type: 'text' },
     ...dateFields,
-    { name: 'displayOrder', label: adminLabel('Display Order', '展示顺序'), type: 'number', min: 0, admin: { description: adminLabel('Optional order for works with the same creation date.', '可指定同一创作日期的作品展示顺序。') } },
+    // No longer edited: works of the same date follow their titles. The stored values stay in the database.
+    { name: 'displayOrder', label: adminLabel('Display Order', '展示顺序'), type: 'number', min: 0, admin: retiredAdmin },
     taxonomyField('genre', 'Genre', '题材'), taxonomyField('medium', 'Medium', '媒介'), taxonomyField('support', 'Support', '基底'),
     { name: 'height', label: adminLabel('Height', '高度'), type: 'number', min: 0.01 },
     { name: 'width', label: adminLabel('Width', '宽度'), type: 'number', min: 0.01 },
@@ -43,6 +46,7 @@ export const Artworks = bilingualCollection({
     { name: 'unit', label: adminLabel('Unit', '单位'), type: 'select', options: [adminOption('cm', 'cm', '厘米')], defaultValue: 'cm' },
     { name: 'sizeBucket', label: adminLabel('Size Bucket', '尺寸档位'), type: 'select', options: [adminOption('s', 'S', '小'), adminOption('m', 'M', '中'), adminOption('l', 'L', '大'), adminOption('unknown', 'Unknown', '未注明')], index: true, admin: { readOnly: true } },
     { name: 'images', label: adminLabel('Images', '作品图片'), type: 'upload', relationTo: 'media', hasMany: true },
+    workDimensionsColumn,
     seoField,
   ],
 }, [{ path: 'images', label: adminLabel('primary image', '主图') }])

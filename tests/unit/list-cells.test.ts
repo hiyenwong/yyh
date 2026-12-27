@@ -1,0 +1,38 @@
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../src/components/admin/CellLink', () => ({ CellLink: ({ children }: { children: unknown }) => children }))
+
+const { ExhibitionPeriodCell } = await import('../../src/components/admin/ListCells')
+
+// The text a cell renders, from a rendered element tree.
+const text = (node: unknown): string => {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(text).join('')
+  if (node && typeof node === 'object' && 'props' in node) return text((node as { props: { children?: unknown } }).props.children)
+  return ''
+}
+
+function props(findByID: () => Promise<unknown>) {
+  const logger = { error: vi.fn() }
+  return {
+    logger,
+    cell: {
+      rowData: { id: 7, _status: 'draft', startDate: '2026-03-01T00:00:00.000Z', endDate: '2026-04-01T00:00:00.000Z' },
+      payload: { findByID, logger, config: { routes: { admin: '/admin' } } }, collectionSlug: 'exhibitions', link: false, i18n: { language: 'en' },
+    } as never,
+  }
+}
+
+describe('the period of an exhibition in the list', () => {
+  it('shows the public dates when a language is public', async () => {
+    const { cell } = props(async () => ({ _status: { en: 'draft', zh: 'published' }, startDate: '2020-01-01T00:00:00.000Z', endDate: '2020-02-01T00:00:00.000Z' }))
+    expect(text(await ExhibitionPeriodCell(cell))).toContain('2020-01-01')
+  })
+
+  it('falls back to the draft and records why when the public record cannot be read', async () => {
+    const failure = new Error('database unavailable')
+    const { cell, logger } = props(async () => { throw failure })
+    expect(text(await ExhibitionPeriodCell(cell))).toContain('2026-03-01')
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: failure, msg: expect.stringContaining('exhibitions/7') }))
+  })
+})
