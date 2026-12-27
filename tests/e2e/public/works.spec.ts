@@ -388,3 +388,53 @@ test('consistently restores desktop scroll position without sticky-header offset
     expect(Math.abs(settled - before), `round ${round} settled`).toBeLessThan(5)
   }
 })
+
+test('scrolls back to top on desktop sort/filter and on perPage change across desktop and 375px viewports', async ({ page }) => {
+  // Desktop (>= 1050px): scroll down then click Size -> scrolls back to top.
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await page.goto('/en/works', { waitUntil: 'networkidle' })
+  await page.evaluate(() => window.scrollTo(0, 600))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300)
+  await page.getByRole('button', { name: /^Size/ }).click()
+  await expect(page).toHaveURL(/sort=size-desc/)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(5)
+
+  // Desktop (>= 1050px): scroll down then filter (Abstract) and Clear Filter -> scrolls back to top.
+  await page.evaluate(() => window.scrollTo(0, 600))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300)
+  await page.getByRole('checkbox', { name: 'Abstract', exact: true }).check()
+  await expect(page).toHaveURL(/genre=abstract/)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(5)
+
+  await page.evaluate(() => window.scrollTo(0, 500))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200)
+  await page.getByRole('link', { name: /Clear Filter/ }).click()
+  await expect(page).not.toHaveURL(/genre=abstract/)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(5)
+
+  // Desktop (>= 1050px): scroll down then change perPage -> scrolls back to top.
+  await page.evaluate(() => window.scrollTo(0, 600))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300)
+  await page.getByRole('combobox', { name: 'Artworks per page' }).selectOption('40')
+  await expect(page).toHaveURL(/perPage=40/)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(5)
+
+  // Mobile (375px): scroll down then change perPage -> scrolls back to top.
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/en/works', { waitUntil: 'networkidle' })
+  await page.evaluate(() => window.scrollTo(0, 700))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400)
+  await page.getByRole('combobox', { name: 'Artworks per page' }).selectOption('40')
+  await expect(page).toHaveURL(/perPage=40/)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(5)
+
+  // Mobile (< 1050px): sorting keeps scroll: false (does not jump to top).
+  await page.evaluate(() => window.scrollTo(0, 180))
+  const mobileBeforeSort = await page.evaluate(() => window.scrollY)
+  expect(mobileBeforeSort).toBeGreaterThan(100)
+  await page.getByRole('button', { name: /^Size/ }).click()
+  await expect(page).toHaveURL(/sort=size-desc/)
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  const mobileAfterSort = await page.evaluate(() => window.scrollY)
+  expect(Math.abs(mobileAfterSort - mobileBeforeSort)).toBeLessThan(5)
+})

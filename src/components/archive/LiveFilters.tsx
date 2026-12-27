@@ -126,7 +126,7 @@ export function WorksCatalogueShell({
 
   function apply(
     updater: (current: WorksControlState) => WorksControlState,
-    mode: 'replace' | 'push' = 'replace',
+    mode: 'filter' | 'perPage' | 'push' = 'filter',
   ) {
     const base = resolveOptimisticBase(latest.current, epoch, initial)
     const next = updater(base)
@@ -136,7 +136,7 @@ export function WorksCatalogueShell({
     if (mode === 'push') {
       router.push(url)
     } else {
-      router.replace(url, { scroll: false })
+      router.replace(url, { scroll: mode === 'perPage' || window.matchMedia('(min-width: 1050px)').matches })
     }
   }
 
@@ -186,7 +186,7 @@ export function WorksCatalogueShell({
   }
 
   function changePerPage(nextPerPage: PageSize) {
-    apply((current) => ({ ...current, perPage: nextPerPage, page: 1 }))
+    apply((current) => ({ ...current, perPage: nextPerPage, page: 1 }), 'perPage')
   }
 
   function goToPage(targetPage: number) {
