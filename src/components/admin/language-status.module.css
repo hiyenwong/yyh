@@ -138,3 +138,13 @@ fieldset.confirm {
   color: var(--theme-text);
   font-size: 13px;
 }
+
+/* The confirmation sits on its own row, so no part of it is where the button that opened the question was. */
+.confirmRow {
+  flex: 0 0 100%;
+  margin-top: 12px;
+}
+
+.reserved {
+  visibility: hidden;
+}

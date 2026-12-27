@@ -88,6 +88,7 @@ test.describe('a draft saved by someone else after the page was opened', () => {
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: /^(Take down English…|下线英文…)$/ }).click()
     await cms.update(`/api/articles/${id}?draft=true&locale=en`, { title: 'Written while the dialog was open' })
+    await new Promise((resolve) => setTimeout(resolve, 600)) // the confirmation ignores clicks for half a second
     await dialog.getByRole('button', { name: /^(Confirm: take down English|确认下线英文)$/ }).click()
     await expect(page.getByRole('dialog')).toContainText(changedNotice)
     await expect(page.getByRole('dialog')).toContainText(beforeTakingDown)
@@ -115,6 +116,7 @@ test.describe('a draft saved by someone else after the page was opened', () => {
     // Takes one language down, and publishes again, with no request to reload.
     await publishButton(page).click()
     await page.getByRole('dialog').getByRole('button', { name: /^(Take down English…|下线英文…)$/ }).click()
+    await new Promise((resolve) => setTimeout(resolve, 600)) // the confirmation ignores clicks for half a second
     await page.getByRole('dialog').getByRole('button', { name: /^(Confirm: take down English|确认下线英文)$/ }).click()
     await expect(statusBar(page)).toContainText(/English (original|translation) not published|英文 (原文|译文) 未发布/)
     await page.getByRole('dialog').getByRole('button', { name: /^(Cancel|取消)$/ }).click().catch(() => undefined)
@@ -170,6 +172,7 @@ test.describe('a connection that is lost while publishing or taking down', () =>
     await publishButton(page).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: /^(Take down English…|下线英文…)$/ }).click()
+    await new Promise((resolve) => setTimeout(resolve, 600)) // the confirmation ignores clicks for half a second
     await dialog.getByRole('button', { name: /^(Confirm: take down English|确认下线英文)$/ }).click()
     const message = page.getByText(lostWhileTakingDown)
     await expect(message).toBeVisible()
@@ -302,6 +305,7 @@ test.describe('a draft saved by someone else while this page publishes or takes 
     })
     await publishButton(page).click()
     await page.getByRole('dialog').getByRole('button', { name: /^(Take down English…|下线英文…)$/ }).click()
+    await new Promise((resolve) => setTimeout(resolve, 600)) // the confirmation ignores clicks for half a second
     await page.getByRole('dialog').getByRole('button', { name: /^(Confirm: take down English|确认下线英文)$/ }).click()
     await expect.poll(() => publicTitle(page, id, 'en')).toBeFalsy().catch(() => undefined)
     await page.unroute(isTakeDown)
@@ -338,6 +342,7 @@ test.describe('an answer that does not say what the server did', () => {
       await page.route(isTakeDown, async (route) => { await route.fetch(); await route.fulfill({ status, contentType: 'text/html', body }) })
       await publishButton(page).click()
       await page.getByRole('dialog').getByRole('button', { name: /^(Take down English…|下线英文…)$/ }).click()
+      await new Promise((resolve) => setTimeout(resolve, 600)) // the confirmation ignores clicks for half a second
       await page.getByRole('dialog').getByRole('button', { name: /^(Confirm: take down English|确认下线英文)$/ }).click()
       await expect(page.getByText(lostWhileTakingDown)).toBeVisible()
       await expect(page.getByText(/could not be taken down|没有下线成功/)).toHaveCount(0)
@@ -353,5 +358,45 @@ test.describe('an answer that does not say what the server did', () => {
     await page.getByRole('dialog').getByRole('button', { name: /^(Publish Chinese|发布中文)$/ }).click()
     await expect(page.getByText(/Something broke on the server/)).toBeVisible()
     await expect(page.getByText(lostWhilePublishing)).toHaveCount(0)
+  })
+})
+
+// "Keep it public" is narrower than the button it replaces, so the second click of a double click can land
+// on whatever sits to its right. Wherever on the button the first click falls, the language stays public.
+test.describe('a double click anywhere on the take-down button', () => {
+  for (const ui of ['en', 'zh'] as const) {
+    for (const share of [0.05, 0.5, 0.8, 0.9, 0.97]) {
+      test(`${ui}: at ${Math.round(share * 100)}% of its width does not take the language down`, async ({ cms, page, baseURL }) => {
+        await page.context().addCookies([{ name: 'payload-lng', value: ui, url: String(baseURL) }])
+        const id = await both(cms, `Double ${ui}${Math.round(share * 100)}`)
+        await open(page, id)
+        await publishButton(page).click()
+        const button = page.getByRole('dialog').getByRole('button', { name: /^(Take down English…|下线英文…)$/ })
+        const box = await button.boundingBox()
+        await button.dblclick({ position: { x: (box?.width ?? 100) * share, y: (box?.height ?? 20) / 2 }, delay: 30 })
+        await page.waitForTimeout(700)
+        expect(await publicTitle(page, id, 'en')).toBe(`Double ${ui}${Math.round(share * 100)}`)
+        // The confirmation is out of the way of the button that opened it.
+        const confirm = page.getByRole('dialog').getByRole('button', { name: /^(Confirm: take down English|确认下线英文)$/ })
+        if (await confirm.count()) {
+          const [keepBox, after] = [await page.getByRole('dialog').getByRole('button', { name: /^(Keep it public|保持公开)$/ }).boundingBox(), await confirm.boundingBox()]
+          expect((after?.y ?? 0) >= (keepBox?.y ?? 0) + (keepBox?.height ?? 0)).toBe(true)
+          expect(box && keepBox && Math.abs(keepBox.y - box.y) < 2).toBe(true)
+        }
+      })
+    }
+  }
+
+  test('a click that follows the confirmation within half a second is ignored', async ({ cms, page }) => {
+    const id = await both(cms, 'Quick Confirm')
+    await open(page, id)
+    await publishButton(page).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(Take down English…|下线英文…)$/ }).click()
+    const confirm = page.getByRole('dialog').getByRole('button', { name: /^(Confirm: take down English|确认下线英文)$/ })
+    await confirm.click()
+    await page.waitForTimeout(700)
+    expect(await publicTitle(page, id, 'en')).toBe('Quick Confirm')
+    await confirm.click()
+    await expect(page.getByRole('dialog').getByRole('button', { name: /^(Take down English…|下线英文…)$/ })).toHaveCount(0)
   })
 })

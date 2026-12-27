@@ -4,7 +4,7 @@ import {
   ConfirmationModal, FormSubmit, toast, useConfig, useDocumentInfo, useForm, useFormModified, useModal, useTranslation,
 } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
-import { useState } from 'react'
+import { useRef, useState, type MouseEvent } from 'react'
 import { adminMessage } from '../../i18n/admin'
 import { languages, otherLanguage, type Language, type LanguageStatus } from '../../lib/content/languages'
 import { describe, languageName } from './LanguageStatus'
@@ -17,6 +17,8 @@ import { statusChanged, useLanguageStatus } from './useLanguageStatus'
 import { useSeenTime } from './useSeenTime'
 
 type Choice = Record<Language, boolean>
+// Clicks this soon after the take-down question appears are ignored.
+const CONFIRM_DELAY_MS = 500
 const none: Choice = { zh: false, en: false }
 
 // The language a person may publish: one that has what it needs, unless they just wrote it.
@@ -53,6 +55,7 @@ export function PublishPair() {
   const seen = useSeenTime()
   const [choice, setChoice] = useState<Choice>(none)
   const [takingDown, setTakingDown] = useState<Language>()
+  const confirmShownAt = useRef(0)
   const [wasSaved, setWasSaved] = useState(false)
   const [changed, setChanged] = useState<{ action: Action; hasUnsaved: boolean }>({ action: 'publish', hasUnsaved: false })
   if (!collectionSlug || !hasPublishPermission) return null
@@ -123,6 +126,19 @@ export function PublishPair() {
   }
 
   // Takes one language off the site. Its draft stays, and the other language is untouched.
+  const confirmLabel = (language: Language) => adminMessage(ui, `Confirm: take down ${languageName(ui, language)}`, `确认下线${languageName(ui, language)}`)
+
+  const askTakeDown = (language: Language) => {
+    confirmShownAt.current = Date.now()
+    setTakingDown(language)
+  }
+
+  // A click that is part of a double click, or that comes right after the question appeared, is the same gesture that opened it.
+  const confirmTakeDown = (event: MouseEvent, language: Language) => {
+    if (event.detail > 1 || Date.now() - confirmShownAt.current < CONFIRM_DELAY_MS) return
+    void takeDown(language)
+  }
+
   const takeDown = async (language: Language) => {
     setTakingDown(undefined)
     const name = languageName(ui, language)
@@ -218,9 +234,13 @@ export function PublishPair() {
             // The safe button takes the place of the one that was pressed, with the focus, so a double click or a second Enter keeps the language public.
             ? <>
               <button type="button" autoFocus onClick={() => setTakingDown(undefined)}>{adminMessage(ui, 'Keep it public', '保持公开')}</button>
-              <button type="button" onClick={() => void takeDown(language)}>{adminMessage(ui, `Confirm: take down ${languageName(ui, language)}`, `确认下线${languageName(ui, language)}`)}</button>
+              <span className={styles.confirmRow}><button type="button" onClick={(event) => confirmTakeDown(event, language)}>{confirmLabel(language)}</button></span>
             </>
-            : <button type="button" onClick={() => setTakingDown(language)}>{adminMessage(ui, `Take down ${languageName(ui, language)}…`, `下线${languageName(ui, language)}…`)}</button>}
+            : <>
+              <button type="button" onClick={() => askTakeDown(language)}>{adminMessage(ui, `Take down ${languageName(ui, language)}…`, `下线${languageName(ui, language)}…`)}</button>
+              {/* An invisible copy of the confirmation holds its room, so the dialog (centred on the screen) does not move when the question appears. */}
+              <span className={`${styles.confirmRow} ${styles.reserved}`} aria-hidden="true"><button type="button" tabIndex={-1}>{confirmLabel(language)}</button></span>
+            </>}
         </p>)}
       </fieldset>}
     />

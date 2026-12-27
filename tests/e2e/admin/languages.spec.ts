@@ -90,6 +90,7 @@ test('publishes a work in Chinese, then adds and publishes the English', async (
   await page.reload()
   await publish.click()
   await dialog.getByRole('button', { name: '下线英文…' }).click()
+  await new Promise((resolve) => setTimeout(resolve, 600)) // the confirmation ignores clicks for half a second
   await dialog.getByRole('button', { name: '确认下线英文' }).click()
   await expect.poll(async () => (await request.get(`/en/works/${slug}`)).status()).toBe(404)
   expect((await request.get(`/zh/works/${slug}`)).status()).toBe(200)
