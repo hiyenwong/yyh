@@ -11,6 +11,8 @@ export type LanguageStatus = {
   updatedAt: string
   // The shared values whose draft differs from what visitors see, which publishing either language would change.
   sharedChanges: { path: string; label: { en: string; zh: string } }[]
+  // The shared values of the latest saved draft, whether or not anything is published.
+  draft: Record<string, unknown>
   languages: Record<Language, { isPublished: boolean; hasChanges: boolean; missing: { path: string; label: { en: string; zh: string } }[] }>
 }
 

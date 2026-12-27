@@ -131,6 +131,7 @@
 .historyRows .timelineIntro { margin: 0 0 .6rem; }
 .historyRows .timelineRow { grid-template-columns: minmax(3.25rem, 6.5%) minmax(0,1fr); padding: 0 0 .58rem; border: 0; gap: .7rem; }
 .historyRows .timelineRow h2 { font: 700 clamp(1rem, 1.61vw, 1.7rem)/1.1 Georgia, serif; }
+.historyRows .timelineRow h2.timelineLabelText { font-size: clamp(.7rem, 1.05vw, 1.1rem); font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .historyRows .timelineGroup article { width: min(100%, 45vw); padding: .72rem .95rem; border-radius: .9rem; background: var(--surface); font: clamp(.85rem, 1vw, 1rem)/1.4 Georgia, serif; }
 .historyRows .timelineRow:nth-of-type(even) .timelineGroup article { background: #ccc; }
 .historyRows .timelineGroup article h4 { margin: 0; font: inherit; }

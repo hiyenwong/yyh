@@ -55,4 +55,60 @@ for (const locale of ['en', 'zh'] as const) {
       expect(collection.y).toBeGreaterThanOrEqual(photo.y + photo.height)
     }
   })
+  // PROD-01: a label wider than the year column ("Undated", "日期未录", a year range) must never run into the entries.
+  test(`timeline year labels never overlap or clip the entries beside them in ${locale}`, async ({ page }) => {
+    for (const width of [1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      for (const query of ['', '?types=article&articleKind=literature&brief=off', '?types=exhibition&brief=off']) {
+        await page.goto(`/${locale}/timeline${query}`)
+        const rows = await page.evaluate(() => [...document.querySelectorAll('[class*=timelineRow]')].map((row) => {
+          const label = row.querySelector('h2')!
+          const content = label.nextElementSibling!
+          const text = document.createRange()
+          text.selectNodeContents(label)
+          const [textBox, labelBox, contentBox] = [text.getBoundingClientRect(), label.getBoundingClientRect(), content.getBoundingClientRect()]
+          return {
+            label: label.textContent, sideBySide: Math.abs(contentBox.top - labelBox.top) < 40,
+            gap: contentBox.left - textBox.right, clipped: label.scrollWidth - label.clientWidth,
+          }
+        }))
+        expect(rows.length).toBeGreaterThan(0)
+        for (const row of rows.filter(({ sideBySide }) => sideBySide)) {
+          expect(row.gap, `${row.label} at ${width}px ${query}`).toBeGreaterThanOrEqual(0)
+          expect(row.clipped, `${row.label} at ${width}px ${query}`).toBeLessThanOrEqual(1)
+        }
+      }
+    }
+  })
+
+  // PROD-02: the first HTML response and the hydrated page must carry the same localised 404 title.
+  test(`missing pages share one localised title before and after hydration in ${locale}`, async ({ page, request }) => {
+    const zh = locale === 'zh'
+    const expected = `${zh ? '页面未找到' : 'Page not found'} | ${zh ? '余友涵档案' : 'Yu Youhan Archive'}`
+    for (const path of ['works/unpublished-example', 'articles/unpublished-example', 'no-such-section/no-such-page']) {
+      const raw = await request.get(`/${locale}/${path}`, { headers: { 'user-agent': 'Googlebot/2.1' } })
+      expect(raw.status(), path).toBe(404)
+      const html = await raw.text()
+      expect(html.match(/<title[^>]*>([^<]*)<\/title>/)?.[1], path).toBe(expected)
+      expect(html, path).toContain('name="robots" content="noindex"')
+      await page.goto(`/${locale}/${path}`)
+      await expect.poll(() => page.title(), path).toBe(expected)
+      await expect(page.getByRole('link', { name: 'Home' })).toBeVisible()
+    }
+  })
 }
+
+// PROD-06: without an icon link, browsers ask the site root for /favicon.ico, which is outside the app and 404s in production.
+test('every public page declares its own icon so browsers never request the root favicon', async ({ page, request }) => {
+  const rootRequests: string[] = []
+  page.on('request', (item) => { if (new URL(item.url()).pathname === '/favicon.ico') rootRequests.push(item.url()) })
+  for (const path of ['/en', '/zh/works', '/en/works/unpublished-example']) {
+    await page.goto(path)
+    const href = await page.locator('link[rel~=icon]').first().getAttribute('href')
+    expect(href, path).toBeTruthy()
+    const icon = await request.get(new URL(href!, page.url()).toString())
+    expect(icon.status(), href!).toBe(200)
+    expect(icon.headers()['content-type']).toMatch(/^image\//)
+  }
+  expect(rootRequests).toEqual([])
+})

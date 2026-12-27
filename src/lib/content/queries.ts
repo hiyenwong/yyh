@@ -67,7 +67,8 @@ export function listWorks(entries: ArchiveEntry[], params: SearchParams, locale:
         case 'date-asc': return left.date.localeCompare(right.date) || left.slug.localeCompare(right.slug)
         case 'size-asc': return (left.area ?? 0) - (right.area ?? 0) || left.slug.localeCompare(right.slug)
         case 'size-desc': return (right.area ?? 0) - (left.area ?? 0) || left.slug.localeCompare(right.slug)
-        default: return right.date.localeCompare(left.date) || (left.displayOrder ?? 0) - (right.displayOrder ?? 0) || left.slug.localeCompare(right.slug)
+        // Works of the same date follow their titles; there is no hand-set order.
+        default: return right.date.localeCompare(left.date) || left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug)
       }
     })
 }

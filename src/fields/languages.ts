@@ -318,35 +318,45 @@ async function idFrom(req: PayloadRequest): Promise<number> {
   return id
 }
 
+async function readLanguageStatus(req: PayloadRequest, collection: CollectionSlug, required: Requirement[], id: number): Promise<LanguageStatus> {
+  const { fields } = req.payload.collections[collection].config
+  const [live, latest, needsReview] = await Promise.all([
+    findLive(req, collection, id), findSavedLocales(req, collection, id), isAwaitingReview(req, collection, id),
+  ])
+  const texts = textPaths(fields)
+  const published = publishedLanguages(live._status)
+  const baseLocale = asLanguage(readPath(latest, 'baseLocale'))
+  const hasSharedChanges = sharedFields(fields).some(({ path }) => !sameValue(readPath(live, path), readPath(latest, path)))
+  const describe = (language: Language) => ({
+    isPublished: published.includes(language),
+    hasChanges: (published.includes(language) && hasSharedChanges) || texts.some((path) => !sameValue(readPath(live, `${path}.${language}`), readPath(latest, `${path}.${language}`))),
+    missing: missingFrom(required, (path) => readPath(latest, texts.includes(path) ? `${path}.${language}` : path)),
+  })
+  const sharedChanges = published.length
+    ? sharedFields(fields).filter(({ path, isReadOnly }) => !isReadOnly && !sameValue(readPath(live, path), readPath(latest, path)))
+      .map((field) => ({ path: field.path, label: labelWithGroup(field) }))
+    : []
+  return {
+    updatedAt: String(readPath(latest, 'updatedAt') ?? ''), sharedChanges,
+    baseLocale, needsReview: needsReview && published.length === languages.length,
+    shared: published.length ? Object.fromEntries(sharedFields(fields).map(({ path }) => [path, readPath(live, path) ?? null])) : {},
+    draft: Object.fromEntries(sharedFields(fields).map(({ path }) => [path, readPath(latest, path) ?? null])),
+    languages: { en: describe('en'), zh: describe('zh') },
+  }
+}
+
 function languageStatusEndpoint(collection: CollectionSlug, required: Requirement[]): Endpoint {
   return {
     path: '/:id/languages', method: 'get',
     handler: async (req) => {
       const id = await idFrom(req)
-      const { fields } = req.payload.collections[collection].config
-      const [live, latest, needsReview] = await Promise.all([
-        findLive(req, collection, id), findSavedLocales(req, collection, id), isAwaitingReview(req, collection, id),
-      ])
-      const texts = textPaths(fields)
-      const published = publishedLanguages(live._status)
-      const baseLocale = asLanguage(readPath(latest, 'baseLocale'))
-      const hasSharedChanges = sharedFields(fields).some(({ path }) => !sameValue(readPath(live, path), readPath(latest, path)))
-      const describe = (language: Language) => ({
-        isPublished: published.includes(language),
-        hasChanges: (published.includes(language) && hasSharedChanges) || texts.some((path) => !sameValue(readPath(live, `${path}.${language}`), readPath(latest, `${path}.${language}`))),
-        missing: missingFrom(required, (path) => readPath(latest, texts.includes(path) ? `${path}.${language}` : path)),
-      })
-      const sharedChanges = published.length
-        ? sharedFields(fields).filter(({ path, isReadOnly }) => !isReadOnly && !sameValue(readPath(live, path), readPath(latest, path)))
-          .map((field) => ({ path: field.path, label: labelWithGroup(field) }))
-        : []
-      const status: LanguageStatus = {
-        updatedAt: String(readPath(latest, 'updatedAt') ?? ''), sharedChanges,
-        baseLocale, needsReview: needsReview && published.length === languages.length,
-        shared: published.length ? Object.fromEntries(sharedFields(fields).map(({ path }) => [path, readPath(live, path) ?? null])) : {},
-        languages: { en: describe('en'), zh: describe('zh') },
+      try {
+        return Response.json(await readLanguageStatus(req, collection, required, id))
+      } catch (err) {
+        // The editor is told the status could not be read; the cause is kept here.
+        req.payload.logger.error({ err, msg: `Could not read the language status of ${collection}/${id}.` })
+        throw err
       }
-      return Response.json(status)
     },
   }
 }
