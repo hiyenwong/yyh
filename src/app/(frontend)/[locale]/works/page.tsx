@@ -1,4 +1,4 @@
-import { pageMetadata, typeLabel } from '../../../../lib/content/metadata'
+import { pageMetadata, siteBasePath, typeLabel } from '../../../../lib/content/metadata'
 import { WorksCatalogueControls } from '../../../../components/archive/LiveFilters'
 import { WorksPagination } from '../../../../components/archive/WorksPagination'
 import { RestoreWorksScroll } from '../../../../components/archive/WorksScroll'
@@ -60,7 +60,7 @@ export default async function Works({ params, searchParams }: {
     perPage: perPage === 20 ? undefined : String(perPage),
     page: page > 1 ? String(page) : undefined,
   }
-  const viewerQuery = queryString(normalizedState)
+  const viewerQuery = queryString(state, { page: page > 1 ? String(page) : undefined })
 
   const genres = formatWorkGenres(archive.terms.genre, locale)
   const mediums = archive.terms.medium
@@ -73,6 +73,7 @@ export default async function Works({ params, searchParams }: {
       <h1 className="sr-only">{zh ? '作品' : 'Works'}</h1>
       <WorksCatalogueControls
         action={route}
+        formAction={`${siteBasePath()}${route}`}
         zh={zh}
         initial={{
           genre: selectedGenres,

@@ -1,13 +1,16 @@
 'use client'
 
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   decades,
   queryString,
+  resolveOptimisticBase,
   selectedDecade,
   selectedYearDropdown,
+  syncOptimisticState,
+  type OptimisticSyncState,
   type PageSize,
   type SearchParams,
   type SortOption,
@@ -42,6 +45,7 @@ function toSearchParams(state: WorksControlState): SearchParams {
 
 export function WorksCatalogueControls({
   action,
+  formAction,
   zh,
   initial,
   genres,
@@ -52,6 +56,7 @@ export function WorksCatalogueControls({
   includePerPageInput = false,
 }: {
   action: string
+  formAction?: string
   zh: boolean
   initial: WorksControlState
   genres: Term[]
@@ -63,16 +68,26 @@ export function WorksCatalogueControls({
 }) {
   const router = useRouter()
   const syncKey = JSON.stringify(initial)
-  const [pending, setPending] = useState<{ baseKey: string; state: WorksControlState } | null>(null)
-  const latest = useRef<{ baseKey: string; state: WorksControlState } | null>(null)
-  const draft = pending && pending.baseKey === syncKey ? pending.state : initial
+  const [synced, setSynced] = useState<OptimisticSyncState<WorksControlState>>(() => ({
+    key: syncKey,
+    epoch: 0,
+    pending: null,
+  }))
+  const latest = useRef<{ epoch: number; state: WorksControlState } | null>(null)
+  const currentSync = syncOptimisticState(synced, syncKey)
+  if (currentSync !== synced) setSynced(currentSync)
+  const { epoch } = currentSync
+  const draft = currentSync.pending ?? initial
+
+  useEffect(() => {
+    if (latest.current && latest.current.epoch !== epoch) latest.current = null
+  }, [epoch])
 
   function apply(updater: (current: WorksControlState) => WorksControlState) {
-    const base = latest.current && latest.current.baseKey === syncKey ? latest.current.state : initial
+    const base = resolveOptimisticBase(latest.current, epoch, initial)
     const next = updater(base)
-    const entry = { baseKey: syncKey, state: next }
-    latest.current = entry
-    setPending(entry)
+    latest.current = { epoch, state: next }
+    setSynced({ key: syncKey, epoch, pending: next })
     router.replace(`${action}${queryString(toSearchParams(next))}`, { scroll: false })
   }
 
@@ -178,11 +193,10 @@ export function WorksCatalogueControls({
     <div className={styles.catalogueMasthead}>
       <form
         id="works-filter"
-        action={action}
+        action={formAction ?? action}
         className={styles.catalogueFilter}
         onSubmit={(event) => event.preventDefault()}
       >
-        {draft.sort !== 'date-desc' && <input type="hidden" name="sort" value={draft.sort} />}
         {includePerPageInput && draft.perPage !== 20 && <input type="hidden" name="perPage" value={String(draft.perPage)} />}
 
         <div className={styles.filterHeading}>
@@ -306,7 +320,13 @@ export function WorksCatalogueControls({
 
         <noscript>
           <div className={styles.noscriptRow}>
-            <button type="submit">{zh ? '应用筛选' : 'Apply filters'}</button>
+            <button
+              type="submit"
+              name={draft.sort !== 'date-desc' ? 'sort' : undefined}
+              value={draft.sort !== 'date-desc' ? draft.sort : undefined}
+            >
+              {zh ? '应用筛选' : 'Apply filters'}
+            </button>
           </div>
         </noscript>
       </form>

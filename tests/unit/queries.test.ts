@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  clampPage, entryTypes, formatWorkGenres, listWorks, pageSize, paginationItems, paramsFromUrl,
-  parseSort, positivePage, queryString, resolvedYearRange, resolveGoToPage, searchEntries,
-  searchText, selectedDecade, selectedYearDropdown, timelineEntries, timelineReturnQuery,
-  timelineTypes, validSearchText, values, workYears, yearMatches, yearParam,
+  canonicalWorksRoute, clampPage, entryTypes, formatWorkGenres, listWorks, pageSize, paginationItems,
+  paramsFromUrl, parseSort, positivePage, queryString, resolvedYearRange, resolveGoToPage,
+  resolveOptimisticBase, searchEntries, searchText, selectedDecade, selectedYearDropdown,
+  syncOptimisticState, timelineEntries, timelineReturnQuery, timelineTypes, validSearchText,
+  values, workYears, yearMatches, yearParam,
 } from '../../src/lib/content/queries'
 import { entryHref, type ArchiveEntry } from '../../src/lib/content/types'
 import { pageMetadata, typeLabel } from '../../src/lib/content/metadata'
@@ -47,6 +48,10 @@ describe('archive URL state', () => {
     expect(yearParam({ year: '1989' }, 'year')).toBe(1989)
     expect(resolvedYearRange({ decade: '1980' })).toEqual({ from: 1980, to: 1989 })
     expect(resolvedYearRange({ year: '1989', decade: '1980' })).toEqual({ from: 1989, to: 1989 })
+    expect(resolvedYearRange({ year: '1985-1995' })).toEqual({ from: 1985, to: 1995 })
+    expect(resolvedYearRange({ year: '1985-' })).toEqual({ from: 1985, to: undefined })
+    expect(resolvedYearRange({ year: '-1995' })).toEqual({ from: undefined, to: 1995 })
+    expect(resolvedYearRange({ year: '2010-1980' })).toEqual({})
     expect(resolvedYearRange({ from: '2010', to: '1980' })).toEqual({})
     expect(yearMatches('', {})).toBe(true)
     expect(yearMatches('', { from: '1980' })).toBe(false)
@@ -79,6 +84,7 @@ describe('archive URL state', () => {
     expect(pageSize({ perPage: '999' })).toBe(20)
     expect(parseSort({})).toBe('date-desc')
     expect(parseSort({ sort: 'title-asc' })).toBe('title-asc')
+    expect(parseSort({ sort: ['title-asc', 'size-desc'] })).toBe('size-desc')
     expect(parseSort({ sort: 'bad' })).toBe('date-desc')
     expect(resolveGoToPage('', 5)).toBeNull()
     expect(resolveGoToPage('abc', 5)).toBeNull()
@@ -108,6 +114,41 @@ describe('archive URL state', () => {
     expect(formatWorkGenres([{ slug: 'landscape', name: '风景' }], 'zh')).toEqual([
       { slug: 'landscape', name: '风景' },
     ])
+  })
+
+  it('invalidates optimistic control state on ABA server transitions and chains rapid updates in one epoch', () => {
+    const empty = { genre: [] as string[] }
+    const abstract = { genre: ['abstract'] }
+    const figure = { genre: ['figure'] }
+    const s0 = { key: 'A', epoch: 0, pending: null as typeof empty | null }
+    expect(syncOptimisticState(s0, 'A')).toBe(s0)
+    // Optimistic click on A -> Abstract
+    const s1 = { key: 'A', epoch: 0, pending: abstract }
+    const refAfterClick1 = { epoch: 0, state: abstract }
+    // Rapid second click in same epoch still builds on ref
+    expect(resolveOptimisticBase(refAfterClick1, s1.epoch, empty)).toEqual(abstract)
+    // Server catches up to B -> epoch advances and pending clears
+    const s2 = syncOptimisticState(s1, 'B')
+    expect(s2).toEqual({ key: 'B', epoch: 1, pending: null })
+    // User clicks top nav Works back to A -> epoch advances again, old A state is NOT resurrected
+    const s3 = syncOptimisticState(s2, 'A')
+    expect(s3).toEqual({ key: 'A', epoch: 2, pending: null })
+    // Even if an earlier ref survived from epoch 0, next interaction starts cleanly from empty initial
+    expect(resolveOptimisticBase(refAfterClick1, s3.epoch, empty)).toEqual(empty)
+    expect(resolveOptimisticBase({ epoch: 2, state: figure }, s3.epoch, empty)).toEqual(figure)
+  })
+
+  it('canonicalizes works routes across parameter order, defaults and basePath prefixes', () => {
+    expect(canonicalWorksRoute('/en/works?sort=title-asc&genre=abstract'))
+      .toBe('/en/works?genre=abstract&sort=title-asc')
+    expect(canonicalWorksRoute('/yyh/en/works?sort=title-asc&genre=abstract&page=1&perPage=20'))
+      .toBe('/en/works?genre=abstract&sort=title-asc')
+    expect(canonicalWorksRoute('/en/works?genre=figure&genre=abstract&decade=1980&sort=date-desc'))
+      .toBe('/en/works?genre=abstract&genre=figure&from=1980&to=1989')
+    expect(canonicalWorksRoute('/en/works?genre=abstract&page=2&perPage=40'))
+      .not.toBe(canonicalWorksRoute('/en/works?genre=abstract&perPage=40'))
+    expect(canonicalWorksRoute('/zh/works?genre=abstract'))
+      .not.toBe(canonicalWorksRoute('/en/works?genre=abstract'))
   })
 })
 

@@ -2,18 +2,20 @@
 
 import { useEffect, type ReactNode } from 'react'
 import Link from 'next/link'
+import { canonicalWorksRoute } from '../../lib/content/queries'
 
 const originKey = 'yyh:works-origin'
 const scrollKey = 'yyh:works-scroll'
 const returnKey = 'yyh:works-return'
 
 function currentRoute(): string {
-  return window.location.pathname + window.location.search
+  return canonicalWorksRoute(window.location.pathname + window.location.search)
 }
 
 export function rememberWorkReturn(destination: string): void {
   try {
-    if (sessionStorage.getItem(originKey) === destination) sessionStorage.setItem(returnKey, destination)
+    const key = canonicalWorksRoute(destination)
+    if (sessionStorage.getItem(originKey) === key) sessionStorage.setItem(returnKey, key)
   } catch {
     // Browsers can disable session storage.
   }

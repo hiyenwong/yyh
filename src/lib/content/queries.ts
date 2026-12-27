@@ -37,7 +37,8 @@ export function pageSize(params: SearchParams): PageSize {
 }
 
 export function parseSort(params: SearchParams): SortOption {
-  const value = values(params, 'sort')[0]
+  const list = values(params, 'sort')
+  const value = list.at(-1)
   return (sortOptions as readonly string[]).includes(value ?? '') ? (value as SortOption) : 'date-desc'
 }
 
@@ -58,8 +59,21 @@ export function yearParam(params: SearchParams, key: 'from' | 'to' | 'year' | 'd
 }
 
 export function resolvedYearRange(params: SearchParams): { from?: number; to?: number } {
+  const rawYear = values(params, 'year')[0]
   const year = yearParam(params, 'year')
   if (year !== undefined) return { from: year, to: year }
+  if (rawYear) {
+    const custom = /^(\d{4})?-(\d{4})?$/.exec(rawYear)
+    if (custom) {
+      const from = custom[1] ? Number(custom[1]) : undefined
+      const to = custom[2] ? Number(custom[2]) : undefined
+      const validFrom = from !== undefined && from >= 1000 && from <= 2999 ? from : undefined
+      const validTo = to !== undefined && to >= 1000 && to <= 2999 ? to : undefined
+      if ((validFrom !== undefined || validTo !== undefined) && (validFrom === undefined || validTo === undefined || validFrom <= validTo)) {
+        return { from: validFrom, to: validTo }
+      }
+    }
+  }
   const decade = yearParam(params, 'decade')
   if (decade !== undefined && (decades as readonly number[]).includes(decade)) {
     return { from: decade, to: decade + 9 }
@@ -208,4 +222,44 @@ export function paramsFromUrl(url: URL): SearchParams {
   const params: SearchParams = Object.create(null)
   for (const name of url.searchParams.keys()) params[name] = url.searchParams.getAll(name)
   return params
+}
+
+/** Canonicalizes a works catalogue route (stripping any basePath prefix and normalizing parameter order/defaults) for scroll-return matching. */
+export function canonicalWorksRoute(route: string): string {
+  const url = new URL(route, 'https://archive.local')
+  const pathname = url.pathname.replace(/^.*\/((?:en|zh)\/works(?:\/.*)?)$/, '/$1')
+  const params = paramsFromUrl(url)
+  const range = resolvedYearRange(params)
+  const sort = parseSort(params)
+  const perPage = pageSize(params)
+  const page = positivePage(params)
+  const normalized: SearchParams = {
+    genre: values(params, 'genre').sort(),
+    medium: values(params, 'medium').sort(),
+    support: values(params, 'support').sort(),
+    size: values(params, 'size').sort(),
+    from: range.from?.toString(),
+    to: range.to?.toString(),
+    sort: sort === 'date-desc' ? undefined : sort,
+    perPage: perPage === 20 ? undefined : String(perPage),
+    page: page > 1 ? String(page) : undefined,
+  }
+  return pathname + queryString(normalized)
+}
+
+export type OptimisticSyncState<T> = { key: string; epoch: number; pending: T | null }
+
+/** Advances the epoch and clears optimistic state whenever the server snapshot key changes, preventing ABA resurrection. */
+export function syncOptimisticState<T>(current: OptimisticSyncState<T>, nextKey: string): OptimisticSyncState<T> {
+  if (current.key === nextKey) return current
+  return { key: nextKey, epoch: current.epoch + 1, pending: null }
+}
+
+/** Resolves the base state for the next optimistic update, ignoring stale refs from earlier epochs. */
+export function resolveOptimisticBase<T>(
+  latest: { epoch: number; state: T } | null,
+  epoch: number,
+  initial: T,
+): T {
+  return latest && latest.epoch === epoch ? latest.state : initial
 }

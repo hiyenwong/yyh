@@ -149,3 +149,74 @@ test('matches MoDao works filters, Years linkage, rapid clicks, focus retention 
   await jump.press('Enter')
   await expect(jump).toHaveValue('1')
 })
+
+test('does not resurrect stale optimistic filters after navigating back via header Works link', async ({ page }) => {
+  await page.goto('/en/works', { waitUntil: 'networkidle' })
+  const abstractBox = page.getByRole('checkbox', { name: 'Abstract', exact: true })
+  const figureBox = page.getByRole('checkbox', { name: 'Figure', exact: true })
+  await abstractBox.check()
+  await expect(page).toHaveURL(/genre=abstract/)
+  await expect(abstractBox).toBeChecked()
+
+  // Navigate back to clean /en/works via top header Works link (ABA syncKey transition).
+  await page.getByRole('banner').getByRole('link', { name: 'Works', exact: true }).click()
+  await expect(page).toHaveURL(/\/en\/works$/)
+  await expect(abstractBox).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+  // Next filter click must NOT replay the old Abstract filter.
+  await figureBox.check()
+  await expect(page).toHaveURL(/\/en\/works\?genre=figure$/)
+  await expect(figureBox).toBeChecked()
+  await expect(abstractBox).not.toBeChecked()
+})
+
+test('switches sort and preserves active sort on noscript submit when JavaScript is disabled', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  try {
+    await page.goto('/en/works?sort=title-asc')
+    await expect(page.getByRole('button', { name: 'Title', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+    // Clicking Size while sort=title-asc is active must switch to size-desc without duplicate sort sticking on title-asc.
+    await page.getByRole('button', { name: /^Size/ }).click()
+    await expect(page).toHaveURL(/sort=size-desc/)
+    expect(new URL(page.url()).searchParams.getAll('sort')).toEqual(['size-desc'])
+    await expect(page.getByRole('button', { name: /^Size/ })).toHaveAttribute('aria-pressed', 'true')
+
+    // Clicking Size again toggles to size-asc.
+    await page.getByRole('button', { name: /^Size/ }).click()
+    await expect(page).toHaveURL(/sort=size-asc/)
+    expect(new URL(page.url()).searchParams.getAll('sort')).toEqual(['size-asc'])
+
+    // Applying a filter via the <noscript> submit button preserves the current non-default sort.
+    await page.getByRole('checkbox', { name: 'Abstract', exact: true }).check()
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
+    await expect(page).toHaveURL(/genre=abstract/)
+    await expect(page).toHaveURL(/sort=size-asc/)
+    expect(new URL(page.url()).searchParams.getAll('sort')).toEqual(['size-asc'])
+    await expect(page.getByRole('checkbox', { name: 'Abstract', exact: true })).toBeChecked()
+  } finally {
+    await context.close()
+  }
+})
+
+test('restores scroll position after closing an artwork opened from a non-canonical query order', async ({ page }) => {
+  await page.setViewportSize({ width: 540, height: 500 })
+  await page.goto('/en/works?sort=title-asc&genre=abstract', { waitUntil: 'networkidle' })
+  const work = page.getByRole('link', { name: /Multicolored abstraction/ })
+  await work.scrollIntoViewIfNeeded()
+  await page.evaluate(() => {
+    document.addEventListener('click', () => {
+      sessionStorage.setItem('test:previous-scroll', String(window.scrollY))
+    }, { capture: true, once: true })
+  })
+  await work.click()
+  await expect(page.getByRole('heading', { name: 'Multicolored abstraction' })).toBeVisible()
+  const previousScroll = await page.evaluate(() => Number(sessionStorage.getItem('test:previous-scroll')))
+  expect(previousScroll).toBeGreaterThan(200)
+  await expect(page.getByRole('navigation', { name: 'Artwork navigation' })).toHaveAttribute('data-keyboard-ready', 'true')
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/\/en\/works\?sort=title-asc&genre=abstract$/)
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - previousScroll)).toBeLessThan(5)
+})
