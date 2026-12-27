@@ -1,3 +1,4 @@
+import { ListLanguage as ListLanguage_a237c99113bddae792901ea5a12c25ca } from '../../../components/admin/ListLanguage'
 import { LanguagePair as LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa } from '../../../components/admin/LanguagePair'
 import { SavedAtOnce as SavedAtOnce_e514af464b47c0c187f46e6080fca99f } from '../../../components/admin/SavedAtOnce'
 import { SaveAtOnce as SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822 } from '../../../components/admin/SaveAtOnce'
@@ -37,6 +38,7 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/components/admin/ListLanguage#ListLanguage": ListLanguage_a237c99113bddae792901ea5a12c25ca,
   "/components/admin/LanguagePair#LanguagePair": LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa,
   "/components/admin/SavedAtOnce#SavedAtOnce": SavedAtOnce_e514af464b47c0c187f46e6080fca99f,
   "/components/admin/SaveAtOnce#SaveAtOnce": SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822,

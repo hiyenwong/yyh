@@ -37,7 +37,7 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
     slug, labels,
     admin: {
       useAsTitle: 'title', preview: previewLink(slug), defaultColumns: isPaired && defaultColumns ? withPairColumns(defaultColumns) : defaultColumns,
-      components: { edit: {
+      components: { beforeList: ['/components/admin/ListLanguage#ListLanguage'], edit: {
         beforeDocumentControls: ['/components/admin/LanguageStatus#LanguageStatus', ...(isPaired ? ['/components/admin/LanguagePair#LanguagePair'] : [])],
         ...(isPaired ? { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish' } : {}),
         PreviewButton: isPaired ? '/components/admin/PreviewLanguages#PreviewLanguages' : undefined,

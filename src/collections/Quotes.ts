@@ -44,7 +44,7 @@ export const Quotes: CollectionConfig = {
   labels: { singular: adminLabel('Quote', '金句'), plural: adminLabel('Quotes', '金句') },
   admin: {
     useAsTitle: 'text', defaultColumns: ['text', '_other_text', 'author', 'sourceArticle', '_status'],
-    components: { edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'] } },
+    components: { beforeList: ['/components/admin/ListLanguage#ListLanguage'], edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'] } },
   },
   versions: { drafts: true, maxPerDoc: 50 },
   access: {

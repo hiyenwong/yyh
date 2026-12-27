@@ -10,7 +10,7 @@ export const TaxonomyTerms: CollectionConfig = {
   labels: { singular: adminLabel('Taxonomy Term', '分类词条'), plural: adminLabel('Taxonomy Terms', '分类词条') },
   admin: {
     useAsTitle: 'name', defaultColumns: ['name', '_other_name', 'kind', 'slug'],
-    components: { edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } },
+    components: { beforeList: ['/components/admin/ListLanguage#ListLanguage'], edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } },
   },
   access: { read: () => true, create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated },
   hooks: {

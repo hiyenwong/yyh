@@ -1,0 +1,85 @@
+import { expect, type Page } from '@playwright/test'
+import { test } from './archive-fixtures'
+
+// Lists show the Chinese text in the Chinese column and the English text in the English column, whatever
+// content language the admin was last in: the page has no language to switch, and Chinese is the one it is read in.
+async function signIn(page: Page) {
+  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
+  expect(login.ok()).toBeTruthy()
+}
+const cell = (page: Page, row: string, column: RegExp) => page.locator('table tbody tr', { hasText: row })
+  .locator('td').nth(0).page().locator('table thead th').allInnerTexts().then(async (heads) => {
+    const index = heads.findIndex((head) => column.test(head))
+    return page.locator('table tbody tr', { hasText: row }).first().locator('td').nth(index).innerText()
+  })
+
+async function article(cms: { create: (c: string, d: Record<string, unknown>, q?: string) => Promise<number>; update: (p: string, d: Record<string, unknown>) => Promise<void> }, zh: string, en: string) {
+  const id = await cms.create('articles', { title: zh, summary: '摘', publishedAt: '2081-01-01' }, '?draft=true&locale=zh')
+  await cms.update(`/api/articles/${id}?draft=true&locale=en`, { title: en })
+  return id
+}
+
+test.beforeEach(async ({ page }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+})
+
+test('a list opened in English still holds the Chinese title in the Chinese column', async ({ cms, page }) => {
+  await article(cms, '列表中文标题', 'List English Title')
+  for (const query of ['', '?locale=en', '?locale=zh']) {
+    await page.goto(`/admin/collections/articles${query}`)
+    await expect(page).toHaveURL(/locale=zh/)
+    await expect.poll(() => cell(page, 'List English Title', /Title — Chinese|标题 — 中文/)).toBe('列表中文标题')
+    expect(await cell(page, '列表中文标题', /Title — English|标题 — 英文/)).toBe('List English Title')
+  }
+})
+
+test('keeps the filters and the page of the list when it moves to Chinese', async ({ cms, page }) => {
+  await article(cms, '过滤中文标题', 'Filter English Title')
+  await page.goto('/admin/collections/articles?locale=en&limit=5&page=1&search=Filter')
+  await expect(page).toHaveURL(/locale=zh/)
+  await expect(page).toHaveURL(/search=Filter/)
+  await expect(page).toHaveURL(/limit=5/)
+})
+
+test('lists the Chinese text in the list an image field opens to choose a picture', async ({ cms, page }) => {
+  const image = await cms.upload('list-language-plate.webp', 'List language plate')
+  await cms.update(`/api/media/${image}?locale=zh`, { alt: '选图中文说明' })
+  await page.goto('/admin/collections/artworks/create?locale=en')
+  await expect(page).toHaveURL(/locale=zh/)
+  await page.locator('#field-images').getByRole('button', { name: /Choose from existing|从现有|选择/ }).first().click()
+  const drawer = page.locator('.list-drawer')
+  await expect(drawer).toBeVisible()
+  const heads = await drawer.locator('table thead th').allInnerTexts()
+  const index = heads.findIndex((head) => /Alt|替代/.test(head) && /Chinese|中文/.test(head))
+  expect(index).toBeGreaterThan(-1)
+  await expect(drawer.locator('table tbody tr', { hasText: 'list-language-plate' }).first().locator('td').nth(index)).toHaveText('选图中文说明')
+})
+
+// The bulk edit offers each title in both languages. Each must be written into the language of its own column.
+test.describe('a bulk edit of a title', () => {
+  const edit = async (page: Page, row: string, field: RegExp, value: string, query = '') => {
+    await page.goto(`/admin/collections/articles${query}`)
+    await expect(page).toHaveURL(/locale=zh/)
+    await page.locator('table tbody tr', { hasText: row }).locator('input[type=checkbox]').first().check({ force: true })
+    await page.locator('.list-selection').getByRole('button', { name: /^(Edit|编辑)$/ }).click()
+    const drawer = page.locator('.drawer__content, [role=dialog]').filter({ hasText: /Select fields to edit|选择要编辑的字段/ }).first()
+    await drawer.locator('.field-select').click()
+    await drawer.getByRole('option', { name: field }).click()
+    await drawer.locator('input[id^="field-"]').first().fill(value)
+    await drawer.getByRole('button', { name: /^(Save Draft|保存草稿)$/ }).click()
+    await expect(page.getByText(/Updated 1 Article|已更新 1/).first()).toBeVisible()
+  }
+  const read = async (page: Page, id: number) => (await (await page.request.get(`/api/articles/${id}?locale=all&draft=true&depth=0`)).json()).title as { zh: string; en: string }
+
+  for (const [index, query] of ['?locale=zh', '?locale=en', ''].entries()) {
+    test(`writes the Chinese column into Chinese and the English column into English, from a list opened as "${query || 'default'}"`, async ({ cms, page }) => {
+      const id = await article(cms, `批量${index}中文`, `Bulk ${index} English`)
+      await edit(page, `Bulk ${index} English`, /^(Title — Chinese|标题 — 中文)$/, '批量改后的中文', query)
+      expect(await read(page, id)).toEqual({ zh: '批量改后的中文', en: `Bulk ${index} English` })
+      await edit(page, `Bulk ${index} English`, /^(Title — English|标题 — 英文)$/, 'Bulk Changed English', query)
+      expect(await read(page, id)).toEqual({ zh: '批量改后的中文', en: 'Bulk Changed English' })
+    })
+  }
+})

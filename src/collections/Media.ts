@@ -26,7 +26,7 @@ export function mediaCollection(directory: string): CollectionConfig {
       ],
       adminThumbnail: 'thumbnail',
     },
-    admin: { defaultColumns: ['filename', 'alt', '_other_alt', 'credit', 'updatedAt'], components: { edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } } },
+    admin: { defaultColumns: ['filename', 'alt', '_other_alt', 'credit', 'updatedAt'], components: { beforeList: ['/components/admin/ListLanguage#ListLanguage'], edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } } },
     hooks: {
       beforeDelete: [protectReferences(mediaReferences)],
       beforeChange: [refusePairedPublication('immediate'), checkPairedLanguage('immediate')],
