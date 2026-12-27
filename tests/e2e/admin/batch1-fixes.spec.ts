@@ -59,7 +59,7 @@ test('a custom first column selects the row in a list drawer', async ({ cms, pag
   await cms.publish('exhibitions', { title: 'B1F Drawer Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z', poster: image }, 'B1F 抽屉')
   await signIn(page, 'admin')
   await page.goto(`/admin/collections/exhibitions?${columnsQuery(['period', 'title'])}&limit=100`)
-  await expect(row(page, 'B1F Drawer Show').locator('a').first()).toBeVisible()
+  await expect(row(page, 'B1F 抽屉').locator('a').first()).toBeVisible()
   await page.goto('/admin/collections/articles/create')
   await page.locator('.rich-text-lexical .editable, [contenteditable="true"]').first().click()
   await page.keyboard.type('/')
@@ -67,8 +67,8 @@ test('a custom first column selects the row in a list drawer', async ({ cms, pag
   const drawer = page.getByRole('dialog').last()
   await drawer.getByRole('combobox').first().click()
   await page.getByRole('option', { name: 'Exhibition', exact: true }).click()
-  await expect(drawer.locator('table tbody tr', { hasText: 'B1F Drawer Show' })).toBeVisible()
-  await drawer.locator('table tbody tr', { hasText: 'B1F Drawer Show' }).getByText('2020-01-01').click()
+  await expect(drawer.locator('table tbody tr', { hasText: 'B1F 抽屉' })).toBeVisible()
+  await drawer.locator('table tbody tr', { hasText: 'B1F 抽屉' }).getByText('2020-01-01').click()
   await expect(page).toHaveURL(/articles\/create/)
   await expect(page.getByText('Leave without saving')).toHaveCount(0)
   await expect(drawer).toBeHidden()
@@ -80,7 +80,7 @@ test('a custom first column in a list drawer shows where the keyboard is, and En
   await cms.publish('exhibitions', { title: 'B1F Keyboard Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z', poster: image }, 'B1F 键盘')
   await signIn(page, 'admin')
   await page.goto(`/admin/collections/exhibitions?${columnsQuery(['period', 'title'])}&limit=100`)
-  await expect(row(page, 'B1F Keyboard Show').locator('a').first()).toBeVisible()
+  await expect(row(page, 'B1F 键盘').locator('a').first()).toBeVisible()
   await page.goto('/admin/collections/articles/create')
   await page.locator('[contenteditable="true"]').first().click()
   await page.keyboard.type('/')
@@ -88,7 +88,7 @@ test('a custom first column in a list drawer shows where the keyboard is, and En
   const drawer = page.getByRole('dialog').last()
   await drawer.getByRole('combobox').first().click()
   await page.getByRole('option', { name: 'Exhibition', exact: true }).click()
-  const cell = drawer.locator('table tbody tr', { hasText: 'B1F Keyboard Show' }).getByRole('button', { name: /2020-01-01/ })
+  const cell = drawer.locator('table tbody tr', { hasText: 'B1F 键盘' }).getByRole('button', { name: /2020-01-01/ })
   await expect(cell).toBeVisible()
   await cell.focus()
   await page.keyboard.press('Shift+Tab')
@@ -107,9 +107,9 @@ test('a column made for the list still leads into the record when it comes first
   const work = await cms.publish('artworks', { title: 'B1F First Column Work', height: 10, width: 20, images: [image] }, 'B1F 首列作品')
   await signIn(page, 'admin')
   for (const [collection, id, title, columns] of [
-    ['exhibitions', show, 'B1F First Column Show', ['period', 'title']],
-    ['exhibitions', show, 'B1F First Column Show', ['exhibitionStatus', 'title']],
-    ['artworks', work, 'B1F First Column Work', ['dimensions', 'title']],
+    ['exhibitions', show, 'B1F 首列', ['period', 'title']],
+    ['exhibitions', show, 'B1F 首列', ['exhibitionStatus', 'title']],
+    ['artworks', work, 'B1F 首列作品', ['dimensions', 'title']],
   ] as const) {
     await page.goto(`/admin/collections/${collection}?${columnsQuery([...columns])}&limit=100`)
     const link = row(page, title).locator('a').first()
