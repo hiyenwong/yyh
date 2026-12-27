@@ -256,20 +256,27 @@ export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & 
     const savedAt = (path: string) => readPath(saved, `${path}.${language}`)
     // The texts the editor changed. Publishing also publishes the other language, whatever changed.
     const changed = Object.fromEntries(Object.entries(submitted).filter(([path, value]) => isEdited(req, path, value, savedAt(path)) && !sameText(savedAt(path), value)))
+    let written: Doc | undefined
     if (Object.keys(changed).length || isPublishing) {
       const options = {
         locale: language, draft: isDraft, depth: 0, fallbackLocale: false as const, req: nestedPairRequest(req, { isPairWrite: true }),
         data: { ...Object.entries(changed).reduce<Doc>((result, [path, value]) => writePath(result, path, value), {}), ...(isPublishing && { _status: 'published' }) } as never,
       }
-      if (subject.collection) await req.payload.update({ ...options, collection: subject.collection.slug as CollectionSlug, id: doc.id })
-      else await req.payload.updateGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })
+      written = (subject.collection
+        ? await req.payload.update({ ...options, collection: subject.collection.slug as CollectionSlug, id: doc.id })
+        : await req.payload.updateGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })) as unknown as Doc
     }
-    // The answer shows what is saved, so a text someone else changed is not put back by the form.
-    return Object.keys(submitted).reduce<Doc>((result, path) => {
+    // The answer shows what is saved, so a text someone else changed is not put back by the form. It also
+    // carries what the page needs for its next save: the time of the English write, which came last, and the
+    // English text as the new baseline. Both are only reached when the English text was saved or kept as it is.
+    const shown = Object.keys(submitted).reduce<Doc>((result, path) => {
       const parts = path.split('.')
-      const value = path in changed ? changed[path] : savedAt(path)
-      return writePath(result, [...parts.slice(0, -1), pairName(parts.at(-1) ?? '')].join('.'), value ?? null)
+      const leaf = parts.at(-1) ?? ''
+      const value = (path in changed ? changed[path] : savedAt(path)) ?? null
+      const inGroup = parts.slice(0, -1)
+      return writePath(writePath(result, [...inGroup, pairName(leaf)].join('.'), value), [...inGroup, baselineName(leaf)].join('.'), value)
     }, doc)
+    return typeof written?.updatedAt === 'string' ? { ...shown, updatedAt: written.updatedAt } : shown
   } catch (error) {
     explainFailure(req, language, error)
   }
