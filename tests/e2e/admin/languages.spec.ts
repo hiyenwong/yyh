@@ -165,3 +165,24 @@ test('publishes the other types of content one language at a time', async ({ cms
   await page.goto('/en/timeline?from=2081&to=2081&types=biography,exhibition,article,publication')
   await expect(page.getByText(/逐语言/)).toHaveCount(0)
 })
+
+// A record opened in a drawer from another record has its own status bar; the page behind keeps its own.
+test('shows the language status of each record in its own place when a drawer opens over a page', async ({ cms, page }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const image = await cms.upload('drawer-status.webp', 'Drawer status')
+  const work = await cms.create('artworks', { title: 'Drawer work', slug: 'drawer-work', images: [image] }, '?draft=true&locale=en')
+  const article = await cms.create('articles', { title: 'Drawer article', summary: 'Excerpt', type: 'literature', relatedArtworks: [work], publishedAt: '2081-01-01' }, '?draft=true&locale=en')
+  await page.goto(`/admin/collections/articles/${article}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  await expect(statusBar(page)).toHaveCount(1)
+  await page.locator('#field-relatedArtworks').getByRole('button', { name: /^(Edit|编辑)/ }).first().click()
+  const drawer = page.locator('.drawer__content, .doc-drawer').first()
+  await expect(drawer.locator('#field-title').first()).toBeVisible()
+  await expect(drawer.getByRole('group', { name: /Language status|语言状态/ })).toHaveCount(1)
+  await expect(drawer.getByRole('group', { name: /Language status|语言状态/ })).toContainText(/Needs|缺/)
+  // The page behind the drawer keeps its own bar: two bars in all, one of them in the drawer.
+  await expect(page.getByRole('group', { name: /Language status|语言状态/ })).toHaveCount(2)
+  await page.screenshot({ path: 'test-results/language-status-drawer.png' })
+})

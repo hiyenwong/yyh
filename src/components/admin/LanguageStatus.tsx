@@ -1,7 +1,7 @@
 'use client'
 
 import { toast, useTranslation } from '@payloadcms/ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { adminMessage } from '../../i18n/admin'
 import { pairName } from '../../fields/pair-name'
@@ -22,40 +22,46 @@ export function describe(ui: string, { isPublished, hasChanges, missing }: Statu
   return adminMessage(ui, `${state}, needs ${names.join(', ')}`, `${state}，缺${names.join('、')}`)
 }
 
-const hostId = 'yyh-language-status'
+const hostAttribute = 'data-language-status-host'
 
-// The bar sits at the top of the fields, so its two columns line up with the two columns below.
-function useFieldsHost(): HTMLElement | null {
-  const [host, setHost] = useState<HTMLElement | null>(null)
+// The bar sits at the top of the fields of the form this component belongs to, so its two columns line up with
+// the two columns below. A drawer over a page has a form of its own, so each form gets its own place.
+function useFieldsHost(marker: RefObject<HTMLElement | null>): { host: HTMLElement | null; form: HTMLFormElement | null } {
+  const [found, setFound] = useState<{ host: HTMLElement | null; form: HTMLFormElement | null }>({ host: null, form: null })
   useEffect(() => {
+    const form = marker.current?.closest('form') ?? null
     const find = () => {
-      const fields = document.querySelector('.document-fields__main > .gutter')
-      if (!fields) { setHost(null); return }
-      let element = document.getElementById(hostId)
+      const fields = form?.querySelector('.document-fields__main > .gutter')
+      if (!form || !fields) { setFound((current) => current.host ? { host: null, form } : current); return }
+      let element = form.querySelector<HTMLElement>(`[${hostAttribute}]`)
       if (!element) {
         element = document.createElement('div')
-        element.id = hostId
+        element.setAttribute(hostAttribute, '')
         element.className = styles.host
         fields.insertBefore(element, fields.firstChild)
       }
-      setHost(element)
+      const host = element
+      setFound((current) => current.host === host ? current : { host, form })
     }
     find()
     const observer = new MutationObserver(find)
-    observer.observe(document.body, { childList: true, subtree: true })
+    observer.observe(form ?? document.body, { childList: true, subtree: true })
     return () => observer.disconnect()
-  }, [])
-  return host
+  }, [marker])
+  return found
 }
 
 export function LanguageStatus() {
-  const host = useFieldsHost()
+  const marker = useRef<HTMLSpanElement>(null)
+  const { host, form } = useFieldsHost(marker)
   const { i18n: { language: ui } } = useTranslation()
   const { status, hasFailed, base, load } = useLanguageStatus()
   const [isConfirming, setIsConfirming] = useState(false)
 
-  if (hasFailed) return <p className={styles.review}>{adminMessage(ui, 'The language status could not be loaded. Reload the page.', '无法读取两种语言的状态，请刷新页面。')}</p>
-  if (!status) return null
+  // The marker tells where in the page this component sits, so that it finds the form it belongs to.
+  const anchor = <span ref={marker} hidden />
+  if (hasFailed) return <>{anchor}<p className={styles.review}>{adminMessage(ui, 'The language status could not be loaded. Reload the page.', '无法读取两种语言的状态，请刷新页面。')}</p></>
+  if (!status) return anchor
 
   const confirmTranslation = async () => {
     setIsConfirming(true)
@@ -78,8 +84,9 @@ export function LanguageStatus() {
     const copy = [...parts.slice(0, -1), pairName(parts.at(-1) ?? '')].join('.')
     // Chinese is the form's own text; English is the copy beside it, when the field has one.
     // A rich text editor has no id of its own: it is the side of the row that belongs to the field.
-    const side = document.querySelector(`.language-pair--of-${CSS.escape(parts.at(-1) ?? '')} .row__fields`)?.children[language === 'en' ? 1 : 0] as HTMLElement | undefined
-    const target = (language === 'en' && document.getElementById(id(copy))) || document.getElementById(id(path)) || side
+    const side = form?.querySelector(`.language-pair--of-${CSS.escape(parts.at(-1) ?? '')} .row__fields`)?.children[language === 'en' ? 1 : 0] as HTMLElement | undefined
+    const byId = (name: string) => form?.querySelector<HTMLElement>(`#${CSS.escape(name)}`)
+    const target = (language === 'en' && byId(id(copy))) || byId(id(path)) || side
     if (!target) return
     target.scrollIntoView({ block: 'center' })
     const input = target.matches('input, textarea, [contenteditable]') ? target : target.querySelector<HTMLElement>('input, textarea, [contenteditable="true"]')
@@ -108,5 +115,5 @@ export function LanguageStatus() {
       </div>
     })}
   </div>
-  return host ? createPortal(bar, host) : null
+  return <>{anchor}{host ? createPortal(bar, host) : null}</>
 }
