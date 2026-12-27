@@ -101,6 +101,40 @@ for (const ui of ['en', 'zh'] as const) {
       expect((await deleteImage(cms, image)).status()).toBe(200)
     })
 
+    test('an event that cannot be published yet: a rejected publication does not turn the removal into a saved one', async ({ cms, page }) => {
+      test.setTimeout(120_000)
+      const image = await cms.upload(`notice-rejected-${ui}.webp`, 'Notice rejected')
+      // No date: the draft can be saved, but the event cannot be published.
+      const event = await cms.create('biographyEvents', { title: `Notice Rejected ${ui}`, image }, '?draft=true&locale=en')
+      await page.goto(`/admin/collections/biographyEvents/${event}`)
+      await expect(field(page)).toContainText(text[ui].draftBefore(image))
+      await page.getByRole('button', { name: text[ui].remove }).click()
+      await expect(removed(page)).toHaveText(text[ui].draftAfter)
+
+      await page.getByRole('button', { name: text[ui].publishEnglish, exact: true }).click()
+      const rejected = page.waitForResponse((response) => response.request().method() === 'PATCH' && !response.ok())
+      await page.getByRole('dialog').getByRole('button', { name: text[ui].publishEnglish, exact: true }).click()
+      await rejected
+      await page.waitForTimeout(1500)
+      await expect(removed(page)).toHaveText(text[ui].draftAfter)
+      expect((await deleteImage(cms, image)).status()).toBe(409)
+    })
+
+    test('an event whose removal is saved: editing the title does not take the saved notice back', async ({ cms, page }) => {
+      test.setTimeout(120_000)
+      const image = await cms.upload(`notice-edit-${ui}.webp`, 'Notice edit')
+      const event = await cms.create('biographyEvents', { title: `Notice Edit ${ui}`, dateValue: '1994', datePrecision: 'year', image }, '?draft=true&locale=en')
+      await page.goto(`/admin/collections/biographyEvents/${event}`)
+      await page.getByRole('button', { name: text[ui].remove }).click()
+      await save(page, ui)
+      await expect(removed(page)).toHaveText(text[ui].saved)
+
+      const title = page.getByRole('textbox', { name: /^Title|^标题/ }).first()
+      await title.fill(`Notice Edit again ${ui}`)
+      await expect(page.getByRole('button', { name: text[ui].saveDraft, exact: true })).toBeEnabled()
+      await expect(removed(page)).toHaveText(text[ui].saved)
+    })
+
     test('a public event: the removal waits for publication, before and after a reload, and ends with it', async ({ cms, page }) => {
       test.setTimeout(150_000)
       const image = await cms.upload(`notice-public-${ui}.webp`, 'Notice public')

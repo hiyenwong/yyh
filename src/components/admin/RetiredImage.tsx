@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, useDocumentInfo, useField, useFormModified, useTranslation } from '@payloadcms/ui'
+import { Button, useDocumentInfo, useField, useTranslation } from '@payloadcms/ui'
 import { useEffect, useRef, useState } from 'react'
 import { adminMessage } from '../../i18n/admin'
 import { useLanguageStatus } from './useLanguageStatus'
@@ -15,7 +15,6 @@ export function RetiredImage({ path }: { path: string }) {
   const { setValue, value } = useField<number | { id: number } | null>({ path })
   const { i18n } = useTranslation()
   const { id: documentId } = useDocumentInfo()
-  const isModified = useFormModified()
   const { status, hasFailed } = useLanguageStatus()
   const [removedWhilePublic, setRemoved] = useState<boolean | undefined>()
   const notice = useRef<HTMLParagraphElement>(null)
@@ -47,7 +46,9 @@ export function RetiredImage({ path }: { path: string }) {
   if (!hasImage) {
     if (keepsImage) return line(publicRemoval)
     if (!wasRemoved) return null
-    return line(isModified
+    // Saved once the latest saved draft no longer holds the image. (The form's own "modified" flag says nothing about
+    // that: a rejected publication clears it without saving, and a later edit sets it again after the save.)
+    return line(status?.draft.image != null
       ? adminMessage(ui, 'Image removed. This takes effect when you save the draft.', '图片已移除，保存草稿后生效。')
       : adminMessage(ui, 'Image removed and saved.', '图片已移除并保存。'))
   }

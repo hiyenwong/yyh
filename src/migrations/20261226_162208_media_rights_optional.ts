@@ -13,8 +13,9 @@ import { type MigrateUpArgs, type MigrateDownArgs, sql } from '@payloadcms/db-sq
 // at the wrong moment makes one of them fail with "database is locked", and a run that stops between dropping a
 // column and renaming its replacement leaves the old site without that column until the migration is run again.
 // So both columns are replaced inside one transaction, which succeeds or is undone as a whole, and the connection
-// waits for locks instead of failing (see atomically). A read the old site makes at the moment of the commit can
-// still be refused for a few milliseconds; nothing is left half done.
+// waits up to 10 seconds for locks instead of failing (see atomically). The old site's writes do not wait: while the
+// transaction runs they fail at once. Its reads can be refused for up to about 10 seconds when other reads are slow
+// and keep the migration waiting; nothing is left half done.
 // A run that stopped half way before this was added can still be started again (see swap).
 
 const columns = ['credit', 'copyright'] as const
@@ -29,7 +30,8 @@ async function hasColumn(db: Db, name: string): Promise<boolean> {
 // statement and start again, so the state is read each time: the old column and the copy may exist together (then
 // the copy is made anew and filled again before the old column goes), or only the copy (the old column is gone, the
 // copy was filled before that and only needs its name).
-// The old site's own writes to media wait for the transaction to end, or fail; none is lost between the copy and the drop.
+// The old site's own writes to media do not wait for the transaction: they fail at once, so none is lost between the
+// copy and the drop.
 async function swap(db: Db, column: string, temporary: string, definition: string, copy: string): Promise<void> {
   const hasOld = await hasColumn(db, column)
   const hasCopy = await hasColumn(db, temporary)

@@ -289,6 +289,7 @@ async function readLanguageStatus(req: PayloadRequest, collection: CollectionSlu
   return {
     baseLocale, needsReview: needsReview && published.length === languages.length,
     shared: published.length ? Object.fromEntries(sharedFields(fields).map(({ path }) => [path, readPath(live, path) ?? null])) : {},
+    draft: Object.fromEntries(sharedFields(fields).map(({ path }) => [path, readPath(latest, path) ?? null])),
     languages: { en: describe('en'), zh: describe('zh') },
   }
 }

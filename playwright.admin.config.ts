@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { defineConfig } from '@playwright/test'
 
 // The port can be moved when another run is using it.
-const port = process.env.YYH_ADMIN_PORT ?? '3101'
+const port = process.env.E2E_ADMIN_PORT ?? '3101'
 const siteUrl = `http://127.0.0.1:${port}`
 
 if (!process.env.YYH_ADMIN_TEST_RUN) {

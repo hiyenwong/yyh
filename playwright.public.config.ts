@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 // The port can be moved when another run is using it.
-const port = process.env.YYH_PUBLIC_PORT ?? '3102'
+const port = process.env.E2E_PUBLIC_PORT ?? '3102'
 
 export default defineConfig({
   testDir: './tests/e2e/public',
