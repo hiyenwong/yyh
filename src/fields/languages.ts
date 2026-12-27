@@ -18,6 +18,22 @@ function publicationOf(req: PayloadRequest): Publication | undefined {
   return req.context.publication as Publication | undefined
 }
 
+// The list's bulk take-down selects entries whose status in its own language is not a draft. An entry public in the
+// other language only has to be selected too, so that condition becomes "public in either language".
+const publishedInEither = (): Where => ({ or: languages.map((language) => ({ [`_status.${language}`]: { equals: 'published' } })) })
+function widenStatusCondition(where: unknown): unknown {
+  if (Array.isArray(where)) return where.map(widenStatusCondition)
+  if (typeof where !== 'object' || where === null) return where
+  const node = where as Record<string, unknown>
+  const status = node._status as Record<string, unknown> | undefined
+  if (status && Object.keys(status).length === 1 && status.not_equals === 'draft') {
+    const { _status, ...rest } = node
+    void _status
+    return Object.keys(rest).length ? { and: [rest, publishedInEither()] } : publishedInEither()
+  }
+  return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, widenStatusCondition(value)]))
+}
+
 // Hooks do not receive these options, but which languages a save publishes depends on them.
 export const rememberPublication: CollectionBeforeOperationHook = ({ args, operation, req }) => {
   if (operation === 'restoreVersion') {
@@ -37,7 +53,7 @@ export const rememberPublication: CollectionBeforeOperationHook = ({ args, opera
   // "Copy to locale" saves a draft but copies the status as well, which would publish the copy.
   // Bulk publishing also sends both, without an ID, and does mean to publish.
   const isCopy = operation === 'update' && isDraft && readPath(args, 'id') !== undefined && readPath(args, 'data._status') === 'published'
-  if (isBulkTakeDown) return { ...args, unpublishAllLocales: true }
+  if (isBulkTakeDown) return { ...args, unpublishAllLocales: true, where: widenStatusCondition(readPath(args, 'where')) }
   return isCopy ? { ...args, data: { ...readPath(args, 'data') as Doc, _status: 'draft' } } : args
 }
 

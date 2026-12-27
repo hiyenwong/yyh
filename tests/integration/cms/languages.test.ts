@@ -370,3 +370,29 @@ it('takes both languages down in a bulk take-down from the list, and keeps both 
     expect(saved.title.zh).toBeTruthy()
   }
 })
+
+// The list asks for entries whose status in its own language is not a draft, which leaves out entries public in the other language only.
+it('takes down entries that are public in English only, Chinese only, or both, in one bulk take-down', async () => {
+  const made = async (label: string) => {
+    const created = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: `Mixed ${label}`, summary: 'Excerpt', type: 'literature' } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: `混合${label}`, summary: '摘录' } })
+    return created.id
+  }
+  const [onlyEn, onlyZh, both, afterZhDown] = [await made('en'), await made('zh'), await made('both'), await made('later')]
+  await cms.update({ collection: 'articles', id: onlyEn, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: onlyZh, locale: 'zh', data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: both, publishAllLocales: true, data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: afterZhDown, publishAllLocales: true, data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: afterZhDown, locale: 'zh', data: { _status: 'draft' } })
+  const ids = [onlyEn, onlyZh, both, afterZhDown]
+  const down = await api('PATCH', `/articles?locale=zh&where[and][0][_status][not_equals]=draft&where[and][1][id][in]=${ids.join(',')}`, { body: { _status: 'draft' } })
+  expect(down.status, JSON.stringify(down.json)).toBe(200)
+  expect(down.json.docs, JSON.stringify(down.json)).toHaveLength(4)
+  expect(down.json.errors).toEqual([])
+  for (const id of ids) {
+    for (const locale of ['en', 'zh']) expect((await api('GET', `/articles/${id}?locale=${locale}`, { signedIn: false })).status, `${id} ${locale}`).toBe(404)
+    const saved = await cms.findByID({ collection: 'articles', id, locale: 'all', draft: true }) as unknown as { title: Record<string, string> }
+    expect(saved.title.en).toBeTruthy()
+    expect(saved.title.zh).toBeTruthy()
+  }
+})
