@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
 
@@ -81,4 +82,24 @@ test('keeps what the page knows when the English of an image fails, so the fixed
   await save.click()
   await expect.poll(async () => (await (await page.request.get(`/api/media/${image}?locale=en&depth=0`)).json()).alt).toBe('Save twice fixed')
   await expect(page.getByText(outOfDate)).toHaveCount(0)
+})
+
+test('a new image with only an English caption is refused whole, and saving again makes one image', async ({ page }) => {
+  const filename = `caption-only-${Date.now()}.png`
+  const count = async () => (await (await page.request.get(`/api/media?where[filename][equals]=${filename}&depth=0&limit=5`)).json()).totalDocs
+  await page.goto('/admin/collections/media/create?locale=zh')
+  await page.waitForLoadState('networkidle')
+  const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#556' } }).png().toBuffer()
+  await page.locator('input[type=file]').first().setInputFiles({ name: filename, mimeType: 'image/png', buffer: png })
+  await page.locator('#field-alt').fill('只有中文说明')
+  await page.locator('#field-_other_caption').fill('Only an English caption')
+  await page.locator('#field-credit').fill('Studio')
+  await page.locator('#field-copyright').fill('Studio')
+  const save = page.getByRole('button', { name: /^(Save and make public|保存并公开|Save|保存)$/ })
+  await save.click()
+  await expect(page.getByText(/English: |英文：/).first()).toBeVisible()
+  expect(await count()).toBe(0)
+  await page.locator('#field-_other_alt').fill('English alt text')
+  await save.click()
+  await expect.poll(count).toBe(1)
 })

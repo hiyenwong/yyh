@@ -193,6 +193,16 @@ function findField(fields: Field[], path: string[]): Field | undefined {
   return undefined
 }
 
+// The path of every paired text in a list of fields: ["title", "seo.title"].
+function pairedPaths(fields: Field[], from = ''): string[] {
+  return fields.flatMap((field): string[] => {
+    if (field.type === 'tabs') return field.tabs.flatMap((tab) => pairedPaths(tab.fields, ('name' in tab && tab.name) ? `${from}${tab.name}.` : from))
+    if (field.type === 'row' || field.type === 'collapsible') return pairedPaths(field.fields, from)
+    if (field.type === 'group' && 'name' in field && field.name) return pairedPaths(field.fields, `${from}${field.name}.`)
+    return isPaired(field) ? [`${from}${field.name}`] : []
+  })
+}
+
 // Checks the other language before the main one is written, so a refusal keeps the whole save out.
 // Drafts are not validated, so only saves that go public at once can be refused here.
 export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook & GlobalBeforeChangeHook => async (args) => {
@@ -204,10 +214,15 @@ export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook 
   const language = otherLanguage(asLanguage(req.locale))
   const errors: { path: string; message: string }[] = []
   // When no English text was touched, none is written, so none can fail: an old record may lack them. Once the
-  // editor writes one, the English text must be complete, and it is checked before the Chinese is saved.
+  // editor writes one, every required English text must be there, and all are checked before anything is saved.
   const baseline = sentBaseline(req)
   if (!Object.entries(submitted).some(([path, value]) => !(path in baseline) || isEdited(req, path, value))) return data
-  for (const [path, value] of Object.entries(submitted)) {
+  const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
+  const id = 'originalDoc' in args ? (args.originalDoc as Doc | undefined)?.id : undefined
+  // A new record has no English yet. For an old one, a text the request leaves out is the saved one.
+  const saved = (subject.collection && id === undefined) ? {} : await readLanguage(req, subject, id, language, true)
+  for (const path of pairedPaths(fields)) {
+    const value = path in submitted ? submitted[path] : readPath(saved, `${path}.${language}`)
     const field = findField(fields, path.split('.')) as (Field & { validate?: (value: unknown, options: Record<string, unknown>) => unknown | Promise<unknown>; required?: boolean }) | undefined
     if (!field?.validate) continue
     const result = await field.validate(value, { ...field, req, data, siblingData: data, path: path.split('.'), operation: 'update', event: 'submit', required: field.required, id: 'id' in data ? data.id : undefined })

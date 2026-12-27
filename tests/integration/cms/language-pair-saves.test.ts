@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Payload } from 'payload'
+import { readdirSync } from 'node:fs'
 import sharp from 'sharp'
 import { getPayloadClient } from '../../../src/lib/payload/server'
 
@@ -179,5 +180,58 @@ describe('an image whose English text was never written', () => {
     const created = await legacy('legacy-zh.png')
     await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '只改中文', ...sent('alt', null, null), ...sent('caption', null, null) } as never })
     expect((await stored(created.id)).alt.zh).toBe('只改中文')
+  })
+})
+
+// Once any English text is written, every required English text must be there, and nothing is stored until it is.
+describe('an image that is given English text without the required English alternative text', () => {
+  const directory = () => String((cms.collections.media.config.upload as { staticDir: string }).staticDir)
+  const files = () => { try { return readdirSync(directory()).sort() } catch { return [] } }
+  const count = async () => (await cms.count({ collection: 'media' })).totalDocs
+  const stored = async (id: number | string) => cms.findByID({ collection: 'media', id, locale: 'all', depth: 0 }) as unknown as { alt: Record<string, string | null>; caption?: Record<string, string | null> }
+  const seed = async (name: string) => cms.create({ collection: 'media', locale: 'zh', data: { alt: '旧替代文字', credit: 'S', copyright: 'S' }, file: await plate(name) })
+  const refusedAlt = { data: { errors: [{ path: '_other_alt' }] } }
+
+  it('stores nothing when a new image has an English caption but no English alternative text', async () => {
+    const [before, filesBefore] = [await count(), files()]
+    const attempt = plate('new-caption.png').then((file) => cms.create({
+      collection: 'media', locale: 'zh', data: { alt: '新图', credit: 'S', copyright: 'S', ...sent('caption', 'English caption', null) } as never, file,
+    }))
+    await expect(attempt).rejects.toMatchObject(refusedAlt)
+    expect(await count()).toBe(before)
+    expect(files()).toEqual(filesBefore)
+  })
+
+  it('stores nothing when an update carries only an English caption, and leaves the Chinese as it was', async () => {
+    const created = await seed('only-caption.png')
+    const filesBefore = files()
+    await expect(cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '改过的中文', ...sent('caption', 'English caption', null) } as never })).rejects.toMatchObject(refusedAlt)
+    expect((await stored(created.id)).alt.zh).toBe('旧替代文字')
+    expect(files()).toEqual(filesBefore)
+  })
+
+  it('stores nothing when the English texts come without a baseline, as from a direct request', async () => {
+    const created = await seed('no-baseline.png')
+    await expect(cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '改过的中文', _other_caption: 'English caption' } as never })).rejects.toMatchObject(refusedAlt)
+    expect((await stored(created.id)).alt.zh).toBe('旧替代文字')
+  })
+
+  it('uses the English alternative text that is already saved', async () => {
+    const created = await seed('has-alt.png')
+    await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { _other_alt: 'Saved alt' } as never })
+    await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '再改', _other_caption: 'Only caption' } as never })
+    expect(await stored(created.id)).toMatchObject({ alt: { zh: '再改', en: 'Saved alt' }, caption: { en: 'Only caption' } })
+  })
+
+  it('does not ask for English when only the Chinese is written', async () => {
+    const created = await seed('zh-only.png')
+    await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '只改中文' } as never })
+    expect((await stored(created.id)).alt.zh).toBe('只改中文')
+  })
+
+  it('refuses a bulk edit that gives only an English caption to images without English alternative text', async () => {
+    const created = await seed('bulk-caption.png')
+    await expect(cms.update({ collection: 'media', where: { id: { equals: created.id } }, locale: 'zh', data: { _other_caption: 'Bulk caption', alt: '批量改的中文' } as never })).resolves.toMatchObject({ errors: [{ id: created.id }] })
+    expect((await stored(created.id)).alt.zh).toBe('旧替代文字')
   })
 })
