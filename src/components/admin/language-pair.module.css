@@ -112,3 +112,12 @@
   max-width: 100%;
   height: auto;
 }
+
+/* A landscape picture in the text is as wide as 450px at the least, which is more than half of a column at 1440px.
+   Inside the pair it may shrink to its own column, so it never reaches into the other one. */
+:global(.language-pair--rich [class*='LexicalEditorTheme__upload'] img),
+:global(.language-pair--rich [class*='LexicalEditorTheme__upload'] svg) {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+}

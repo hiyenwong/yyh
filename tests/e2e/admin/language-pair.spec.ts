@@ -121,3 +121,33 @@ test('publishes a quote written in one language only', async ({ page, request })
   await expect.poll(async () => (await (await request.get(`/api/quotes/${id}?locale=en`)).json()).text).toBe('Only an English quote.')
   await expect(page.locator('#field-_other_text')).toHaveValue('Only an English quote.')
 })
+
+// A wide picture in the text stays inside the column of its own language, at the widths where the columns sit side by side.
+const body = (media: number) => ({
+  root: {
+    type: 'root', version: 1, direction: null, format: '', indent: 0,
+    children: [{ type: 'upload', version: 3, format: '', id: `u${media}`, relationTo: 'media', value: media, fields: null }],
+  },
+})
+for (const width of [1440, 1024]) {
+  test(`keeps a landscape picture inside its own column at ${width}px wide`, async ({ cms, page }) => {
+    page.setDefaultTimeout(10_000)
+    await signIn(page)
+    await page.setViewportSize({ width, height: 1000 })
+    const [zhImage, enImage] = [await cms.upload(`wide-zh-${width}.webp`, '宽图'), await cms.upload(`wide-en-${width}.webp`, 'Wide')]
+    const id = await cms.create('articles', { title: `图片${width}`, summary: '摘', body: body(zhImage), publishedAt: '2081-01-01' }, '?draft=true&locale=zh')
+    await cms.update(`/api/articles/${id}?draft=true&locale=en`, { title: `Picture ${width}`, summary: 'Excerpt', body: body(enImage) })
+    await page.goto(`/admin/collections/articles/${id}?locale=zh`)
+    await page.waitForLoadState('networkidle')
+    const columns = page.locator('.language-pair--of-body .row__fields > *')
+    const images = page.locator('.language-pair--of-body .row__fields > * [class*="LexicalEditorTheme__upload"] img')
+    await expect(images).toHaveCount(2)
+    await expect(images.first()).toBeVisible()
+    await expect(images.nth(1)).toBeVisible()
+    for (const index of [0, 1]) {
+      const [column, image] = [await columns.nth(index).boundingBox(), await images.nth(index).boundingBox()]
+      expect(image && column && image.x >= column.x - 1 && image.x + image.width <= column.x + column.width + 1).toBe(true)
+    }
+    await page.screenshot({ path: `/tmp/yyh-shots/3-image-${width}.png` })
+  })
+}
