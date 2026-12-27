@@ -328,6 +328,14 @@ describe('publishing one language of a quote after the record was taken down or 
     })
   }
 
+  it('leaves the other language private after a take-down even when the request has no text for it', async () => {
+    const quote = await cms.create({ collection: 'quotes', locale: 'zh', data: { text: 'Z0', ...sent('text', 'E0', null), _status: 'published' } as never })
+    await cms.update({ collection: 'quotes', id: quote.id, locale: 'zh', data: { _status: 'draft' } })
+    await cms.update({ collection: 'quotes', id: quote.id, locale: 'zh', publishSpecificLocale: 'zh', data: { text: 'Z1', _status: 'published' } as never })
+    expect(await publicText(quote.id, 'zh')).toBe('Z1')
+    expect(await publicText(quote.id, 'en')).toBeNull()
+  })
+
   it('keeps the public text of the other language when one language is published while both are public', async () => {
     const quote = await cms.create({ collection: 'quotes', locale: 'zh', data: { text: 'Z1', ...sent('text', 'E1', null), _status: 'published' } as never })
     await publishOne(quote.id, 'zh', 'Z2', 'E-draft', 'E1')

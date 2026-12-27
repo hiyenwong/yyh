@@ -338,9 +338,14 @@ function hasUnpublishedText(req: PayloadRequest, submitted: Record<string, unkno
 export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & GlobalAfterChangeHook => async (args) => {
   const { data, doc, req } = args
   const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
-  const submitted = sentPair(req)
-  if (!Object.keys(submitted).length || req.context.isPairWrite) return doc
+  if (req.context.isPairWrite) return doc
   const language: Language = otherLanguage(asLanguage(req.locale))
+  // First of all, so that a failure further on cannot leave a taken-down text public. This does not depend on what the form sent.
+  if (req.context.pairIsSingleLanguage && mode === 'shared-status') {
+    try { await restoreOtherLanguage(args, subject, language) } catch (error) { explainFailure(req, language, error, ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []) }
+  }
+  const submitted = sentPair(req)
+  if (!Object.keys(submitted).length) return doc
   // Publishing one language of a record with one status leaves the other language public as it was: its text is saved as a draft.
   const isPublishing = mode === 'shared-status' && data._status === 'published' && !req.context.pairIsSingleLanguage
   const isDraft = mode !== 'immediate' && !isPublishing
@@ -359,7 +364,6 @@ export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & 
         ? await req.payload.update({ ...options, collection: subject.collection.slug as CollectionSlug, id: doc.id })
         : await req.payload.updateGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })) as unknown as Doc
     }
-    if (req.context.pairIsSingleLanguage && mode === 'shared-status') await restoreOtherLanguage(args, subject, language)
     // The answer shows what is saved, so a text someone else changed is not put back by the form. It also
     // carries what the page needs for its next save: the time of the English write, which came last, and the
     // English text as the new baseline. Both are only reached when the English text was saved or kept as it is.

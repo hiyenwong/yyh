@@ -396,3 +396,29 @@ it('takes down entries that are public in English only, Chinese only, or both, i
     expect(saved.title.zh).toBeTruthy()
   }
 })
+
+// A filter set in the list keeps its own meaning: "status is not draft" there is about the language of the list.
+it('takes down only what the list shows when the list has its own status filter', async () => {
+  const made = async (label: string) => {
+    const created = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: `Filtered ${label}`, summary: 'Excerpt', type: 'literature' } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: `筛选${label}`, summary: '摘录' } })
+    return created.id
+  }
+  const [shownZh, onlyEn, zhDownEnPublic] = [await made('zh'), await made('en'), await made('later')]
+  await cms.update({ collection: 'articles', id: shownZh, locale: 'zh', data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: onlyEn, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: zhDownEnPublic, publishAllLocales: true, data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: zhDownEnPublic, locale: 'zh', data: { _status: 'draft' } })
+  const ids = [shownZh, onlyEn, zhDownEnPublic].join(',')
+  const query = `where[and][0][_status][not_equals]=draft&where[and][1][and][0][_status][not_equals]=draft&where[and][2][id][in]=${ids}`
+  const down = await api('PATCH', `/articles?locale=zh&${query}`, { body: { _status: 'draft' } })
+  expect(down.status, JSON.stringify(down.json)).toBe(200)
+  expect(down.json.docs.map((doc: { id: number }) => doc.id), JSON.stringify(down.json)).toEqual([shownZh])
+  expect((await api('GET', `/articles/${shownZh}?locale=zh`, { signedIn: false })).status).toBe(404)
+  expect((await api('GET', `/articles/${onlyEn}?locale=en`, { signedIn: false })).status).toBe(200)
+  expect((await api('GET', `/articles/${zhDownEnPublic}?locale=en`, { signedIn: false })).status).toBe(200)
+  // Selecting entries by hand, with no filter, still takes down entries public in the other language only.
+  const all = await api('PATCH', `/articles?locale=zh&where[and][0][_status][not_equals]=draft&where[and][1][id][in]=${onlyEn},${zhDownEnPublic}`, { body: { _status: 'draft' } })
+  expect(all.json.docs).toHaveLength(2)
+  for (const id of [onlyEn, zhDownEnPublic]) expect((await api('GET', `/articles/${id}?locale=en`, { signedIn: false })).status).toBe(404)
+})
