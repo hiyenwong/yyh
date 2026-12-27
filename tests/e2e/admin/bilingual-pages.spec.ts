@@ -226,3 +226,22 @@ test('does not publish a quote draft that someone else saved and this page never
   await expect(page.getByText(/Chinese was changed by someone else|中文在你打开页面之后被别人改过/)).toBeVisible()
   expect((await (await request.get(`/api/quotes/${id}?locale=zh`)).json()).text).toBe('Z1')
 })
+
+test('publishes the English of a quote that has no Chinese twice from the Chinese page', async ({ cms, page, request }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  const id = await cms.create('quotes', { text: 'English only', _status: 'published' }, '?locale=en')
+  await page.goto(`/admin/collections/quotes/${id}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  const english = page.locator('#field-_other_text')
+  for (const text of ['English only, once', 'English only, twice']) {
+    await english.fill(text)
+    const answer = page.waitForResponse((response) => response.url().includes(`/api/quotes/${id}`) && response.request().method() === 'PATCH')
+    await page.getByRole('button', { name: 'Publish changes', exact: true }).click()
+    expect((await answer).status()).toBe(200)
+    await expect(page.getByText(/Chinese was changed by someone else|中文在你打开页面之后被别人改过/)).toHaveCount(0)
+    await expect(page.locator('#field-text')).toHaveValue('')
+  }
+  const saved = await (await request.get(`/api/quotes/${id}?locale=all&depth=0&fallback-locale=null`)).json()
+  expect([saved.text.en, saved.text.zh ?? null]).toEqual(['English only, twice', null])
+})

@@ -42,13 +42,20 @@ test('saves the English body of an article twice from one page', async ({ cms, p
   await page.goto(`/admin/collections/articles/${id}?locale=zh`)
   await page.waitForLoadState('networkidle')
   const editor = page.locator('.language-pair--of-body .row__fields > *').nth(1).locator('[contenteditable="true"]').first()
+  // Typing before the answer of a save arrives lets the page replace the text with the answer: wait for it, and for the form to be unmodified again (the button is then disabled).
+  const saved = async () => {
+    const answer = page.waitForResponse((response) => response.url().includes(`/api/articles/${id}`) && response.request().method() === 'PATCH')
+    await saveDraft(page).click()
+    expect((await answer).status()).toBe(200)
+    await expect(saveDraft(page)).toBeDisabled()
+  }
   await editor.click()
   await page.keyboard.type('First body')
-  await saveDraft(page).click()
+  await saved()
   await expect.poll(async () => JSON.stringify(await english(page, id, 'body'))).toContain('First body')
   await editor.click()
   await page.keyboard.type(' and second')
-  await saveDraft(page).click()
+  await saved()
   await expect.poll(async () => JSON.stringify(await english(page, id, 'body'))).toContain('First body and second')
   await expect(page.getByText(outOfDate)).toHaveCount(0)
 })

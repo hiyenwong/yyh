@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Payload } from 'payload'
-import { existsSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { GET, PATCH } from '../../../src/app/(payload)/api/[...slug]/route'
@@ -46,11 +47,11 @@ async function seed(name: string, withEnglish = true) {
 }
 
 describe('an image saved with a new file that is refused', () => {
-  const refusedWith = async (id: number | string, data: Record<string, unknown>, expected: RegExp | Record<string, unknown>) => {
+  const refusedWith = async (id: number | string, data: Record<string, unknown>, expected: RegExp | Record<string, unknown>, locale: 'zh' | 'en' = 'zh') => {
     const before = await stored(id)
     const filesBefore = files()
     const attempt = plate(`new-${Math.random().toString(36).slice(2)}.png`, '#a33').then((file) =>
-      cms.update({ collection: 'media', id, locale: 'zh', user: user as never, overrideAccess: false, data: data as never, file }))
+      cms.update({ collection: 'media', id, locale, user: user as never, overrideAccess: false, data: data as never, file }))
     if (expected instanceof RegExp) await expect(attempt).rejects.toThrow(expected)
     else await expect(attempt).rejects.toMatchObject(expected)
     const after = await stored(id)
@@ -82,6 +83,56 @@ describe('an image saved with a new file that is refused', () => {
   it('keeps the old file when the Chinese alternative text is cleared', async () => {
     const id = await seed('cleared.png')
     await refusedWith(id, { alt: '' }, { data: { errors: [{ path: 'alt' }] } })
+  })
+
+  it('keeps the old file when the image has no Chinese alternative text yet and the form only sends the new file', async () => {
+    const created = await cms.create({ collection: 'media', locale: 'en', user: user as never, overrideAccess: false, data: { alt: 'Only English' } as never, file: await plate('english-only.png') })
+    await refusedWith(created.id, {}, { data: { errors: [{ path: 'alt', label: 'Alternative Text — Chinese' }] } })
+  })
+
+  it('keeps the old file when the image has only Chinese alternative text and a file comes in English', async () => {
+    const id = await seed('chinese-only.png', false)
+    await refusedWith(id, {}, { data: { errors: [{ path: 'alt', label: 'Alternative Text — English' }] } }, 'en')
+  })
+
+  it('keeps the old file when the image has only Chinese alternative text and the request names no language', async () => {
+    const id = await seed('chinese-only-default.png', false)
+    const before = await stored(id)
+    const body = new FormData()
+    body.set('_payload', JSON.stringify({}))
+    const file = await plate('replacement.png', '#a33')
+    body.set('file', new Blob([new Uint8Array(file.data)], { type: 'image/png' }), file.name)
+    const url = new URL(`/api/media/${id}`, origin)
+    const response = await PATCH(new Request(url, { method: 'PATCH', body, headers: { Origin: origin, Authorization: `JWT ${token}`, 'Accept-Language': 'zh' } }), { params: Promise.resolve({ slug: ['media', String(id)] }) })
+    expect(response.status).toBe(400)
+    expect(JSON.stringify(await response.json())).toContain('替代文字 — 英文')
+    expect(filesOf(await stored(id))).toEqual(filesOf(before))
+    for (const name of filesOf(before)) expect(existsSync(join(directory(), name)), name).toBe(true)
+    expect(await visitorStatus(before.filename)).toBe(200)
+  })
+
+  it('replaces the file when the English text was filled in by someone else while the page sent it empty', async () => {
+    const id = await seed('filled-meanwhile.png', false)
+    await cms.update({ collection: 'media', id, locale: 'en', data: { alt: 'Added by someone' } as never })
+    const before = await stored(id)
+    await cms.update({ collection: 'media', id, locale: 'en', user: user as never, overrideAccess: false, data: { alt: null, _orig_alt: null } as never, file: await plate('filled-new.png', '#3a3') })
+    const after = await stored(id)
+    expect(after.filename).not.toBe(before.filename)
+    expect(after.alt.en).toBe('Added by someone')
+  })
+
+  it('refuses a file for several images at once', async () => {
+    await seed('bulk-a.png')
+    const before = files()
+    const body = new FormData()
+    body.set('_payload', JSON.stringify({ caption: 'x' }))
+    const file = await plate('bulk.png', '#a33')
+    body.set('file', new Blob([new Uint8Array(file.data)], { type: 'image/png' }), file.name)
+    const url = new URL('/api/media?where[credit][equals]=S', origin)
+    const response = await PATCH(new Request(url, { method: 'PATCH', body, headers: { Origin: origin, Authorization: `JWT ${token}`, 'Accept-Language': 'zh' } }), { params: Promise.resolve({ slug: ['media'] }) })
+    expect(response.status).toBe(400)
+    expect(JSON.stringify(await response.json())).toContain('一次只能更换一张图片的文件。')
+    expect(files()).toEqual(before)
   })
 
   it('still replaces the file when the save is fine', async () => {
@@ -122,5 +173,23 @@ describe('an article saved with a long bilingual body in a multipart request', (
     expect(response.status, await response.clone().text().then((text) => text.slice(0, 300))).toBe(200)
     const saved = await cms.findByID({ collection: 'articles', id: article.id, locale: 'all', draft: true, depth: 0 }) as unknown as { body: Record<'zh' | 'en', unknown> }
     expect([Buffer.byteLength(JSON.stringify(saved.body.zh)) > 300_000, Buffer.byteLength(JSON.stringify(saved.body.en)) > 300_000]).toEqual([true, true])
+  })
+})
+
+// Payload makes the files again from the stored one when the request only crops: that is also a replaced file.
+describe('an image that is only cropped', () => {
+  const hashes = () => Object.fromEntries(files().map((name) => [name, createHash('sha256').update(readFileSync(join(directory(), name))).digest('hex')]))
+  it('keeps every file as it was when the save is refused', async () => {
+    const id = await seed('crop-conflict.png')
+    await cms.update({ collection: 'media', id, locale: 'zh', data: { alt: '别人改的' } as never })
+    const before = await stored(id)
+    const hashesBefore = hashes()
+    const query = 'locale=zh&uploadEdits[crop][x]=0&uploadEdits[crop][y]=0&uploadEdits[crop][width]=1200&uploadEdits[crop][height]=800&uploadEdits[heightInPixels]=800&uploadEdits[widthInPixels]=1200'
+    const url = new URL(`/api/media/${id}?${query}`, origin)
+    const response = await PATCH(new Request(url, { method: 'PATCH', body: JSON.stringify(sent('alt', '我也改', '原中文', 'Orig en', 'Orig en')), headers: { 'Content-Type': 'application/json', Origin: origin, Authorization: `JWT ${token}` } }), { params: Promise.resolve({ slug: ['media', String(id)] }) })
+    expect(response.status).toBe(409)
+    expect(hashes()).toEqual(hashesBefore)
+    expect(filesOf(await stored(id))).toEqual(filesOf(before))
+    expect(await visitorStatus(before.filename)).toBe(200)
   })
 })

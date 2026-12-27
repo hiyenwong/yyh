@@ -140,8 +140,8 @@ export const rememberPair: CollectionBeforeOperationHook & GlobalBeforeOperation
     req.context.pairSubmitted = submittedPair(data)
     req.context.pairBaseline = submittedPair(data, '', baselinePrefix)
     // The Chinese text the page was opened with, and the Chinese text it sends back.
-    // A text the request leaves out has nothing to compare; one sent as null is cleared.
-    const originals = Object.fromEntries(Object.entries(submittedPair(data, '', originalPrefix)).filter(([path]) => readPath(data, path) !== undefined))
+    // A text the request leaves out was not changed (the page never showed it); one sent as null is cleared.
+    const originals = submittedPair(data, '', originalPrefix)
     req.context.pairOriginals = originals
     req.context.pairMain = Object.fromEntries(Object.keys(originals).map((path) => [path, readPath(data, path)]))
     // Publishing one language leaves the other as a draft.
@@ -271,7 +271,7 @@ async function keepNewerMainLanguage(args: ChangeArgs, isPublishing: boolean): P
   const clashes: string[] = []
   const kept = paths.reduce<Doc>((result, path) => {
     const now = readPath(saved, `${path}.${language}`)
-    const isUntouched = sameText(originals[path], sentMain[path])
+    const isUntouched = sentMain[path] === undefined || sameText(originals[path], sentMain[path])
     if (isUntouched && !isPublishing) return writePath(result, path, now ?? null)
     if (!sameText(now, originals[path]) && !sameText(now, sentMain[path])) clashes.push(path)
     return isUntouched ? writePath(result, path, now ?? null) : result
@@ -438,13 +438,21 @@ const savePairedText = (mode: PairMode): CollectionAfterChangeHook & GlobalAfter
   }
 }
 
-// The answer carries the Chinese text as saved, which the page sends back as the original of its next save.
+// The answer carries the main-language text as saved, which the page sends back as the original of its next save.
+// It is read from the record without a fallback: the answer of a publish is filled from the other language when the
+// text is empty, and that text would then count as one someone else wrote.
 export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & GlobalAfterChangeHook => async (args) => {
   const answer = await (savePairedText(mode) as (input: typeof args) => Promise<unknown>)(args) as Doc
-  const paths = Object.keys((args.req.context.pairOriginals ?? {}) as Doc)
+  const { req } = args
+  const paths = Object.keys((req.context.pairOriginals ?? {}) as Doc)
+  if (!paths.length || req.locale === 'all' || req.context.isPairWrite) return answer
+  const language = asLanguage(req.locale)
+  const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
+  const saved = await readLanguage(req, subject, args.doc.id, language, true)
   return paths.reduce<Doc>((result, path) => {
     const parts = path.split('.')
-    return writePath(result, [...parts.slice(0, -1), originalName(parts.at(-1) ?? '')].join('.'), readPath(result, path) ?? null)
+    const text = readPath(saved, `${path}.${language}`) ?? null
+    return writePath(writePath(result, path, text), [...parts.slice(0, -1), originalName(parts.at(-1) ?? '')].join('.'), text)
   }, answer)
 }
 
@@ -453,24 +461,34 @@ export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & 
 // What Payload would answer for anyone else, or for a missing record, is left to Payload.
 export const refusePairedSaveBeforeUpload = (mode: PairMode): CollectionBeforeOperationHook => async ({ args, collection, operation, req }) => {
   const id = (args as { id?: unknown }).id
-  if ((operation !== 'update' && operation !== 'updateByID') || id === undefined || id === null || !req.user || !req.file) return args
+  const isUpdate = operation === 'update' || operation === 'updateByID'
+  // One file cannot stand for several images. The admin never sends this; a direct call could.
+  if (isUpdate && (id === undefined || id === null) && req.file) {
+    throw new APIError(adminMessage(req.i18n.language, 'A file can be replaced for one image at a time.', '一次只能更换一张图片的文件。'), 400)
+  }
+  if (!isUpdate || id === undefined || id === null || !req.user) return args
   const exists = await req.payload.db.findOne({ collection: collection.slug as CollectionSlug, where: { id: { equals: id } }, req })
   if (!exists) return args
   const data = ((args as { data?: Doc }).data ?? {}) as Doc
   const change = { data, req, collection, originalDoc: { id }, operation: 'update', context: req.context } as never
-  await refusePairedPublication(mode)(change)
+  // What the save will hold, after the Chinese text a page did not change is kept as saved.
+  const kept = await refusePairedPublication(mode)(change) as Doc
   await checkPairedLanguage(mode)(change)
-  refuseClearedRequiredText(collection.fields, data, req)
+  await refuseClearedRequiredText(collection.fields, kept, req, { collection, id })
   return args
 }
 
-// A required text cleared in the request fails Payload's own validation, which comes after the file is replaced.
-function refuseClearedRequiredText(fields: Field[], data: Doc, req: PayloadRequest): void {
+// A required text that would be empty after the save fails Payload's own validation, which comes after the file is
+// replaced. A text the request leaves out is the saved one, in the language of the request.
+async function refuseClearedRequiredText(fields: Field[], data: Doc, req: PayloadRequest, subject: { collection: Subject['collection']; id: unknown }): Promise<void> {
+  const language = asLanguage(req.locale)
+  const saved = await readLanguage(req, { collection: subject.collection, global: null }, subject.id, language, true)
   const errors = pairedPaths(fields).flatMap((path) => {
-    const value = readPath(data, path)
+    const sent = readPath(data, path)
+    const value = sent === undefined ? readPath(saved, `${path}.${language}`) : sent
     const field = findField(fields, path.split('.')) as (Field & { required?: boolean }) | undefined
-    return field?.required && value !== undefined && isBlank(value)
-      ? [{ path, message: req.t('validation:required') }]
+    return field?.required && isBlank(value)
+      ? [{ path, label: pairLabel(fields, path, req.i18n.language, language), message: req.t('validation:required') }]
       : []
   })
   if (errors.length) throw new ValidationError({ errors }, req.t)
