@@ -1,3 +1,5 @@
+import { PairedDiff as PairedDiff_b9b3d3a6f2322757b14fd543089ad48b } from '../../../components/admin/PairedDiff'
+import { HiddenDiff as HiddenDiff_09fb0216af9ed654c0c7dfe04dbfd66c } from '../../../components/admin/HiddenDiff'
 import { ListLanguage as ListLanguage_a237c99113bddae792901ea5a12c25ca } from '../../../components/admin/ListLanguage'
 import { LanguagePair as LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa } from '../../../components/admin/LanguagePair'
 import { SavedAtOnce as SavedAtOnce_e514af464b47c0c187f46e6080fca99f } from '../../../components/admin/SavedAtOnce'
@@ -38,6 +40,8 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/components/admin/PairedDiff#PairedDiff": PairedDiff_b9b3d3a6f2322757b14fd543089ad48b,
+  "/components/admin/HiddenDiff#HiddenDiff": HiddenDiff_09fb0216af9ed654c0c7dfe04dbfd66c,
   "/components/admin/ListLanguage#ListLanguage": ListLanguage_a237c99113bddae792901ea5a12c25ca,
   "/components/admin/LanguagePair#LanguagePair": LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa,
   "/components/admin/SavedAtOnce#SavedAtOnce": SavedAtOnce_e514af464b47c0c187f46e6080fca99f,

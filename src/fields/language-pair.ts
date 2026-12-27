@@ -81,14 +81,14 @@ export function languagePairs(fields: Field[]): Field[] {
       ...field, name: pairName(field.name), label: suffixed(field.label as Label, field.name, 'English', '英文'),
       localized: false, required: false, virtual: true, unique: false, index: false, validate: undefined, defaultValue: undefined,
       hooks: { afterRead: [loadOther(field.name)] },
-      admin: { ...field.admin, description: undefined, width: '50%', hidden: false, readOnly: false, disableListColumn: !titleFields.has(field.name), disableListFilter: true },
+      admin: { ...field.admin, description: undefined, width: '50%', hidden: false, readOnly: false, disableListColumn: !titleFields.has(field.name), disableListFilter: true, components: { Diff: '/components/admin/HiddenDiff#HiddenDiff' } },
     } as Field
     return [{
       type: 'row', admin: { className: `${field.type === 'richText' ? 'language-pair language-pair--rich' : 'language-pair'} language-pair--of-${field.name}` },
-      fields: [{ ...left, admin: { ...left.admin, width: '50%' } } as Field, right],
+      fields: [{ ...left, admin: { ...left.admin, width: '50%', components: { ...left.admin?.components, Diff: '/components/admin/PairedDiff#PairedDiff' } } } as Field, right],
     }, {
       name: baselineName(field.name), type: 'json', virtual: true, hooks: { afterRead: [loadOther(field.name)] },
-      admin: { hidden: true, disableListColumn: true, disableListFilter: true, disableBulkEdit: true },
+      admin: { hidden: true, disableListColumn: true, disableListFilter: true, disableBulkEdit: true, components: { Diff: '/components/admin/HiddenDiff#HiddenDiff' } },
     } as Field]
   })
 }
