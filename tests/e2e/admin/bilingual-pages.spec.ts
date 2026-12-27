@@ -141,3 +141,52 @@ test('saves an old image and an old term that have no English text, changing onl
   expect(saved.name.zh).toBe('改过的词条')
   expect(saved.name.en ?? null).toBeNull()
 })
+
+// The Chinese text is guarded like the English one: an old page that changes only the English keeps what someone else saved in Chinese.
+test('keeps the Chinese that someone else changed when only the English is edited, and refuses when both were edited', async ({ cms, page }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  const id = await cms.create('articles', { title: 'Own B', summary: 'Excerpt' }, '?draft=true&locale=en')
+  await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '原中文', summary: '摘录' })
+  const saved = () => page.request.get(`/api/articles/${id}?locale=all&draft=true&depth=0`).then((response) => response.json())
+  const saveDraft = page.getByRole('button', { name: /Save Draft|保存草稿/ })
+  await page.goto(`/admin/collections/articles/${id}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+
+  // Someone else changes the Chinese title; this old page changes only the English one.
+  await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '别人刚存的中文' })
+  await page.locator('#field-_other_title').fill('My English')
+  await saveDraft.click()
+  await expect(page.locator('#field-title')).toHaveValue('别人刚存的中文')
+  expect((await saved()).title).toMatchObject({ zh: '别人刚存的中文', en: 'My English' })
+
+  // A second save from the same page, with the English changed again, is not refused.
+  await page.locator('#field-_other_title').fill('My English again')
+  await saveDraft.click()
+  await expect(page.getByText(/changed by someone else|被别人改过/)).toHaveCount(0)
+  await expect.poll(async () => (await saved()).title.en).toBe('My English again')
+
+  // Someone else changes the Chinese again, and this page changes it too: nothing is saved.
+  await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '别人又改的中文' })
+  await page.locator('#field-title').fill('我也改了中文')
+  await page.locator('#field-_other_title').fill('English that is not saved')
+  await saveDraft.click()
+  await expect(page.getByText(/Chinese was changed by someone else.*\(Title\)|中文在你打开页面之后被别人改过/)).toBeVisible()
+  expect((await saved()).title).toMatchObject({ zh: '别人又改的中文', en: 'My English again' })
+})
+
+test('keeps the Chinese of the About page that someone else saved, when an old page changes only the English', async ({ cms, page, request }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  // A global is written with POST.
+  const writeAbout = async (data: Record<string, unknown>) => expect((await cms.request.post('/api/globals/aboutPage?locale=zh', { headers: cms.headers, data })).ok()).toBeTruthy()
+  await writeAbout({ quote: '原语录', _other_quote: 'Old quote' })
+  await page.goto('/admin/globals/aboutPage?locale=zh')
+  await page.waitForLoadState('networkidle')
+  await writeAbout({ quote: '别人刚存的语录' })
+  await page.locator('#field-_other_quote').fill('My English quote')
+  await page.getByRole('button', { name: /^(保存并公开|Save and make public)$/ }).click()
+  await expect(page.getByText(/更新成功|Updated successfully/)).toBeVisible()
+  const about = await (await request.get('/api/globals/aboutPage?locale=all&depth=0')).json()
+  expect(about.quote).toMatchObject({ zh: '别人刚存的语录', en: 'My English quote' })
+})

@@ -60,3 +60,25 @@ describe('the home page, published in one language over HTTP', () => {
     expect(result.status).toBe(400)
   })
 })
+
+// The quotes page offers only the Chinese menu item for now; the request for English alone has to work as well.
+describe('a quote, published in one language over HTTP', () => {
+  const text = async (id: number, locale: 'zh' | 'en', draft = false) =>
+    (await api('GET', `/quotes/${id}?locale=${locale}&depth=0&fallback-locale=null${draft ? '&draft=true' : ''}`, { signedIn: draft })).json.text ?? null
+  for (const [published, other] of [['zh', 'en'], ['en', 'zh']] as const) {
+    it(`publishes ${published} alone and keeps the ${other} text as a draft`, async () => {
+      const created = await api('POST', '/quotes?locale=zh&draft=true', { body: { text: '起', _other_text: 'start', _status: 'draft' } })
+      expect(created.status, JSON.stringify(created.json)).toBe(201)
+      const id = created.json.doc.id as number
+      // The language of the request is the one the form holds in the field itself, the other one is in the copy.
+      const own = published === 'zh' ? '新中文' : 'new en'
+      const copy = published === 'zh' ? 'typed en' : 'typed zh'
+      const form = { text: own, _orig_text: await text(id, published, true), _other_text: copy, _base_text: await text(id, other, true), _status: 'published' }
+      const result = await api('PATCH', `/quotes/${id}?locale=${published}&publishSpecificLocale=${published}`, { body: form })
+      expect(result.status, JSON.stringify(result.json)).toBe(200)
+      expect(await text(id, published)).toBe(own)
+      expect(await text(id, other)).toBeNull()
+      expect(await text(id, other, true)).toBe(copy)
+    })
+  }
+})

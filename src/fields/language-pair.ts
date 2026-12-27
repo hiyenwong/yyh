@@ -1,4 +1,4 @@
-import { baselineName, baselinePrefix, pairName, pairPrefix } from './pair-name'
+import { baselineName, baselinePrefix, originalName, originalPrefix, pairName, pairPrefix } from './pair-name'
 import type {
   CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionBeforeOperationHook, CollectionBeforeValidateHook, CollectionSlug, Field, FieldHook,
   GlobalAfterChangeHook, GlobalBeforeChangeHook, GlobalBeforeOperationHook, GlobalSlug, PayloadRequest,
@@ -89,6 +89,9 @@ export function languagePairs(fields: Field[]): Field[] {
     }, {
       name: baselineName(field.name), type: 'json', virtual: true, hooks: { afterRead: [loadOther(field.name)] },
       admin: { hidden: true, disableListColumn: true, disableListFilter: true, disableBulkEdit: true, components: { Diff: '/components/admin/HiddenDiff#HiddenDiff' } },
+    }, {
+      name: originalName(field.name), type: 'json', virtual: true, hooks: { afterRead: [({ siblingData }) => (siblingData as Doc | undefined)?.[field.name] ?? null] },
+      admin: { hidden: true, disableListColumn: true, disableListFilter: true, disableBulkEdit: true, components: { Diff: '/components/admin/HiddenDiff#HiddenDiff' } },
     } as Field]
   })
 }
@@ -133,6 +136,10 @@ export const rememberPair: CollectionBeforeOperationHook & GlobalBeforeOperation
     const data = (args as { data?: Doc }).data ?? {}
     req.context.pairSubmitted = submittedPair(data)
     req.context.pairBaseline = submittedPair(data, '', baselinePrefix)
+    // The Chinese text the page was opened with, and the Chinese text it sends back.
+    const originals = submittedPair(data, '', originalPrefix)
+    req.context.pairOriginals = originals
+    req.context.pairMain = Object.fromEntries(Object.keys(originals).map((path) => [path, readPath(data, path)]))
     // Publishing one language leaves the other as a draft.
     req.context.pairIsSingleLanguage = Boolean((args as { publishSpecificLocale?: string }).publishSpecificLocale)
     // Payload fills the other language from the last version marked published, which can be older than the
@@ -192,7 +199,8 @@ export type PairMode = 'language-drafts' | 'shared-status' | 'immediate'
 // A save may hold the other language only while both stay drafts, or when the record has a single
 // status. Otherwise the other language would be published without being chosen.
 export const refusePairedPublication = (mode: PairMode): CollectionBeforeChangeHook & GlobalBeforeChangeHook => async (args) => {
-  const { data, req } = args
+  const { req } = args
+  const data = await keepNewerMainLanguage(args)
   const submitted = sentPair(req)
   if (!Object.keys(submitted).length) return data
   if (req.locale === 'all') throw new APIError('Save one language with the other in the _other_ fields, not locale=all.', 400)
@@ -222,8 +230,40 @@ async function refuseOverwrite(args: Parameters<CollectionBeforeChangeHook>[0] |
   const name = languageName(ui, language)
   // A plain message, which the page shows in full. A field error would show only the field's name.
   throw new APIError(adminMessage(ui,
-    `${name} was changed by someone else after you opened this page (${clashes.map(([path]) => path).join(', ')}). Reload to see it, then make your change again. Nothing was saved.`,
-    `${name}在你打开页面之后被别人改过（${clashes.map(([path]) => path).join('、')}）。这次没有保存任何内容，请刷新页面查看后，再重新修改。`), 409)
+    `${name} was changed by someone else after you opened this page (${clashes.map(([path]) => plainLabel(fieldsOf(args), path, ui)).join(', ')}). Reload to see it, then make your change again. Nothing was saved.`,
+    `${name}在你打开页面之后被别人改过（${clashes.map(([path]) => plainLabel(fieldsOf(args), path, ui)).join('、')}）。这次没有保存任何内容，请刷新页面查看后，再重新修改。`), 409)
+}
+
+type ChangeArgs = Parameters<CollectionBeforeChangeHook>[0] | Parameters<GlobalBeforeChangeHook>[0]
+const fieldsOf = (args: { collection?: { fields: Field[] } | null; global?: { fields: Field[] } | null }): Field[] => ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
+
+// The Chinese text, checked the way the English one is. A text the page did not change keeps what is saved now,
+// and one it did change is refused when someone else changed it too. A request without the original is left as it is.
+async function keepNewerMainLanguage(args: ChangeArgs): Promise<Doc> {
+  const { data, req } = args
+  const originals = (req.context.pairOriginals ?? {}) as Doc
+  const paths = Object.keys(originals)
+  if (!paths.length || req.locale === 'all' || req.context.isPairWrite) return data
+  const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
+  const id = 'originalDoc' in args ? (args.originalDoc as Doc | undefined)?.id : undefined
+  if (subject.collection && id === undefined) return data
+  const language = asLanguage(req.locale)
+  const sentMain = (req.context.pairMain ?? {}) as Doc
+  const saved = await readLanguage(req, subject, id, language, true)
+  const clashes: string[] = []
+  const kept = paths.reduce<Doc>((result, path) => {
+    const now = readPath(saved, `${path}.${language}`)
+    if (sameText(originals[path], sentMain[path])) return writePath(result, path, now ?? null)
+    if (!sameText(now, originals[path]) && !sameText(now, sentMain[path])) clashes.push(path)
+    return result
+  }, data)
+  if (!clashes.length) return kept
+  const ui = req.i18n.language
+  const name = languageName(ui, language)
+  const labels = (separator: string) => clashes.map((path) => plainLabel(fieldsOf(args), path, ui)).join(separator)
+  throw new APIError(adminMessage(ui,
+    `${name} was changed by someone else after you opened this page (${labels(', ')}). Reload to see it, then make your change again. Nothing was saved.`,
+    `${name}在你打开页面之后被别人改过（${labels('、')}）。这次没有保存任何内容，请刷新页面查看后，再重新修改。`), 409)
 }
 
 // The field a copy stands for, found by the path of its text.
@@ -254,11 +294,14 @@ function pairedPaths(fields: Field[], from = ''): string[] {
 }
 
 // The name the form gives the copy of a text: "Alternative Text — English". The error names the field by it.
-function pairLabel(fields: Field[], path: string, ui: string, language: Language): string {
+// The name of a text without the language, "Title" or "标题".
+function plainLabel(fields: Field[], path: string, ui: string): string {
   const field = findField(fields, path.split('.')) as (Field & { label?: Label }) | undefined
   const raw = typeof field?.label === 'object' ? field.label[ui] ?? Object.values(field.label)[0] : field?.label
-  const plain = String(raw ?? path.split('.').at(-1) ?? path).replace(/\s—\s(Chinese|English|中文|英文)$/, '')
-  return `${plain} — ${languageName(ui, language)}`
+  return String(raw ?? path.split('.').at(-1) ?? path).replace(/\s—\s(Chinese|English|中文|英文)$/, '')
+}
+function pairLabel(fields: Field[], path: string, ui: string, language: Language): string {
+  return `${plainLabel(fields, path, ui)} — ${languageName(ui, language)}`
 }
 
 // Checks the other language before the main one is written, so a refusal keeps the whole save out.
@@ -335,7 +378,7 @@ function hasUnpublishedText(req: PayloadRequest, submitted: Record<string, unkno
   })
 }
 
-export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & GlobalAfterChangeHook => async (args) => {
+const savePairedText = (mode: PairMode): CollectionAfterChangeHook & GlobalAfterChangeHook => async (args) => {
   const { data, doc, req } = args
   const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
   if (req.context.isPairWrite) return doc
@@ -380,4 +423,14 @@ export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & 
   } catch (error) {
     explainFailure(req, language, error, ('collection' in args ? args.collection?.fields : args.global?.fields) ?? [])
   }
+}
+
+// The answer carries the Chinese text as saved, which the page sends back as the original of its next save.
+export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & GlobalAfterChangeHook => async (args) => {
+  const answer = await (savePairedText(mode) as (input: typeof args) => Promise<unknown>)(args) as Doc
+  const paths = Object.keys((args.req.context.pairOriginals ?? {}) as Doc)
+  return paths.reduce<Doc>((result, path) => {
+    const parts = path.split('.')
+    return writePath(result, [...parts.slice(0, -1), originalName(parts.at(-1) ?? '')].join('.'), readPath(result, path) ?? null)
+  }, answer)
 }
