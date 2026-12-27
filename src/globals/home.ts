@@ -6,6 +6,7 @@ import { adminLabel } from '../i18n/admin'
 import { blockDirectRestore, keepHomePublished, restoreHomeAsDraft } from './home-versions'
 import { homeLimits, homeWorkFields, homeWorkGroups, type HomeListField, type HomeWorkGroup } from '../lib/content/home'
 import { homePreviewLink } from '../lib/content/preview'
+import { discardGlobalDraft } from '../lib/payload/discard-draft'
 
 type HomeSection = 'hero' | 'works' | 'exhibitions' | 'literature' | 'studio'
 
@@ -37,9 +38,9 @@ export const HomePage: GlobalConfig = {
   access: { read: readPublished, readVersions: isAuthenticated, update: isAuthenticated },
   versions: { drafts: { validate: true }, max: 25 },
   hooks: { beforeOperation: [blockDirectRestore], beforeChange: [keepHomePublished] },
-  endpoints: [restoreHomeAsDraft],
+  endpoints: [restoreHomeAsDraft, discardGlobalDraft('homePage')],
   admin: {
-    components: { elements: { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish' } },
+    components: { elements: { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', Status: '/components/admin/RevertToPublished#RevertToPublished' } },
     preview: (_, { locale, req }) => homePreviewLink(locale, req),
     livePreview: {
       url: ({ locale, req }) => homePreviewLink(locale.code, req),

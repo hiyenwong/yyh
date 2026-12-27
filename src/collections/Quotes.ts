@@ -4,6 +4,7 @@ import { limitVisitorQueries } from '../access/visitorQueries'
 import { failField, findSavedLocales, readPublished } from '../fields/publishing'
 import { adminLabel, adminMessage } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
+import { blockNativeRestore, discardCollectionDraft, restoreCollectionVersionAsDraft } from '../lib/payload/discard-draft'
 
 const validateSourceUrl: TextFieldSingleValidation = (value, { req }) => {
   if (!value) return true
@@ -34,14 +35,18 @@ const requireQuoteText: CollectionBeforeChangeHook = async ({ collection, data, 
 export const Quotes: CollectionConfig = {
   slug: 'quotes',
   labels: { singular: adminLabel('Quote', '金句'), plural: adminLabel('Quotes', '金句') },
-  admin: { useAsTitle: 'text', defaultColumns: ['text', 'author', 'sourceArticle', '_status'] },
+  admin: {
+    useAsTitle: 'text', defaultColumns: ['text', 'author', 'sourceArticle', '_status'],
+    components: { edit: { Status: '/components/admin/RevertToPublished#RevertToPublished' } },
+  },
   versions: { drafts: true, maxPerDoc: 25 },
   access: {
     read: readPublished, readVersions: isAuthenticated,
     create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
   },
+  endpoints: [discardCollectionDraft('quotes'), restoreCollectionVersionAsDraft('quotes')],
   hooks: {
-    beforeOperation: [limitVisitorQueries],
+    beforeOperation: [limitVisitorQueries, blockNativeRestore],
     beforeChange: [requireQuoteText],
     beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
   },
