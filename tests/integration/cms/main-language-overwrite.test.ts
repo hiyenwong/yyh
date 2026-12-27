@@ -147,28 +147,114 @@ describe('a rich text that was not touched', () => {
   })
 })
 
-describe('a quote published from an old page', () => {
+// Publishing makes the saved draft public. A draft saved by someone else since the page was opened is one the page
+// has not shown, so it is not published from that page, even when the page did not change that text.
+describe('publishing from an old page', () => {
   const visitor = { overrideAccess: false as const, depth: 0, fallbackLocale: false as const }
-  const publicText = async (id: number | string, locale: 'zh' | 'en') =>
-    ((await cms.findByID({ collection: 'quotes', id, locale, ...visitor })) as unknown as { text: string | null }).text ?? null
-  const setup = async () => {
-    const quote = await cms.create({ collection: 'quotes', locale: 'zh', data: { text: 'Z1', _other_text: 'E1', _status: 'published' } as never })
-    await cms.update({ collection: 'quotes', id: quote.id, locale: 'zh', draft: true, data: { text: 'Z2' } as never })
-    return quote.id
+  const stale = /was changed by someone else after you opened this page/
+
+  const quote = {
+    publicText: async (id: number | string, locale: 'zh' | 'en') => ((await cms.findByID({ collection: 'quotes', id, locale, ...visitor })) as unknown as { text: string | null }).text ?? null,
+    draft: async (id: number | string, locale: 'zh' | 'en') => ((await cms.findByID({ collection: 'quotes', id, locale, draft: true, depth: 0, fallbackLocale: false })) as unknown as { text: string | null }).text ?? null,
+    versions: async (id: number | string) => (await cms.countVersions({ collection: 'quotes', where: { parent: { equals: id } } })).totalDocs,
+    // Published as Chinese Z1 and English E1.
+    start: async () => (await cms.create({ collection: 'quotes', locale: 'zh', data: { text: 'Z1', _other_text: 'E1', _status: 'published' } as never })).id,
+    elsewhere: (id: number | string, locale: 'zh' | 'en', text: string) => cms.update({ collection: 'quotes', id, locale, draft: true, data: { text } as never }),
+    publish: (id: number | string, data: Record<string, unknown>, only?: 'zh' | 'en') =>
+      cms.update({ collection: 'quotes', id, locale: only ?? 'zh', ...(only && { publishSpecificLocale: only }), data: { ...data, _status: 'published' } as never }),
+  }
+  const home = {
+    publicText: async (locale: 'zh' | 'en') => ((await cms.findGlobal({ slug: 'homePage', locale, ...visitor })) as unknown as { introduction: string | null }).introduction ?? null,
+    draft: async (locale: 'zh' | 'en') => ((await cms.findGlobal({ slug: 'homePage', locale, draft: true, depth: 0, fallbackLocale: false })) as unknown as { introduction: string | null }).introduction ?? null,
+    versions: async () => (await cms.countGlobalVersions({ global: 'homePage' })).totalDocs,
+    start: async () => { await cms.updateGlobal({ slug: 'homePage', locale: 'zh', data: { introduction: 'Z1', _other_introduction: 'E1', _status: 'published' } as never }) },
+    elsewhere: (locale: 'zh' | 'en', text: string) => cms.updateGlobal({ slug: 'homePage', locale, draft: true, data: { introduction: text } as never }),
+    publish: (data: Record<string, unknown>, only?: 'zh' | 'en') =>
+      cms.updateGlobal({ slug: 'homePage', locale: only ?? 'zh', ...(only && { publishSpecificLocale: only }), data: { ...data, _status: 'published' } as never }),
   }
 
-  it('does not make the old Chinese public again with "Publish changes"', async () => {
-    const id = await setup()
-    await cms.update({ collection: 'quotes', id, locale: 'zh', data: { ...field('text', 'Z1', 'Z1', 'E2', 'E1'), _status: 'published' } as never })
-    expect(await publicText(id, 'zh')).toBe('Z2')
-    expect(await publicText(id, 'en')).toBe('E2')
+  describe('a quote', () => {
+    it('refuses "Publish changes" when someone saved a Chinese draft the page did not show, and changes nothing', async () => {
+      const id = await quote.start()
+      await quote.elsewhere(id, 'zh', 'Z2')
+      const versions = await quote.versions(id)
+      await expect(quote.publish(id, field('text', 'Z1', 'Z1', 'E2', 'E1'))).rejects.toThrow(stale)
+      expect([await quote.publicText(id, 'zh'), await quote.publicText(id, 'en'), await quote.draft(id, 'zh'), await quote.draft(id, 'en'), await quote.versions(id)]).toEqual(['Z1', 'E1', 'Z2', 'E1', versions])
+    })
+
+    it('refuses when only Chinese is published and someone saved a Chinese draft the page did not show', async () => {
+      const id = await quote.start()
+      await quote.elsewhere(id, 'zh', 'Z2')
+      const versions = await quote.versions(id)
+      await expect(quote.publish(id, field('text', 'Z1', 'Z1', 'E2', 'E1'), 'zh')).rejects.toThrow(stale)
+      expect([await quote.publicText(id, 'zh'), await quote.publicText(id, 'en'), await quote.draft(id, 'zh'), await quote.versions(id)]).toEqual(['Z1', 'E1', 'Z2', versions])
+    })
+
+    it('refuses "Publish changes" when the change someone saved is the English draft', async () => {
+      const id = await quote.start()
+      await quote.elsewhere(id, 'en', 'E2')
+      const versions = await quote.versions(id)
+      await expect(quote.publish(id, field('text', 'Z1', 'Z1', 'E1', 'E1'))).rejects.toThrow(stale)
+      expect([await quote.publicText(id, 'en'), await quote.draft(id, 'en'), await quote.versions(id)]).toEqual(['E1', 'E2', versions])
+    })
+
+    it('names both languages in one answer when both were changed', async () => {
+      const id = await quote.start()
+      await quote.elsewhere(id, 'zh', 'Z2')
+      await quote.elsewhere(id, 'en', 'E2')
+      const message = await quote.publish(id, field('text', 'Z1', 'Z1', 'E1', 'E1')).catch((error: Error) => error.message)
+      expect(message).toMatch(/Chinese was changed/)
+      expect(message).toMatch(/English was changed/)
+    })
+
+    it('does not stop publishing only Chinese when someone changed the English draft', async () => {
+      const id = await quote.start()
+      await quote.elsewhere(id, 'en', 'E2')
+      await quote.publish(id, field('text', 'Z3', 'Z1', 'E1', 'E1'), 'zh')
+      expect([await quote.publicText(id, 'zh'), await quote.publicText(id, 'en'), await quote.draft(id, 'en')]).toEqual(['Z3', 'E1', 'E2'])
+    })
+
+    it('publishes twice from the same page without stopping the second time', async () => {
+      const id = await quote.start()
+      const first = await quote.publish(id, field('text', 'Z2', 'Z1', 'E2', 'E1')) as unknown as Answer
+      await quote.publish(id, field('text', 'Z3', first._orig_text, 'E3', first._base_text))
+      expect([await quote.publicText(id, 'zh'), await quote.publicText(id, 'en')]).toEqual(['Z3', 'E3'])
+      const single = await quote.publish(id, field('text', 'Z4', 'Z3', 'E4', 'E3'), 'zh') as unknown as Answer
+      await quote.publish(id, field('text', 'Z5', single._orig_text, 'E5', single._base_text), 'zh')
+      expect(await quote.publicText(id, 'zh')).toBe('Z5')
+    })
   })
 
-  it('does not make the old Chinese public again when only Chinese is published', async () => {
-    const id = await setup()
-    await cms.update({ collection: 'quotes', id, locale: 'zh', publishSpecificLocale: 'zh', data: { ...field('text', 'Z1', 'Z1', 'E2', 'E1'), _status: 'published' } as never })
-    expect(await publicText(id, 'zh')).toBe('Z2')
-    expect(await publicText(id, 'en')).toBe('E1')
+  describe('the home page', () => {
+    it('refuses "Publish changes" when someone saved a Chinese draft the page did not show, and changes nothing', async () => {
+      await home.start()
+      await home.elsewhere('zh', 'Z2')
+      const versions = await home.versions()
+      await expect(home.publish(field('introduction', 'Z1', 'Z1', 'E2', 'E1'))).rejects.toThrow(stale)
+      expect([await home.publicText('zh'), await home.publicText('en'), await home.draft('zh'), await home.versions()]).toEqual(['Z1', 'E1', 'Z2', versions])
+    })
+
+    it('refuses when only Chinese is published and someone saved a Chinese draft the page did not show', async () => {
+      await home.start()
+      await home.elsewhere('zh', 'Z2')
+      await expect(home.publish(field('introduction', 'Z1', 'Z1', 'E2', 'E1'), 'zh')).rejects.toThrow(stale)
+      expect(await home.publicText('zh')).toBe('Z1')
+    })
+
+    it('refuses "Publish changes" when the change someone saved is the English draft, and not when only Chinese is published', async () => {
+      await home.start()
+      await home.elsewhere('en', 'E2')
+      await expect(home.publish(field('introduction', 'Z1', 'Z1', 'E1', 'E1'))).rejects.toThrow(stale)
+      await home.publish(field('introduction', 'Z3', 'Z1', 'E1', 'E1'), 'zh')
+      expect([await home.publicText('zh'), await home.publicText('en'), await home.draft('en')]).toEqual(['Z3', 'E1', 'E2'])
+    })
+
+    it('publishes twice from the same page without stopping the second time', async () => {
+      await home.start()
+      const first = await home.publish(field('introduction', 'Z2', 'Z1', 'E2', 'E1')) as unknown as Answer
+      await home.publish(field('introduction', 'Z3', first._orig_introduction, 'E3', first._base_introduction))
+      expect([await home.publicText('zh'), await home.publicText('en')]).toEqual(['Z3', 'E3'])
+    })
   })
 })
 
@@ -191,5 +277,52 @@ describe('the social links of the site settings, saved from the Chinese page', (
     await zhPage([{ id: c.id, label: '丙', url: c.url }, { id: b.id, label: '乙改', url: b.url }])
     const after = await labels()
     expect(after.map((row) => [row.id, row.label.zh, row.label.en])).toEqual([[c.id, '丙', 'C'], [b.id, '乙改', 'B']])
+  })
+})
+
+describe('the copies the form needs', () => {
+  it('are not repeated for a visitor, nor for a read of every language', async () => {
+    const quote = await cms.create({ collection: 'quotes', locale: 'zh', data: { text: 'Z1', _other_text: 'E1', _status: 'published' } as never })
+    const visitor = await cms.findByID({ collection: 'quotes', id: quote.id, locale: 'zh', depth: 0, overrideAccess: false }) as unknown as Answer
+    expect(visitor.text).toBe('Z1')
+    expect(visitor._orig_text ?? null).toBeNull()
+    const all = await cms.findByID({ collection: 'quotes', id: quote.id, locale: 'all', depth: 0, user: { id: 1, collection: 'users', role: 'editor' } as never, overrideAccess: true }) as unknown as Answer
+    expect(all._orig_text ?? null).toBeNull()
+  })
+})
+
+describe('texts that only look different', () => {
+  const read = async (id: number | string) => (await cms.findByID({ collection: 'articles', id, locale: 'all', fallbackLocale: false, draft: true, depth: 0 })) as unknown as Texts
+  const start = async (extra: Record<string, unknown> = {}) => (await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { slug: `look-${Math.random().toString(36).slice(2)}`, title: '甲', _other_title: 'A', ...extra } as never })).id
+  const emptyBody = { root: { type: 'root', format: '', indent: 0, version: 1, direction: null, children: [{ type: 'paragraph', format: '', indent: 0, version: 1, children: [], direction: null, textFormat: 0, textStyle: '' }] } }
+
+  it('treats an empty body typed into and cleared again as untouched, when someone else wrote the body', async () => {
+    const id = await start()
+    await cms.update({ collection: 'articles', id, locale: 'zh', draft: true, data: { body: richText('别人的正文') } as never })
+    await cms.update({ collection: 'articles', id, locale: 'zh', draft: true, data: { ...field('title', '甲改', '甲', 'A', 'A'), ...field('body', emptyBody, null, null, null) } as never })
+    expect(JSON.stringify((await read(id)).body.zh)).toContain('别人的正文')
+    expect((await read(id)).title.zh).toBe('甲改')
+  })
+
+  it('does not mind the order of the keys of a rich text', async () => {
+    const id = await start({ body: richText('正文') })
+    const saved = (await read(id)).body.zh as Record<string, unknown>
+    const reversed = JSON.parse(JSON.stringify(saved, (_key, value) => value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).reverse()) : value))
+    // The body was changed by the page, nobody else touched it; the original only has its keys in another order.
+    await cms.update({ collection: 'articles', id, locale: 'zh', draft: true, data: { ...field('title', '甲改', '甲', 'A', 'A'), ...field('body', richText('我改的正文'), reversed, null, null) } as never })
+    expect(JSON.stringify((await read(id)).body.zh)).toContain('我改的正文')
+  })
+
+  it('leaves a text alone that the request carries an original for but no text', async () => {
+    const id = await start()
+    await cms.update({ collection: 'articles', id, locale: 'zh', draft: true, data: { title: '别人改的' } as never })
+    await cms.update({ collection: 'articles', id, locale: 'zh', draft: true, data: { _orig_title: '甲', _other_title: 'B', _base_title: 'A' } as never })
+    expect((await read(id)).title).toEqual({ zh: '别人改的', en: 'B' })
+  })
+
+  it('still counts a text sent as null as cleared', async () => {
+    const id = await start()
+    await cms.update({ collection: 'articles', id, locale: 'zh', draft: true, data: { title: null, _orig_title: '甲', _other_title: 'A', _base_title: 'A' } as never })
+    expect((await read(id)).title.zh ?? null).toBeNull()
   })
 })

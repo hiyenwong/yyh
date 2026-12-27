@@ -5,7 +5,7 @@ import type {
 } from 'payload'
 import { APIError, isolateObjectProperty, NotFound, ValidationError } from 'payload'
 import { adminMessage } from '../i18n/admin'
-import { asLanguage, otherLanguage, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
+import { asLanguage, isBlank as isBlankText, otherLanguage, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
 import { normalizeSlug } from '../lib/content/slug'
 import { nestedRequest } from './publishing'
 
@@ -90,7 +90,7 @@ export function languagePairs(fields: Field[]): Field[] {
       name: baselineName(field.name), type: 'json', virtual: true, hooks: { afterRead: [loadOther(field.name)] },
       admin: { hidden: true, disableListColumn: true, disableListFilter: true, disableBulkEdit: true, components: { Diff: '/components/admin/HiddenDiff#HiddenDiff' } },
     }, {
-      name: originalName(field.name), type: 'json', virtual: true, hooks: { afterRead: [({ siblingData }) => (siblingData as Doc | undefined)?.[field.name] ?? null] },
+      name: originalName(field.name), type: 'json', virtual: true, hooks: { afterRead: [({ req, siblingData }) => (!req.user || req.locale === 'all' || req.context.isPairRead ? null : (siblingData as Doc | undefined)?.[field.name] ?? null)] },
       admin: { hidden: true, disableListColumn: true, disableListFilter: true, disableBulkEdit: true, components: { Diff: '/components/admin/HiddenDiff#HiddenDiff' } },
     } as Field]
   })
@@ -111,7 +111,10 @@ const sentBaseline = (req: PayloadRequest): Doc => (req.context.pairBaseline ?? 
 
 // An empty text and a missing one are the same thing here.
 const isBlank = (value: unknown) => value === null || value === undefined || value === ''
-const sameText = (left: unknown, right: unknown) => (isBlank(left) && isBlank(right)) || sameValue(left, right)
+// A rich text with no words is empty, and the order of the keys of a rich text means nothing.
+const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, inner]) => [key, canonical(inner)])) : value
+const sameText = (left: unknown, right: unknown) => (isBlankText(left) && isBlankText(right)) || sameValue(canonical(left), canonical(right))
 
 // Whether the editor changed the copy of a text since the page was opened. Without a baseline, the saved text decides.
 const isEdited = (req: PayloadRequest, path: string, value: unknown, saved?: unknown): boolean => {
@@ -137,7 +140,8 @@ export const rememberPair: CollectionBeforeOperationHook & GlobalBeforeOperation
     req.context.pairSubmitted = submittedPair(data)
     req.context.pairBaseline = submittedPair(data, '', baselinePrefix)
     // The Chinese text the page was opened with, and the Chinese text it sends back.
-    const originals = submittedPair(data, '', originalPrefix)
+    // A text the request leaves out has nothing to compare; one sent as null is cleared.
+    const originals = Object.fromEntries(Object.entries(submittedPair(data, '', originalPrefix)).filter(([path]) => readPath(data, path) !== undefined))
     req.context.pairOriginals = originals
     req.context.pairMain = Object.fromEntries(Object.keys(originals).map((path) => [path, readPath(data, path)]))
     // Publishing one language leaves the other as a draft.
@@ -200,70 +204,79 @@ export type PairMode = 'language-drafts' | 'shared-status' | 'immediate'
 // status. Otherwise the other language would be published without being chosen.
 export const refusePairedPublication = (mode: PairMode): CollectionBeforeChangeHook & GlobalBeforeChangeHook => async (args) => {
   const { req } = args
-  const data = await keepNewerMainLanguage(args)
+  // Publishing makes the saved draft public, so a text someone else saved since the page was opened is a clash even
+  // when the page did not change it. Saving a draft only looks at what the page changed.
+  const isPublishing = mode === 'shared-status' && args.data._status === 'published'
+  const main = await keepNewerMainLanguage(args, isPublishing)
+  const data = main.data
   const submitted = sentPair(req)
-  if (!Object.keys(submitted).length) return data
+  if (!Object.keys(submitted).length) return refuseChanged(args, [{ language: asLanguage(req.locale), paths: main.clashes }]) ?? data
   if (req.locale === 'all') throw new APIError('Save one language with the other in the _other_ fields, not locale=all.', 400)
   if (mode === 'language-drafts' && data._status === 'published') {
     throw new APIError(adminMessage(req.i18n.language,
       'Save the draft of both languages first, then publish the languages one by one.',
       '请先保存两种语言的草稿，再逐一发布语言。'), 400)
   }
-  await refuseOverwrite(args, submitted)
+  // Publishing one language looks at that language only.
+  const other = await changedOtherLanguage(args, submitted, isPublishing && !req.context.pairIsSingleLanguage)
+  refuseChanged(args, [{ language: asLanguage(req.locale), paths: main.clashes }, { language: otherLanguage(asLanguage(req.locale)), paths: other }])
   return data
-}
-
-// The editor changed a text that someone else changed after the page was opened. Saving would hide their words.
-async function refuseOverwrite(args: Parameters<CollectionBeforeChangeHook>[0] | Parameters<GlobalBeforeChangeHook>[0], submitted: Doc): Promise<void> {
-  const { req } = args
-  const baseline = sentBaseline(req)
-  const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
-  const id = 'originalDoc' in args ? (args.originalDoc as Doc | undefined)?.id : undefined
-  if (subject.collection && id === undefined) return
-  const edited = Object.entries(submitted).filter(([path, value]) => path in baseline && isEdited(req, path, value))
-  if (!edited.length) return
-  const language = otherLanguage(asLanguage(req.locale))
-  const saved = await readLanguage(req, subject, id, language, true)
-  const clashes = edited.filter(([path]) => !sameText(readPath(saved, `${path}.${language}`), baseline[path]) && !sameText(readPath(saved, `${path}.${language}`), submitted[path]))
-  if (!clashes.length) return
-  const ui = req.i18n.language
-  const name = languageName(ui, language)
-  // A plain message, which the page shows in full. A field error would show only the field's name.
-  throw new APIError(adminMessage(ui,
-    `${name} was changed by someone else after you opened this page (${clashes.map(([path]) => plainLabel(fieldsOf(args), path, ui)).join(', ')}). Reload to see it, then make your change again. Nothing was saved.`,
-    `${name}在你打开页面之后被别人改过（${clashes.map(([path]) => plainLabel(fieldsOf(args), path, ui)).join('、')}）。这次没有保存任何内容，请刷新页面查看后，再重新修改。`), 409)
 }
 
 type ChangeArgs = Parameters<CollectionBeforeChangeHook>[0] | Parameters<GlobalBeforeChangeHook>[0]
 const fieldsOf = (args: { collection?: { fields: Field[] } | null; global?: { fields: Field[] } | null }): Field[] => ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
 
+// Says which texts someone else changed after the page was opened, one sentence for each language. Nothing was saved.
+function refuseChanged(args: ChangeArgs, entries: { language: Language; paths: string[] }[]): undefined {
+  const found = entries.filter((entry) => entry.paths.length)
+  if (!found.length) return undefined
+  const ui = args.req.i18n.language
+  const labels = (paths: string[], separator: string) => paths.map((path) => plainLabel(fieldsOf(args), path, ui)).join(separator)
+  const en = found.map(({ language, paths }) => `${languageName(ui, language)} was changed by someone else after you opened this page (${labels(paths, ', ')}).`).join(' ')
+  const zh = found.map(({ language, paths }) => `${languageName(ui, language)}在你打开页面之后被别人改过（${labels(paths, '、')}）。`).join('')
+  // A plain message, which the page shows in full. A field error would show only the field's name.
+  throw new APIError(adminMessage(ui, `${en} Reload to see it, then make your change again. Nothing was saved.`, `${zh}这次没有保存任何内容，请刷新页面查看后，再重新修改。`), 409)
+}
+
+// The English text, which the page holds in a copy. When publishing both languages every text counts, otherwise only the ones the page changed.
+async function changedOtherLanguage(args: ChangeArgs, submitted: Doc, isEveryText: boolean): Promise<string[]> {
+  const { req } = args
+  const baseline = sentBaseline(req)
+  const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
+  const id = 'originalDoc' in args ? (args.originalDoc as Doc | undefined)?.id : undefined
+  if (subject.collection && id === undefined) return []
+  const checked = Object.entries(submitted).filter(([path, value]) => path in baseline && (isEveryText || isEdited(req, path, value)))
+  if (!checked.length) return []
+  const language = otherLanguage(asLanguage(req.locale))
+  const saved = await readLanguage(req, subject, id, language, true)
+  return checked
+    .filter(([path]) => !sameText(readPath(saved, `${path}.${language}`), baseline[path]) && !sameText(readPath(saved, `${path}.${language}`), submitted[path]))
+    .map(([path]) => path)
+}
+
 // The Chinese text, checked the way the English one is. A text the page did not change keeps what is saved now,
-// and one it did change is refused when someone else changed it too. A request without the original is left as it is.
-async function keepNewerMainLanguage(args: ChangeArgs): Promise<Doc> {
+// and one it did change is a clash when someone else changed it too. A request without the original is left as it is.
+// When publishing, a text someone else changed is a clash even if the page did not touch it.
+async function keepNewerMainLanguage(args: ChangeArgs, isPublishing: boolean): Promise<{ data: Doc; clashes: string[] }> {
   const { data, req } = args
   const originals = (req.context.pairOriginals ?? {}) as Doc
   const paths = Object.keys(originals)
-  if (!paths.length || req.locale === 'all' || req.context.isPairWrite) return data
+  if (!paths.length || req.locale === 'all' || req.context.isPairWrite) return { data, clashes: [] }
   const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
   const id = 'originalDoc' in args ? (args.originalDoc as Doc | undefined)?.id : undefined
-  if (subject.collection && id === undefined) return data
+  if (subject.collection && id === undefined) return { data, clashes: [] }
   const language = asLanguage(req.locale)
   const sentMain = (req.context.pairMain ?? {}) as Doc
   const saved = await readLanguage(req, subject, id, language, true)
   const clashes: string[] = []
   const kept = paths.reduce<Doc>((result, path) => {
     const now = readPath(saved, `${path}.${language}`)
-    if (sameText(originals[path], sentMain[path])) return writePath(result, path, now ?? null)
+    const isUntouched = sameText(originals[path], sentMain[path])
+    if (isUntouched && !isPublishing) return writePath(result, path, now ?? null)
     if (!sameText(now, originals[path]) && !sameText(now, sentMain[path])) clashes.push(path)
-    return result
+    return isUntouched ? writePath(result, path, now ?? null) : result
   }, data)
-  if (!clashes.length) return kept
-  const ui = req.i18n.language
-  const name = languageName(ui, language)
-  const labels = (separator: string) => clashes.map((path) => plainLabel(fieldsOf(args), path, ui)).join(separator)
-  throw new APIError(adminMessage(ui,
-    `${name} was changed by someone else after you opened this page (${labels(', ')}). Reload to see it, then make your change again. Nothing was saved.`,
-    `${name}在你打开页面之后被别人改过（${labels('、')}）。这次没有保存任何内容，请刷新页面查看后，再重新修改。`), 409)
+  return { data: kept, clashes }
 }
 
 // The field a copy stands for, found by the path of its text.
@@ -433,4 +446,32 @@ export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & 
     const parts = path.split('.')
     return writePath(result, [...parts.slice(0, -1), originalName(parts.at(-1) ?? '')].join('.'), readPath(result, path) ?? null)
   }, answer)
+}
+
+// Payload replaces the file of a record before the collection's own checks run, so a save that is refused there leaves
+// the record without its file. The same checks run once more before that, for a signed-in update of a record that exists.
+// What Payload would answer for anyone else, or for a missing record, is left to Payload.
+export const refusePairedSaveBeforeUpload = (mode: PairMode): CollectionBeforeOperationHook => async ({ args, collection, operation, req }) => {
+  const id = (args as { id?: unknown }).id
+  if ((operation !== 'update' && operation !== 'updateByID') || id === undefined || id === null || !req.user || !req.file) return args
+  const exists = await req.payload.db.findOne({ collection: collection.slug as CollectionSlug, where: { id: { equals: id } }, req })
+  if (!exists) return args
+  const data = ((args as { data?: Doc }).data ?? {}) as Doc
+  const change = { data, req, collection, originalDoc: { id }, operation: 'update', context: req.context } as never
+  await refusePairedPublication(mode)(change)
+  await checkPairedLanguage(mode)(change)
+  refuseClearedRequiredText(collection.fields, data, req)
+  return args
+}
+
+// A required text cleared in the request fails Payload's own validation, which comes after the file is replaced.
+function refuseClearedRequiredText(fields: Field[], data: Doc, req: PayloadRequest): void {
+  const errors = pairedPaths(fields).flatMap((path) => {
+    const value = readPath(data, path)
+    const field = findField(fields, path.split('.')) as (Field & { required?: boolean }) | undefined
+    return field?.required && value !== undefined && isBlank(value)
+      ? [{ path, message: req.t('validation:required') }]
+      : []
+  })
+  if (errors.length) throw new ValidationError({ errors }, req.t)
 }

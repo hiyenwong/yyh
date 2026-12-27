@@ -3,7 +3,7 @@ import { adminLabel } from '../i18n/admin'
 import { mediaReferences, protectReferences } from '../lib/content/references'
 import { isAuthenticated } from '../access/isAuthenticated'
 import { imageMimes, validateUpload } from '../lib/media/validate-upload'
-import { checkPairedLanguage, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage } from '../fields/language-pair'
+import { checkPairedLanguage, languagePairs, refusePairedPublication, refusePairedSaveBeforeUpload, rememberPair, savePairedLanguage } from '../fields/language-pair'
 
 export function mediaCollection(directory: string): CollectionConfig {
   return {
@@ -36,7 +36,7 @@ export function mediaCollection(directory: string): CollectionConfig {
           args.req.file = await validateUpload(args.req.file, args.req)
         }
         return args
-      }],
+      }, refusePairedSaveBeforeUpload('immediate')],
     },
     fields: languagePairs([
       { name: 'alt', label: adminLabel('Alternative Text', '替代文字'), type: 'text', localized: true, required: true },
