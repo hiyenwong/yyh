@@ -140,3 +140,11 @@ test.describe('a choosing window opened above an edit page with unsaved text', (
     await expect(page.locator('#field-_other_introduction')).toHaveValue('Unsaved home introduction')
   })
 })
+
+test('a search in the list finds a record by its English title as well as its Chinese one', async ({ cms, page }) => {
+  await article(cms, '搜索用中文标题', 'Findable English Title')
+  for (const term of ['Findable English', '搜索用中文']) {
+    await page.goto(`/admin/collections/articles?search=${encodeURIComponent(term)}`)
+    await expect(page.locator('table tbody tr', { hasText: '搜索用中文标题' })).toHaveCount(1)
+  }
+})
