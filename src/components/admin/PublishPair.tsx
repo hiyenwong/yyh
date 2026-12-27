@@ -80,6 +80,7 @@ export function PublishPair() {
   }
 
   const ask = async () => {
+    setTakingDown(undefined)
     try {
       // The check comes first: saving would put this page's text over the newer draft.
       if (!await isCurrent('publish')) return
@@ -101,13 +102,24 @@ export function PublishPair() {
     requestStatus(url({ locale: language, publishSpecificLocale: language }), 'published', adminMessage(ui, 'It could not be published.', '没有发布成功。'))
 
   // Reads the status again after a request, and tells the language bar. A page that is offline keeps what it has.
-  const refresh = async () => {
+  const refresh = async (): Promise<LanguageStatus | undefined> => {
     try {
-      seen.remember(await load())
+      const current = await load()
       window.dispatchEvent(new Event(statusChanged))
+      return current
     } catch (error) {
       console.error(error)
+      return undefined
     }
+  }
+
+  // The page has seen what its own request left only if the draft now is the one that request answered with.
+  // A later draft was saved by someone else in the meantime, so it stays new to this page.
+  const accept = async (outcome: Outcome): Promise<{ current?: LanguageStatus; isOwn: boolean }> => {
+    const current = await refresh()
+    const isOwn = outcome.kind === 'done' && Boolean(outcome.updatedAt) && current?.updatedAt === outcome.updatedAt
+    if (isOwn) seen.remember(current)
+    return { current, isOwn }
   }
 
   // Takes one language off the site. Its draft stays, and the other language is untouched.
@@ -126,14 +138,13 @@ export function PublishPair() {
       toast.error(outcome.kind === 'lost'
         ? `${name}${adminMessage(ui, ': ', '：')}${lostNotice(ui, 'take-down')}`
         : adminMessage(ui, `${name} could not be taken down. Try again.`, `${name}没有下线成功，请重试。`))
+      // The server may have done it, so the status is read again. The time is not taken over.
       if (outcome.kind === 'lost') await refresh()
       return
     }
     incrementVersionCount()
-    const current = await load().catch(() => undefined)
-    seen.remember(current)
+    const { current } = await accept(outcome)
     setChoice(firstChoice(current))
-    window.dispatchEvent(new Event(statusChanged))
     toast.success(adminMessage(ui, `${name} is no longer public.`, `${name}已下线，不再公开。`))
   }
 
@@ -156,7 +167,7 @@ export function PublishPair() {
     const done: Language[] = []
     // The message of a failure already says what was published, so a success message would only cover it.
     let hasFailed = false
-    for (const language of ordered) {
+    for (const [index, language] of ordered.entries()) {
       const outcome = await publishOne(language)
       if (outcome.kind !== 'done') {
         hasFailed = true
@@ -165,17 +176,17 @@ export function PublishPair() {
         toast.error(outcome.kind === 'lost'
           ? adminMessage(ui, `${name}: ${lostNotice(ui, 'publish')} Published: ${published}.`, `${name}：${lostNotice(ui, 'publish')}已发布：${published}。`)
           : adminMessage(ui, `${name} was not published: ${outcome.problem} Published: ${published}.`, `${name}没有发布：${outcome.problem}已发布：${published}。`))
+        await refresh()
         break
       }
       done.push(language)
-    }
-    // Tells the language bar, which reads the status again after each of these changes.
-    if (done.length) {
       setHasPublishedDoc(true)
       setUnpublishedVersionCount(0)
       incrementVersionCount()
+      const { isOwn } = await accept(outcome)
+      // Someone saved a draft since this request: the next language would publish text this page has not seen.
+      if (!isOwn && index < ordered.length - 1) { hasFailed = true; stopForChange('publish'); break }
     }
-    await refresh()
     if (done.length && !hasFailed) toast.success(adminMessage(ui, `Published ${done.map((language) => languageName(ui, language)).join(' and ')}.`, `已发布${done.map((language) => languageName(ui, language)).join('和')}。`))
   }
 
@@ -185,6 +196,7 @@ export function PublishPair() {
     <ConfirmationModal
       modalSlug={modalSlug} heading={adminMessage(ui, 'Publish', '发布')} confirmLabel={labelFor(ui, choice)} onConfirm={publish}
       confirmingLabel={adminMessage(ui, 'Publishing…', '正在发布…')} cancelLabel={adminMessage(ui, 'Cancel', '取消')}
+      onCancel={() => setTakingDown(undefined)}
       body={<fieldset className={styles.confirm}>
         <legend>{adminMessage(ui, `${wasSaved ? 'Your changes are saved as a draft. ' : ''}Choose the languages to publish; text of a language that is not chosen stays a draft.`, `${wasSaved ? '你的改动已先保存为草稿。' : ''}选择要发布的语言；未勾选语言的新文字保持草稿，不公开。`)}</legend>
         {(['zh', 'en'] as const).map((language) => {
@@ -203,9 +215,10 @@ export function PublishPair() {
         {status && <SharedChanges ui={ui} status={status} chosen={{ zh: choice.zh && canChoose(status, 'zh'), en: choice.en && canChoose(status, 'en') }} />}
         {status && languages.filter((language) => status.languages[language].isPublished).map((language) => <p key={language} className={styles.choice}>
           {takingDown === language
+            // The safe button takes the place of the one that was pressed, with the focus, so a double click or a second Enter keeps the language public.
             ? <>
+              <button type="button" autoFocus onClick={() => setTakingDown(undefined)}>{adminMessage(ui, 'Keep it public', '保持公开')}</button>
               <button type="button" onClick={() => void takeDown(language)}>{adminMessage(ui, `Confirm: take down ${languageName(ui, language)}`, `确认下线${languageName(ui, language)}`)}</button>
-              <button type="button" onClick={() => setTakingDown(undefined)}>{adminMessage(ui, 'Keep it public', '保持公开')}</button>
             </>
             : <button type="button" onClick={() => setTakingDown(language)}>{adminMessage(ui, `Take down ${languageName(ui, language)}…`, `下线${languageName(ui, language)}…`)}</button>}
         </p>)}

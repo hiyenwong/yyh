@@ -177,3 +177,181 @@ test.describe('a connection that is lost while publishing or taking down', () =>
     expect(await publicTitle(page, id, 'en')).toBe('Offline Down')
   })
 })
+
+test.describe('taking a language down asks for a confirmation that a double click cannot give', () => {
+  const takeDownButton = (page: Page) => page.getByRole('dialog').getByRole('button', { name: /^(Take down English…|下线英文…)$/ })
+  const confirm = (page: Page) => page.getByRole('dialog').getByRole('button', { name: /^(Confirm: take down English|确认下线英文)$/ })
+  const keep = (page: Page) => page.getByRole('dialog').getByRole('button', { name: /^(Keep it public|保持公开)$/ })
+
+  test('a double click does not take the language down', async ({ cms, page }) => {
+    const id = await both(cms, 'Down Double')
+    await open(page, id)
+    await publishButton(page).click()
+    await takeDownButton(page).dblclick()
+    await page.waitForTimeout(400)
+    expect(await publicTitle(page, id, 'en')).toBe('Down Double')
+    await expect(takeDownButton(page)).toBeVisible()
+  })
+
+  test('the keep button is where the first button was, and has the focus', async ({ cms, page }) => {
+    const id = await both(cms, 'Down Focus')
+    await open(page, id)
+    await publishButton(page).click()
+    const first = await takeDownButton(page).boundingBox()
+    await takeDownButton(page).click()
+    await expect(keep(page)).toBeFocused()
+    const kept = await keep(page).boundingBox()
+    expect(Math.abs((kept?.x ?? 0) - (first?.x ?? 99))).toBeLessThan(2)
+    expect(Math.abs((kept?.y ?? 0) - (first?.y ?? 99))).toBeLessThan(2)
+    await expect(confirm(page)).toBeVisible()
+    await page.screenshot({ path: 'test-results/take-down-confirm.png' })
+  })
+
+  test('two presses of Enter do not take it down', async ({ cms, page }) => {
+    const id = await both(cms, 'Down Enter')
+    await open(page, id)
+    await publishButton(page).click()
+    await takeDownButton(page).focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    expect(await publicTitle(page, id, 'en')).toBe('Down Enter')
+  })
+
+  test('cancelling, or Escape, clears the confirmation for the next time the window opens', async ({ cms, page }) => {
+    const id = await both(cms, 'Down Reset')
+    await open(page, id)
+    for (const close of ['cancel', 'escape'] as const) {
+      await publishButton(page).click()
+      await takeDownButton(page).click()
+      await expect(confirm(page)).toBeVisible()
+      if (close === 'cancel') await page.getByRole('dialog').getByRole('button', { name: /^(Cancel|取消)$/ }).click()
+      else await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await publishButton(page).click()
+      await expect(takeDownButton(page)).toBeVisible()
+      await expect(confirm(page)).toHaveCount(0)
+      await page.keyboard.press('Escape')
+    }
+    expect(await publicTitle(page, id, 'en')).toBe('Down Reset')
+  })
+})
+
+test('the notice about a newer draft keeps unsaved text safe from a press of Enter', async ({ cms, page }) => {
+  const id = await both(cms, 'Check Focus')
+  await open(page, id)
+  await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '别人写的标题' })
+  await page.locator('#field-_other_summary').fill('My own English summary')
+  await publishButton(page).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText(changedNotice)
+  await expect(dialog.getByRole('button', { name: /^(Cancel|取消)$/ })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('#field-_other_summary')).toHaveValue('My own English summary')
+})
+
+// A draft saved by someone else while this page's own request is under way was not seen by this page.
+test.describe('a draft saved by someone else while this page publishes or takes down', () => {
+  const isPublication = (url: URL) => url.pathname.startsWith('/api/articles/') && url.searchParams.get('locale') === 'zh' && url.searchParams.has('publishSpecificLocale')
+  const isTakeDown = (url: URL) => url.pathname.startsWith('/api/articles/') && !url.pathname.endsWith('/languages') && url.searchParams.get('locale') === 'en'
+    && !url.searchParams.has('publishSpecificLocale') && !url.searchParams.has('draft')
+
+  test('is still new to the page after a publication that went through', async ({ cms, page }) => {
+    const id = await both(cms, 'During Publish')
+    await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '先存的标题' })
+    await open(page, id)
+    await page.route(isPublication, async (route) => {
+      const response = await route.fetch()
+      await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '请求途中别人存的标题' })
+      await route.fulfill({ response })
+    })
+    await publishButton(page).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(Publish Chinese|发布中文)$/ }).click()
+    await expect.poll(() => publicTitle(page, id, 'zh')).toBe('先存的标题')
+    await page.unroute(isPublication)
+    await page.waitForTimeout(500)
+    await publishButton(page).click()
+    await expect(page.getByRole('dialog')).toContainText(changedNotice)
+  })
+
+  test('is still new to the page after a publication whose answer never came', async ({ cms, page }) => {
+    const id = await both(cms, 'During Lost')
+    await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '先存的标题' })
+    await open(page, id)
+    await page.route(isPublication, async (route) => {
+      await route.fetch()
+      await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '请求途中别人存的标题' })
+      await route.abort('connectionfailed')
+    })
+    await publishButton(page).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(Publish Chinese|发布中文)$/ }).click()
+    await expect(page.getByText(lostWhilePublishing)).toBeVisible()
+    await page.unroute(isPublication)
+    await publishButton(page).click()
+    await expect(page.getByRole('dialog')).toContainText(changedNotice)
+  })
+
+  test('is still new to the page after a take-down', async ({ cms, page }) => {
+    const id = await both(cms, 'During Down')
+    await open(page, id)
+    await page.route(isTakeDown, async (route) => {
+      const response = await route.fetch()
+      await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '请求途中别人存的标题' })
+      await route.fulfill({ response })
+    })
+    await publishButton(page).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(Take down English…|下线英文…)$/ }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(Confirm: take down English|确认下线英文)$/ }).click()
+    await expect.poll(() => publicTitle(page, id, 'en')).toBeFalsy().catch(() => undefined)
+    await page.unroute(isTakeDown)
+    await page.waitForTimeout(500)
+    await page.keyboard.press('Escape').catch(() => undefined)
+    await publishButton(page).click()
+    await expect(page.getByRole('dialog')).toContainText(changedNotice)
+  })
+})
+
+// A gateway that answers 502, 503 or 504 says nothing about what the server did: it may have finished.
+test.describe('an answer that does not say what the server did', () => {
+  const isPublication = (url: URL) => url.pathname.startsWith('/api/articles/') && url.searchParams.get('locale') === 'zh' && url.searchParams.has('publishSpecificLocale')
+  const isTakeDown = (url: URL) => url.pathname.startsWith('/api/articles/') && !url.pathname.endsWith('/languages') && url.searchParams.get('locale') === 'en'
+    && !url.searchParams.has('publishSpecificLocale') && !url.searchParams.has('draft')
+  const answers = [
+    { status: 502, body: '<html>Bad Gateway</html>' }, { status: 503, body: '' }, { status: 504, body: 'Gateway Timeout' }, { status: 500, body: '' },
+  ]
+  for (const { status, body } of answers) {
+    test(`a ${status} after a publication is reported as uncertain, though it went through`, async ({ cms, page }) => {
+      const id = await both(cms, `Gateway P${status}`)
+      await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: `网关发布${status}` })
+      await open(page, id)
+      await page.route(isPublication, async (route) => { await route.fetch(); await route.fulfill({ status, contentType: 'text/html', body }) })
+      await publishButton(page).click()
+      await page.getByRole('dialog').getByRole('button', { name: /^(Publish Chinese|发布中文)$/ }).click()
+      await expect(page.getByText(lostWhilePublishing)).toBeVisible()
+      await expect(page.getByText(/was not published|没有发布：/)).toHaveCount(0)
+      expect(await publicTitle(page, id, 'zh')).toBe(`网关发布${status}`)
+    })
+    test(`a ${status} after a take-down is reported as uncertain, though it went through`, async ({ cms, page }) => {
+      const id = await both(cms, `Gateway D${status}`)
+      await open(page, id)
+      await page.route(isTakeDown, async (route) => { await route.fetch(); await route.fulfill({ status, contentType: 'text/html', body }) })
+      await publishButton(page).click()
+      await page.getByRole('dialog').getByRole('button', { name: /^(Take down English…|下线英文…)$/ }).click()
+      await page.getByRole('dialog').getByRole('button', { name: /^(Confirm: take down English|确认下线英文)$/ }).click()
+      await expect(page.getByText(lostWhileTakingDown)).toBeVisible()
+      await expect(page.getByText(/could not be taken down|没有下线成功/)).toHaveCount(0)
+    })
+  }
+
+  test('a 500 that carries an error from Payload is still reported as a refusal', async ({ cms, page }) => {
+    const id = await both(cms, 'Gateway Refused')
+    await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '被拒绝' })
+    await open(page, id)
+    await page.route(isPublication, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'Something broke on the server.' }] }) }))
+    await publishButton(page).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(Publish Chinese|发布中文)$/ }).click()
+    await expect(page.getByText(/Something broke on the server/)).toBeVisible()
+    await expect(page.getByText(lostWhilePublishing)).toHaveCount(0)
+  })
+})

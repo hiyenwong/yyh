@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import sharp from 'sharp'
-import { GET } from '../../../src/app/(payload)/api/[...slug]/route'
+import { GET, PATCH } from '../../../src/app/(payload)/api/[...slug]/route'
 import type { LanguageStatus } from '../../../src/lib/content/languages'
 import { getPayloadClient } from '../../../src/lib/payload/server'
 
@@ -56,4 +56,30 @@ it('lists no shared change while nothing is public, and the changed ones once so
   // Text of a language is not a shared value.
   await cms.update({ collection: 'artworks', id, locale: 'zh', draft: true, data: { title: '只改标题', _other_title: 'Only the title' } as never })
   expect((await statusOf(id)).sharedChanges.map(({ path }) => path)).toEqual(['dateValue'])
+})
+
+// What the page records after its own publication or take-down is the time in the answer to that request. The
+// status read afterwards must agree with it, or something else was saved in between.
+async function patch(id: number, query: string, body: unknown): Promise<{ doc: { updatedAt: string } }> {
+  const url = new URL(`/api/artworks/${id}?${query}`, origin)
+  const response = await PATCH(new Request(url, {
+    method: 'PATCH', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', Authorization: `JWT ${token}`, Origin: origin },
+  }), { params: Promise.resolve({ slug: ['artworks', String(id)] }) })
+  expect(response.status).toBe(200)
+  return response.json()
+}
+
+it('answers a publication and a take-down with the time the status reports next', async () => {
+  const id = await work('answer')
+  const published = await patch(id, 'locale=zh&publishSpecificLocale=zh&depth=0&fallback-locale=null', { _status: 'published' })
+  expect(published.doc.updatedAt).toBe((await statusOf(id)).updatedAt)
+  const down = await patch(id, 'locale=zh&depth=0&fallback-locale=null', { _status: 'draft' })
+  expect(down.doc.updatedAt).toBe((await statusOf(id)).updatedAt)
+})
+
+it('reports a newer time when someone saved after the answer', async () => {
+  const id = await work('after')
+  const published = await patch(id, 'locale=zh&publishSpecificLocale=zh&depth=0&fallback-locale=null', { _status: 'published' })
+  await cms.update({ collection: 'artworks', id, locale: 'zh', draft: true, data: { title: '别人又改了' } })
+  expect((await statusOf(id)).updatedAt).not.toBe(published.doc.updatedAt)
 })

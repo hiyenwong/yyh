@@ -225,7 +225,18 @@ async function isAwaitingReview(req: PayloadRequest, collection: string, id: num
   return totalDocs > 0
 }
 
-export const finishLanguageChange: CollectionAfterChangeHook = async ({ collection, data, doc, operation, req }) => {
+// A publication or take-down writes the record again after the main save, so the answer would carry an
+// older time than the draft has. A page that records the time of its own request needs the later one.
+export const finishLanguageChange: CollectionAfterChangeHook = async (args) => {
+  const isPublicationChange = args.operation === 'update' && Boolean(publicationOf(args.req)?.changes.has(args.doc.id))
+  const doc = await finishChange(args)
+  if (!isPublicationChange) return doc
+  const latest = await findSavedLocales(args.req, args.collection.slug as CollectionSlug, args.doc.id)
+  const updatedAt = readPath(latest, 'updatedAt')
+  return typeof updatedAt === 'string' ? { ...doc, updatedAt } : doc
+}
+
+const finishChange: CollectionAfterChangeHook = async ({ collection, data, doc, operation, req }) => {
   const change = operation === 'update' ? publicationOf(req)?.changes.get(doc.id) : undefined
   if (!change) return doc
   publicationOf(req)?.changes.delete(doc.id)
