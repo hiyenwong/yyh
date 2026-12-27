@@ -151,3 +151,13 @@ for (const width of [1440, 1024]) {
     await page.screenshot({ path: `/tmp/yyh-shots/3-image-${width}.png` })
   })
 }
+
+// The menu item "publish Chinese" on a quote sends publishSpecificLocale=zh. Visitors keep reading the old English.
+test('publishing only Chinese of a quote leaves the public English alone, from the real request', async ({ cms, request }) => {
+  const id = await cms.create('quotes', { text: 'Public English', _other_text: undefined, _status: 'published' }, '?locale=en')
+  await cms.update(`/api/quotes/${id}?locale=zh&draft=true`, { text: '公开中文' })
+  await cms.update(`/api/quotes/${id}?locale=zh&publishSpecificLocale=zh`, { text: '新中文', _other_text: 'Typed English', _base_text: 'Public English', _status: 'published' })
+  const read = async (locale: string, draft = false) => (await (await request.get(`/api/quotes/${id}?locale=${locale}&fallback-locale=null${draft ? '&draft=true' : ''}`)).json()).text
+  expect(await read('en')).toBe('Public English')
+  expect(await read('zh')).toBe('新中文')
+})

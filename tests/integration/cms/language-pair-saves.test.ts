@@ -235,3 +235,39 @@ describe('an image that is given English text without the required English alter
     expect((await stored(created.id)).alt.zh).toBe('旧替代文字')
   })
 })
+
+// Publishing one language of a record with one shared status must leave the other language as it is for visitors.
+describe('publishing only one language of a quote or the home page', () => {
+  const visitor = { overrideAccess: false as const, depth: 0, fallbackLocale: false as const }
+  const quoteText = async (id: number | string, locale: 'zh' | 'en', draft = false) =>
+    ((await cms.findByID({ collection: 'quotes', id, locale, draft, ...(draft ? { depth: 0 } : visitor) })) as unknown as { text: string | null }).text
+  const homeIntro = async (locale: 'zh' | 'en', draft = false) =>
+    ((await cms.findGlobal({ slug: 'homePage', locale, draft, ...(draft ? { depth: 0 } : visitor) })) as unknown as { introduction: string | null }).introduction
+
+  for (const [published, other] of [['zh', 'en'], ['en', 'zh']] as const) {
+    const stages = { public: ['公开', 'Public'], fresh: ['新', 'New'], typed: ['输入', 'Typed'] } as const
+    const text = (language: 'zh' | 'en', stage: keyof typeof stages) => language === 'zh' ? `${stages[stage][0]}中文` : `${stages[stage][1]} English`
+    it(`keeps the public ${other} text of a quote when only ${published} is published, and keeps the new ${other} text as a draft`, async () => {
+      const quote = await cms.create({ collection: 'quotes', locale: 'zh', data: { text: text('zh', 'public'), ...sent('text', text('en', 'public'), null), _status: 'published' } as never })
+      await cms.update({
+        collection: 'quotes', id: quote.id, locale: published, publishSpecificLocale: published,
+        data: { text: text(published, 'fresh'), ...sent('text', text(other, 'typed'), text(other, 'public')), _status: 'published' } as never,
+      })
+      expect(await quoteText(quote.id, other)).toBe(text(other, 'public'))
+      expect(await quoteText(quote.id, published)).toBe(text(published, 'fresh'))
+      expect(await quoteText(quote.id, other, true)).toBe(text(other, 'typed'))
+    })
+
+    it(`keeps the public ${other} introduction of the home page when only ${published} is published`, async () => {
+      const before = await homeIntro('en', true)
+      await cms.updateGlobal({ slug: 'homePage', locale: 'zh', data: { introduction: text('zh', 'public'), ...sent('introduction', text('en', 'public'), before), _status: 'published' } as never })
+      await cms.updateGlobal({
+        slug: 'homePage', locale: published, publishSpecificLocale: published,
+        data: { introduction: text(published, 'fresh'), ...sent('introduction', text(other, 'typed'), text(other, 'public')), _status: 'published' } as never,
+      })
+      expect(await homeIntro(other)).toBe(text(other, 'public'))
+      expect(await homeIntro(published)).toBe(text(published, 'fresh'))
+      expect(await homeIntro(other, true)).toBe(text(other, 'typed'))
+    })
+  }
+})

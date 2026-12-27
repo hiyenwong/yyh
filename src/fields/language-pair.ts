@@ -122,6 +122,8 @@ export const rememberPair: CollectionBeforeOperationHook & GlobalBeforeOperation
     const data = (args as { data?: Doc }).data ?? {}
     req.context.pairSubmitted = submittedPair(data)
     req.context.pairBaseline = submittedPair(data, '', baselinePrefix)
+    // Publishing one language leaves the other as a draft.
+    req.context.pairIsSingleLanguage = Boolean((args as { publishSpecificLocale?: string }).publishSpecificLocale)
   }
   return args
 }
@@ -208,7 +210,7 @@ function pairedPaths(fields: Field[], from = ''): string[] {
 export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook & GlobalBeforeChangeHook => async (args) => {
   const { data, req } = args
   const submitted = sentPair(req)
-  const isPublic = mode === 'immediate' || (mode === 'shared-status' && data._status === 'published')
+  const isPublic = mode === 'immediate' || (mode === 'shared-status' && data._status === 'published' && !req.context.pairIsSingleLanguage)
   if (!isPublic || !Object.keys(submitted).length || req.context.isPairWrite) return data
   const fields = ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
   const language = otherLanguage(asLanguage(req.locale))
@@ -266,7 +268,8 @@ export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & 
   const submitted = sentPair(req)
   if (!Object.keys(submitted).length || req.context.isPairWrite) return doc
   const language: Language = otherLanguage(asLanguage(req.locale))
-  const isPublishing = mode === 'shared-status' && data._status === 'published'
+  // Publishing one language of a record with one status leaves the other language public as it was: its text is saved as a draft.
+  const isPublishing = mode === 'shared-status' && data._status === 'published' && !req.context.pairIsSingleLanguage
   const isDraft = mode !== 'immediate' && !isPublishing
   try {
     const saved = await readLanguage(req, subject, doc.id, language, true)
