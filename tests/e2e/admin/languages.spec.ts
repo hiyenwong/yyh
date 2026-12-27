@@ -186,3 +186,19 @@ test('shows the language status of each record in its own place when a drawer op
   await expect(page.getByRole('group', { name: /Language status|语言状态/ })).toHaveCount(2)
   await page.screenshot({ path: 'test-results/language-status-drawer.png' })
 })
+
+// "Needs Main image" takes the keyboard focus to the field it names, on its first button.
+test('moves the keyboard focus to the first button of an image field named in the language status', async ({ cms, page }) => {
+  page.setDefaultTimeout(10_000)
+  await signIn(page)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const id = await cms.create('artworks', { title: 'Focus work', slug: 'focus-work' }, '?draft=true&locale=en')
+  await page.goto(`/admin/collections/artworks/${id}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  await statusBar(page).getByRole('button', { name: /primary image|主图/ }).first().click()
+  const focused = () => page.evaluate(() => {
+    const element = document.activeElement
+    return { inField: Boolean(element?.closest('#field-images')), tag: element?.tagName, isUsable: element instanceof HTMLButtonElement && !element.disabled }
+  })
+  await expect.poll(focused).toEqual({ inField: true, tag: 'BUTTON', isUsable: true })
+})

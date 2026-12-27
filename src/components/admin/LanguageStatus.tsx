@@ -89,7 +89,9 @@ export function LanguageStatus() {
     const target = (language === 'en' && byId(id(copy))) || byId(id(path)) || side
     if (!target) return
     target.scrollIntoView({ block: 'center' })
-    const input = target.matches('input, textarea, [contenteditable]') ? target : target.querySelector<HTMLElement>('input, textarea, [contenteditable="true"]')
+    // A field of pictures has no text input: its first usable button takes the focus.
+    const usable = 'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), [contenteditable="true"], button:not([disabled])'
+    const input = target.matches('input, textarea, [contenteditable]') ? target : target.querySelector<HTMLElement>(usable)
     ;(input ?? target).focus()
   }
 
