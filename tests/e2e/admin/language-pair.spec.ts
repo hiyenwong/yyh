@@ -182,3 +182,22 @@ test('shows unpublished changes at once after only one language of a quote was p
   await expect(status.first()).not.toHaveText(/^\s*(Status:\s*)?(Published|已发布)\s*$/)
   await expect(page.locator('#action-save')).toBeEnabled()
 })
+
+// On the running server: a take-down of what a filtered list shows leaves the entries it does not show public.
+test('a bulk take-down of a filtered list does not take down what the list does not show', async ({ cms, request }) => {
+  const made = async (label: string) => {
+    const id = await cms.create('articles', { title: `Real Bulk ${label}`, summary: 'Excerpt', type: 'literature' }, '?draft=true&locale=en')
+    await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: `真实批量${label}`, summary: '摘录' })
+    return id
+  }
+  const [shown, englishOnly] = [await made('zh'), await made('en')]
+  await cms.update(`/api/articles/${shown}?locale=zh`, { _status: 'published' })
+  await cms.update(`/api/articles/${englishOnly}?locale=en`, { _status: 'published' })
+  const where = `where[and][0][_status][not_equals]=draft&where[and][1][and][0][_status][not_equals]=draft&where[and][2][id][in]=${shown},${englishOnly}`
+  const down = await cms.request.patch(`/api/articles?locale=zh&${where}`, { headers: cms.headers, data: { _status: 'draft' } })
+  expect(down.ok(), await down.text()).toBeTruthy()
+  expect((await down.json()).docs.map((doc: { id: number }) => doc.id)).toEqual([shown])
+  // What visitors see: the entry the list did not show is still public, and the one it showed is gone.
+  expect((await request.get(`/api/articles/${englishOnly}?locale=en`)).status()).toBe(200)
+  expect((await request.get(`/api/articles/${shown}?locale=zh`)).status()).toBe(404)
+})
