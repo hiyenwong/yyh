@@ -7,6 +7,8 @@ export type LanguageStatus = {
   needsReview: boolean
   // The shared values visitors see now. Empty while nothing is published.
   shared: Record<string, unknown>
+  // The shared values of the latest saved draft, whether or not anything is published.
+  draft: Record<string, unknown>
   languages: Record<Language, { isPublished: boolean; hasChanges: boolean; missing: { path: string; label: { en: string; zh: string } }[] }>
 }
 
