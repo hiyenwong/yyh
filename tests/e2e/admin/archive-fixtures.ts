@@ -15,7 +15,7 @@ export const test = base.extend<{ cms: {
   create: (collection: string, data: Record<string, unknown>, query?: string) => Promise<number>
   upload: (name: string, alt: string) => Promise<number>
   update: (path: string, data: Record<string, unknown>) => Promise<void>
-  publish: (collection: string, data: Record<string, unknown>, titleZh: string) => Promise<number>
+  publish: (collection: string, data: Record<string, unknown>, titleZh: string, extraZh?: Record<string, unknown>) => Promise<number>
 } }>({
   cms: async ({ playwright, baseURL }, provide) => {
     if (!baseURL) throw new Error('Missing test server URL')
@@ -44,12 +44,12 @@ export const test = base.extend<{ cms: {
             },
           }))
         },
-        async publish(collection, data, titleZh) {
+        async publish(collection, data, titleZh, extraZh = {}) {
           // An article needs text in each language before it can be published.
           const isArticle = collection === 'articles'
           const id = await create(collection, { ...(isArticle && { summary: 'Excerpt.' }), ...data }, '?draft=true&locale=en')
           const path = `/api/${collection}/${id}`
-          await update(`${path}?draft=true&locale=zh`, { title: titleZh, ...(isArticle && { summary: '摘录。' }) })
+          await update(`${path}?draft=true&locale=zh`, { title: titleZh, ...(isArticle && { summary: '摘录。' }), ...extraZh })
           await update(`${path}?locale=en&publishAllLocales=true`, { _status: 'published' })
           return id
         },

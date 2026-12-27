@@ -16,12 +16,12 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
   test.setTimeout(120_000)
   const image = await cms.upload('batch1-lists.webp', 'Batch one plate')
   await cms.publish('artworks', { title: 'B1 Column Work', dateValue: '2062', datePrecision: 'year', height: 25, width: 40, depth: 2, images: [image] }, 'B1 栏目作品')
-  await cms.publish('exhibitions', { title: 'B1 Past Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2020-02-01T00:00:00.000Z', venue: 'Past Hall', poster: image }, 'B1 过去')
-  await cms.publish('exhibitions', { title: 'B1 Running Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z', venue: 'Running Hall', poster: image }, 'B1 进行')
-  await cms.publish('exhibitions', { title: 'B1 Coming Show', startDate: '2098-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z', venue: 'Coming Hall', poster: image }, 'B1 将来')
+  await cms.publish('exhibitions', { title: 'B1 Past Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2020-02-01T00:00:00.000Z', venue: 'Past Hall', poster: image }, 'B1 过去', { venue: '过去厅' })
+  await cms.publish('exhibitions', { title: 'B1 Running Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z', venue: 'Running Hall', poster: image }, 'B1 进行', { venue: '进行厅' })
+  await cms.publish('exhibitions', { title: 'B1 Coming Show', startDate: '2098-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z', venue: 'Coming Hall', poster: image }, 'B1 将来', { venue: '将来厅' })
   await cms.create('exhibitions', { title: 'B1 Draft Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z' }, '?draft=true&locale=en')
-  await cms.publish('articles', { title: 'B1 Essay', type: 'news', author: 'B1 Writer', source: 'B1 Journal', publishedAt: '2004-01-01T00:00:00.000Z' }, 'B1 文章')
-  await cms.publish('publications', { title: 'B1 Book', publisher: 'B1 Press', authors: 'B1 Team', isbn: '9781234567897', publishedAt: '2010-01-01T00:00:00.000Z', cover: image }, 'B1 书')
+  await cms.publish('articles', { title: 'B1 Essay', type: 'news', author: 'B1 Writer', source: 'B1 Journal', publishedAt: '2004-01-01T00:00:00.000Z' }, 'B1 文章', { author: 'B1 作者', source: 'B1 期刊' })
+  await cms.publish('publications', { title: 'B1 Book', publisher: 'B1 Press', authors: 'B1 Team', isbn: '9781234567897', publishedAt: '2010-01-01T00:00:00.000Z', cover: image }, 'B1 书', { publisher: 'B1 出版社', authors: 'B1 团队' })
   await cms.publish('biographyEvents', { title: 'B1 Event', dateValue: '1989-01', datePrecision: 'month' }, 'B1 事件')
   await signIn(page)
 
@@ -30,8 +30,8 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
     await expect(headers(page).first()).toBeVisible()
     // Payload names the column of the publication status after its field when it has no label.
     const found = (await headers(page).allInnerTexts()).map((text) => text.trim().replace(/^_status$/, 'Status')).filter(Boolean)
-      // Beside a title, the side-by-side form of the languages lists the title in each language.
-      .filter((text) => text !== 'Title — English').map((text) => text === 'Title — Chinese' ? 'Title' : text)
+      // The side-by-side form of the languages lists a text column once for each language.
+      .filter((text) => !text.endsWith(' — English')).map((text) => text.replace(/ — Chinese$/, ''))
     expect(found.slice(0, names.length), collection).toEqual(names)
     expect(found, collection).not.toContain('Display Order')
   }
@@ -42,7 +42,7 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
   await expect(row(page, 'B1 Column Work').locator('img').first()).toBeVisible()
 
   await expectColumns('exhibitions', ['Poster', 'Title', 'Venue', 'Period', 'Exhibition Status'])
-  await expect(row(page, 'B1 Past Show')).toContainText('Past Hall')
+  await expect(row(page, 'B1 Past Show')).toContainText('过去厅')
   await expect(row(page, 'B1 Past Show')).toContainText('2020-01-01 – 2020-02-01')
   await expect(row(page, 'B1 Past Show')).toContainText('Ended')
   await expect(row(page, 'B1 Running Show')).toContainText('On view')
@@ -50,7 +50,7 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
   await expect(row(page, 'B1 Draft Show')).toContainText('Draft')
 
   await expectColumns('articles', ['Title', 'Type', 'Author', 'Source', 'Published At', 'Status'])
-  await expect(row(page, 'B1 Essay')).toContainText('B1 Journal')
+  await expect(row(page, 'B1 Essay')).toContainText('B1 期刊')
   await expectColumns('publications', ['Cover', 'Title', 'Publisher', 'Authors', 'Published At', 'ISBN', 'Status'])
   await expect(row(page, 'B1 Book')).toContainText('9781234567897')
   await expectColumns('biographyEvents', ['Title', 'Year', 'Status'])
@@ -78,7 +78,8 @@ test('forms no longer ask for what was hidden, and keep what is stored', async (
   await page.goto(`/admin/collections/artworks/${work}`)
   await expect(page.getByRole('textbox', { name: /^Title/ }).first()).toBeVisible()
   await expect(page.getByText('Display Order')).toHaveCount(0)
-  await page.getByRole('textbox', { name: /^Title/ }).first().fill('B1 Hidden Order edited')
+  // The title was created in English, which has its own field beside the Chinese one.
+  await page.getByRole('textbox', { name: /^Title — English/ }).fill('B1 Hidden Order edited')
   await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
   await expect.poll(async () => (await cms.request.get(`/api/artworks/${work}?draft=true&locale=en`)).json())
     .toMatchObject({ title: 'B1 Hidden Order edited', displayOrder: 7 })
@@ -87,7 +88,7 @@ test('forms no longer ask for what was hidden, and keep what is stored', async (
   await expect(page.getByRole('textbox', { name: /^Title/ }).first()).toBeVisible()
   await expect(page.getByText('Sort Order')).toHaveCount(0)
   await expect(page.locator('#field-image, .field-type.upload')).toHaveCount(0)
-  await page.getByRole('textbox', { name: /^Title/ }).first().fill('B1 Hidden Image edited')
+  await page.getByRole('textbox', { name: /^Title — English/ }).fill('B1 Hidden Image edited')
   await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
   await expect.poll(async () => (await cms.request.get(`/api/biographyEvents/${event}?draft=true&locale=en`)).json())
     .toMatchObject({ title: 'B1 Hidden Image edited', sortOrder: 3, image: { id: image } })
