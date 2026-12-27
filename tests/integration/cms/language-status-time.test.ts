@@ -83,3 +83,11 @@ it('reports a newer time when someone saved after the answer', async () => {
   await cms.update({ collection: 'artworks', id, locale: 'zh', draft: true, data: { title: '别人又改了' } })
   expect((await statusOf(id)).updatedAt).not.toBe(published.doc.updatedAt)
 })
+
+it('names a shared field of a group with the group, so two images can be told apart', async () => {
+  const id = await work('grouped', { dateValue: '2003', datePrecision: 'year' })
+  await cms.update({ collection: 'artworks', id, locale: 'zh', data: { _status: 'published' }, publishSpecificLocale: 'zh' })
+  await cms.update({ collection: 'artworks', id, locale: 'zh', draft: true, data: { seo: { image: image } } as never })
+  const changes = (await statusOf(id)).sharedChanges
+  expect(changes.find(({ path }) => path === 'seo.image')?.label).toEqual({ en: 'SEO: Image', zh: '搜索引擎优化：图片' })
+})

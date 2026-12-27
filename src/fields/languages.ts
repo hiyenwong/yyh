@@ -5,7 +5,7 @@ import type {
 import { APIError, Forbidden, isolateObjectProperty, NotFound } from 'payload'
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import {
-  asLanguage, isBlank, labelOf, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
+  asLanguage, isBlank, labelWithGroup, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
   type Language, type LanguageStatus,
 } from '../lib/content/languages'
 import { failField, findSavedLocales, nestedRequest } from './publishing'
@@ -303,7 +303,7 @@ function languageStatusEndpoint(collection: CollectionSlug, required: Requiremen
       })
       const sharedChanges = published.length
         ? sharedFields(fields).filter(({ path, isReadOnly }) => !isReadOnly && !sameValue(readPath(live, path), readPath(latest, path)))
-          .map(({ path, label }) => ({ path, label: labelOf(label, path) }))
+          .map((field) => ({ path: field.path, label: labelWithGroup(field) }))
         : []
       const status: LanguageStatus = {
         updatedAt: String(readPath(latest, 'updatedAt') ?? ''), sharedChanges,

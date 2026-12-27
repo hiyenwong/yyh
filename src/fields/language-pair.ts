@@ -203,9 +203,11 @@ export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook 
   const fields = ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
   const language = otherLanguage(asLanguage(req.locale))
   const errors: { path: string; message: string }[] = []
+  // When no English text was touched, none is written, so none can fail: an old record may lack them. Once the
+  // editor writes one, the English text must be complete, and it is checked before the Chinese is saved.
+  const baseline = sentBaseline(req)
+  if (!Object.entries(submitted).some(([path, value]) => !(path in baseline) || isEdited(req, path, value))) return data
   for (const [path, value] of Object.entries(submitted)) {
-    // A text the editor did not touch is not written, so it cannot fail. An old record may lack it.
-    if (path in sentBaseline(req) && !isEdited(req, path, value)) continue
     const field = findField(fields, path.split('.')) as (Field & { validate?: (value: unknown, options: Record<string, unknown>) => unknown | Promise<unknown>; required?: boolean }) | undefined
     if (!field?.validate) continue
     const result = await field.validate(value, { ...field, req, data, siblingData: data, path: path.split('.'), operation: 'update', event: 'submit', required: field.required, id: 'id' in data ? data.id : undefined })

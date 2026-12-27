@@ -3,7 +3,7 @@ import { adminLabel } from '../i18n/admin'
 
 export const seoField: GroupField = {
   name: 'seo',
-  label: adminLabel('Seo', '搜索引擎优化'),
+  label: adminLabel('SEO', '搜索引擎优化'),
   type: 'group',
   fields: [
     { name: 'title', label: adminLabel('Title', '标题'), type: 'text', localized: true },

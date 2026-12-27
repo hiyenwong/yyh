@@ -148,3 +148,36 @@ describe('records that save at once, saved twice from the same page', () => {
     expect(second._base_introduction).toBe('A')
   })
 })
+
+describe('an image whose English text was never written', () => {
+  const legacy = async (name: string) => cms.create({ collection: 'media', locale: 'zh', data: { alt: '旧替代文字', credit: 'S', copyright: 'S' }, file: await plate(name) })
+  const stored = async (id: number | string) => cms.findByID({ collection: 'media', id, locale: 'all', depth: 0 }) as unknown as { alt: Record<string, string | null>; caption?: Record<string, string | null> }
+
+  it('refuses the whole save when an English text is filled in but the required English alternative text is empty', async () => {
+    const created = await legacy('legacy-caption.png')
+    const attempt = cms.update({
+      collection: 'media', id: created.id, locale: 'zh',
+      data: { alt: '改过的中文', ...sent('alt', null, null), ...sent('caption', 'English caption', null) } as never,
+    })
+    await expect(attempt).rejects.toMatchObject({ data: { errors: [{ path: '_other_alt' }] } })
+    const saved = await stored(created.id)
+    // Nothing was saved: the Chinese text that would have been public is as it was.
+    expect(saved.alt.zh).toBe('旧替代文字')
+    expect(saved.caption?.en ?? null).toBeNull()
+  })
+
+  it('saves it once the English alternative text is filled in as well', async () => {
+    const created = await legacy('legacy-both.png')
+    await cms.update({
+      collection: 'media', id: created.id, locale: 'zh',
+      data: { alt: '改过的中文', ...sent('alt', 'English alt', null), ...sent('caption', 'English caption', null) } as never,
+    })
+    expect(await stored(created.id)).toMatchObject({ alt: { zh: '改过的中文', en: 'English alt' }, caption: { en: 'English caption' } })
+  })
+
+  it('still saves a change to the Chinese alone, with no English asked for', async () => {
+    const created = await legacy('legacy-zh.png')
+    await cms.update({ collection: 'media', id: created.id, locale: 'zh', data: { alt: '只改中文', ...sent('alt', null, null), ...sent('caption', null, null) } as never })
+    expect((await stored(created.id)).alt.zh).toBe('只改中文')
+  })
+})

@@ -54,11 +54,13 @@ test('publishes a work in Chinese, then adds and publishes the English', async (
   await expect(dialog.getByRole('checkbox', { name: /^中文/ })).toBeChecked()
   // Chinese is not public with English only: no shared change reaches a public Chinese page yet, because it is chosen too.
   await expect(dialog.getByRole('listitem')).toHaveCount(0)
+  // The list appears in a region that is already on the page, which a screen reader announces.
+  await expect(dialog.getByRole('status')).toHaveCount(1)
   await dialog.getByRole('checkbox', { name: /^中文/ }).uncheck()
   await dialog.getByRole('checkbox', { name: /^英文/ }).check()
   // Publishing English alone also changes what the public Chinese page shows, and the dialog says so at once.
   await expect(dialog).toContainText('以下内容两种语言共用，中文页面也会同时更新：')
-  await expect(dialog.getByRole('listitem')).toHaveText(['作品编号'])
+  await expect(dialog.getByRole('status').getByRole('listitem')).toHaveText(['作品编号'])
   await dialog.getByRole('checkbox', { name: /^中文/ }).check()
   await expect(dialog.getByRole('listitem')).toHaveCount(0)
   await dialog.getByRole('checkbox', { name: /^中文/ }).uncheck()

@@ -15,7 +15,8 @@ export type LanguageStatus = {
 }
 
 type AnyField = Field | ClientField
-export type SharedField = { path: string; label: unknown; isReadOnly: boolean }
+// The group is the label of the group that holds the field, so two fields called "Image" can be told apart.
+export type SharedField = { path: string; label: unknown; group?: unknown; isReadOnly: boolean }
 
 export function asLanguage(value: unknown): Language {
   return value === 'zh' ? 'zh' : 'en'
@@ -50,16 +51,16 @@ export function publishedInAny(): Where {
   return { or: languages.map((language) => ({ [`_status.${language}`]: { equals: 'published' } })) }
 }
 
-function collect(fields: AnyField[], prefix: string, localized: boolean): SharedField[] {
+function collect(fields: AnyField[], prefix: string, localized: boolean, group?: unknown): SharedField[] {
   return fields.flatMap((field): SharedField[] => {
     const isReadOnly = Boolean(read(field.admin, 'readOnly'))
     const name = 'name' in field ? field.name : undefined
     if ('fields' in field && (field.type === 'group' || !name)) {
-      return collect(field.fields as AnyField[], name ? `${prefix}${name}.` : prefix, localized)
+      return collect(field.fields as AnyField[], name ? `${prefix}${name}.` : prefix, localized, name && 'label' in field ? field.label : group)
     }
     if (!name || field.type === 'ui' || read(field.admin, 'hidden') || name.startsWith('_') || ['id', 'createdAt', 'updatedAt'].includes(name)) return []
     const isLocalized = Boolean('localized' in field && field.localized)
-    return isLocalized === localized ? [{ path: prefix + name, label: 'label' in field ? field.label : name, isReadOnly }] : []
+    return isLocalized === localized ? [{ path: prefix + name, label: 'label' in field ? field.label : name, group, isReadOnly }] : []
   })
 }
 
@@ -69,6 +70,14 @@ export function labelOf(label: unknown, fallback: string): { en: string; zh: str
   const en = read(label, 'en')
   const zh = read(label, 'zh')
   return { en: typeof en === 'string' ? en : fallback, zh: typeof zh === 'string' ? zh : typeof en === 'string' ? en : fallback }
+}
+
+// "Group: Field" in both admin languages, or the field alone when it has no group.
+export function labelWithGroup({ label, group, path }: SharedField): { en: string; zh: string } {
+  const own = labelOf(label, path)
+  if (group === undefined) return own
+  const outer = labelOf(group, '')
+  return { en: `${outer.en}: ${own.en}`, zh: `${outer.zh}：${own.zh}` }
 }
 
 export function sharedFields(fields: AnyField[]): SharedField[] {
