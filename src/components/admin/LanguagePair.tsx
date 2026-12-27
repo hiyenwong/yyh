@@ -1,6 +1,6 @@
 'use client'
 
-import { useLocale } from '@payloadcms/ui'
+import { useDocumentInfo, useLocale } from '@payloadcms/ui'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect } from 'react'
 import styles from './language-pair.module.css'
@@ -12,6 +12,12 @@ export function LanguagePair() {
   const router = useRouter()
   const pathname = usePathname()
   const search = useSearchParams()
+  const { savedDocumentData, setUnpublishedVersionCount, unpublishedVersionCount } = useDocumentInfo()
+  const hasUnpublished = Boolean((savedDocumentData as Record<string, unknown> | undefined)?._pairUnpublished)
+  useEffect(() => {
+    // The publish button resets the count to 0 once the save is answered, so this also runs after that.
+    if (hasUnpublished && unpublishedVersionCount < 1) setUnpublishedVersionCount(1)
+  }, [hasUnpublished, unpublishedVersionCount, setUnpublishedVersionCount])
   useEffect(() => {
     if (locale === 'zh') return
     const next = new URLSearchParams(search)

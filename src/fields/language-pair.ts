@@ -322,6 +322,19 @@ function explainFailure(req: PayloadRequest, language: Language, error: unknown,
     `${name}文字没有保存成功，其他语言的文字已保存。请修正后再保存一次。${reason}`), 500)
 }
 
+export const UNPUBLISHED_MARK = '_pairUnpublished'
+
+// Whether the other language's saved text differs from what the public record has for it.
+function hasUnpublishedText(req: PayloadRequest, submitted: Record<string, unknown>, changed: Record<string, unknown>, savedAt: (path: string) => unknown, language: Language): boolean {
+  const before = req.context.pairPublicBefore as Doc | undefined
+  const wasPublic = before?._status === 'published'
+  return Object.keys(submitted).some((path) => {
+    const draft = (path in changed ? changed[path] : savedAt(path)) ?? null
+    const published = wasPublic ? readPath(before, `${path}.${language}`) ?? null : null
+    return !sameText(draft, published)
+  })
+}
+
 export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & GlobalAfterChangeHook => async (args) => {
   const { data, doc, req } = args
   const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
@@ -357,7 +370,9 @@ export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & 
       const inGroup = parts.slice(0, -1)
       return writePath(writePath(result, [...inGroup, pairName(leaf)].join('.'), value), [...inGroup, baselineName(leaf)].join('.'), value)
     }, doc)
-    return typeof written?.updatedAt === 'string' ? { ...shown, updatedAt: written.updatedAt } : shown
+    const stamped = typeof written?.updatedAt === 'string' ? { ...shown, updatedAt: written.updatedAt } : shown
+    // Only one language went public, so the other language's draft text is still unpublished: the page says so at once.
+    return req.context.pairIsSingleLanguage && mode === 'shared-status' && hasUnpublishedText(req, submitted, changed, savedAt, language) ? { ...stamped, [UNPUBLISHED_MARK]: true } : stamped
   } catch (error) {
     explainFailure(req, language, error, ('collection' in args ? args.collection?.fields : args.global?.fields) ?? [])
   }
