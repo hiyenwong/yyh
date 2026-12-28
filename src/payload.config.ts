@@ -57,7 +57,8 @@ export default buildConfig({
   // Lets a collection publish each language separately (versions.drafts.localizeStatus).
   experimental: { localizeStatus: true },
   editor: lexicalEditor(),
-  collections: [Users, mediaCollection(env.MEDIA_DIR), TaxonomyTerms, Artworks, Exhibitions, Articles, Quotes, Publications, BiographyEvents, TranslationReviews],
+  // The array order is the order of the dashboard cards and the sidebar (admin feedback A01).
+  collections: [Artworks, TaxonomyTerms, Exhibitions, Articles, Publications, BiographyEvents, mediaCollection(env.MEDIA_DIR), Quotes, Users, TranslationReviews],
   globals: [HomePage, AboutPage, SiteSettings],
   sharp,
   upload: { limits: { fileSize: maxUploadBytes }, abortOnLimit: true },
