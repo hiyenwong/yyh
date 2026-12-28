@@ -114,7 +114,7 @@ test('going back is refused while another editor has the quote open, and the pag
   await expect(holderPage.locator('#action-revert-to-published')).toBeVisible()
   // The lock is taken once A starts typing.
   await holderPage.locator('textarea').first().fill('A is typing')
-  await expect.poll(async () => (await (await holder.request.get(`/api/payload-locked-documents?where[document.value][equals]=${id}`)).json()).totalDocs).toBe(1)
+  await expect.poll(async () => (await (await holder.request.get(`/api/payload-locked-documents?where[document.relationTo][equals]=quotes&where[document.value][equals]=${id}`)).json()).totalDocs).toBe(1)
 
   // Editor B tries to go back.
   await page.locator('#action-revert-to-published').click()
