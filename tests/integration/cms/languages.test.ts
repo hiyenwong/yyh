@@ -7,6 +7,7 @@ import { entryLanguages, getArchive } from '../../../src/lib/content/archive'
 import type { LanguageStatus } from '../../../src/lib/content/languages'
 import { searchArchive } from '../../../src/lib/content/search'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { bilingual } from '../../unit/mode'
 
 let cms: Payload
 let image: number
@@ -52,7 +53,7 @@ async function shown(slug: string) {
   return { en, zh }
 }
 
-it('publishes Chinese alone and keeps every trace of the English draft private', async () => {
+it.runIf(bilingual)('publishes Chinese alone and keeps every trace of the English draft private', async () => {
   const id = await chineseWork('solo')
   await draft(id, 'en', { title: 'Secret draft title', summary: 'Secret draft summary', seo: { title: 'Secret seo' } })
   await publish(id, 'zh')

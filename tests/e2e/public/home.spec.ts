@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { bilingual } from './mode'
 
 test('renders the MoDao homepage composition and its published navigation targets', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 })
@@ -38,10 +39,14 @@ test('renders the MoDao homepage composition and its published navigation target
   await studioLogo.scrollIntoViewIfNeeded()
   await expect.poll(() => studioLogo.evaluate((image) => image instanceof HTMLImageElement && image.naturalWidth)).toBeGreaterThan(0)
 
-  await page.getByRole('link', { name: '中', exact: true }).click()
-  await expect(page).toHaveURL(/\/zh$/)
-  await page.setViewportSize({ width: 390, height: 900 })
-  await expect(page.getByRole('heading', { name: /余友涵/ })).toBeVisible()
-  await expect(home.getByRole('link', { name: '风景 绘画', exact: true })).toHaveAttribute('href', '/zh/works?genre=landscape')
+  if (bilingual) {
+    await page.getByRole('link', { name: '中', exact: true }).click()
+    await expect(page).toHaveURL(/\/zh$/)
+    await page.setViewportSize({ width: 390, height: 900 })
+    await expect(page.getByRole('heading', { name: /余友涵/ })).toBeVisible()
+    await expect(home.getByRole('link', { name: '风景 绘画', exact: true })).toHaveAttribute('href', '/zh/works?genre=landscape')
+  } else {
+    await page.setViewportSize({ width: 390, height: 900 })
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 })

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { bilingual } from './mode'
 
 test('uses the exhibition facet and opens gallery images by keyboard', async ({ page }) => {
   await page.goto('/en')
@@ -22,9 +23,11 @@ test('searches across archive sections and displays the Chinese biography', asyn
   await expect(page.getByRole('heading', { name: 'Publications' })).toBeVisible()
   await page.getByRole('link', { name: /exhibition catalogue/ }).click()
   await expect(page.getByRole('heading', { name: 'Yu Youhan exhibition catalogue' })).toBeVisible()
-  await page.goto('/zh/about')
-  await expect(page.getByRole('heading', { name: '余友涵' })).toBeVisible()
-  await expect(page.getByText(/1973年毕业/)).toBeVisible()
+  if (bilingual) {
+    await page.goto('/zh/about')
+    await expect(page.getByRole('heading', { name: '余友涵' })).toBeVisible()
+    await expect(page.getByText(/1973年毕业/)).toBeVisible()
+  }
 })
 
 test('returns public search results and date-filtered timeline data', async ({ request }) => {
@@ -35,7 +38,7 @@ test('returns public search results and date-filtered timeline data', async ({ r
     totalDocs: 1,
   })
   expect((await request.get('/api/search?q=a')).status()).toBe(400)
-  const timeline = await request.get('/api/timeline?locale=zh&from=1990&to=1999')
+  const timeline = await request.get(`/api/timeline?locale=${bilingual ? 'zh' : 'en'}&from=1990&to=1999`)
   expect(timeline.status()).toBe(200)
   expect(await timeline.json()).toMatchObject([{ year: 1993, entries: [{ type: 'biography' }] }])
 })
@@ -43,8 +46,8 @@ test('returns public search results and date-filtered timeline data', async ({ r
 test('shows search validation, empty results and localized public API errors', async ({ page, request }) => {
   await page.goto('/en/search?q=a')
   await expect(page.getByText('Enter between 2 and 80 characters.')).toBeVisible()
-  await page.goto('/zh/search?q=absent-archive-query')
-  await expect(page.getByText('没有搜索结果。')).toBeVisible()
+  await page.goto(`/${bilingual ? 'zh' : 'en'}/search?q=absent-archive-query`)
+  await expect(page.getByText(bilingual ? '没有搜索结果。' : 'No results.')).toBeVisible()
   await page.goto('/en/timeline?types=none&brief=off')
   await expect(page.getByText('No entries match these filters.')).toBeVisible()
   await page.getByRole('link', { name: 'brief', exact: true }).click()

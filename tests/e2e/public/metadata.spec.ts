@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { bilingual } from './mode'
 
 const pages = [
   { path: '/works/circle', schema: 'VisualArtwork', title: 'Circle', hasImage: true },
@@ -13,8 +14,12 @@ test('publishes canonical, alternate-language and structured metadata on editori
     await expect(page).toHaveTitle(new RegExp(title))
     const canonical = page.locator('link[rel=canonical]')
     await expect(canonical).toHaveAttribute('href', new RegExp(`/en${path}$`))
-    await expect(page.locator('link[rel=alternate][hreflang=en]')).toHaveAttribute('href', new RegExp(`/en${path}$`))
-    await expect(page.locator('link[rel=alternate][hreflang="zh-Hans"]')).toHaveAttribute('href', new RegExp(`/zh${path}$`))
+    if (bilingual) {
+      await expect(page.locator('link[rel=alternate][hreflang=en]')).toHaveAttribute('href', new RegExp(`/en${path}$`))
+      await expect(page.locator('link[rel=alternate][hreflang="zh-Hans"]')).toHaveAttribute('href', new RegExp(`/zh${path}$`))
+    } else {
+      await expect(page.locator('link[rel=alternate][hreflang]')).toHaveCount(0)
+    }
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', new RegExp(`/en${path}$`))
     if (hasImage) {
       await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/api\/prototype-image\//)
@@ -30,8 +35,13 @@ test('keeps the fixture site out of the sitemap and returns a useful editorial 4
   const sitemap = await request.get('/sitemap.xml')
   expect(sitemap.ok()).toBeTruthy()
   expect(await sitemap.text()).not.toContain('<loc>')
-  const response = await page.goto('/zh/articles/missing-article')
+  const response = await page.goto(`/${bilingual ? 'zh' : 'en'}/articles/missing-article`)
   expect(response?.status()).toBe(404)
-  await expect(page.getByRole('heading', { name: /页面未找到/ })).toBeVisible()
-  await expect(page.getByRole('main').getByRole('link', { name: '首页' })).toHaveAttribute('href', '/zh')
+  if (bilingual) {
+    await expect(page.getByRole('heading', { name: /页面未找到/ })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: '首页' })).toHaveAttribute('href', '/zh')
+  } else {
+    await expect(page.getByRole('heading', { name: 'Page not found', exact: true })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/en')
+  }
 })

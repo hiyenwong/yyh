@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { errorCopy } from '../../src/i18n/error-copy'
 
 const params = vi.hoisted(() => ({ locale: 'en' as string | undefined }))
@@ -10,10 +10,16 @@ vi.mock('next/link', () => ({
 }))
 
 import LocaleError from '../../src/app/(frontend)/[locale]/error'
-import GlobalError from '../../src/app/global-error'
+// global-error reads the public languages when it loads, so each case loads it with its own setting.
+async function globalError(languages?: string) {
+  vi.resetModules()
+  if (languages) vi.stubEnv('SITE_PUBLIC_LOCALES', languages)
+  return (await import('../../src/app/global-error')).default
+}
 
 const retry = () => {}
 beforeEach(() => { params.locale = 'en' })
+afterEach(() => { vi.unstubAllEnvs() })
 
 it('says the same thing in English and Chinese', () => {
   expect(Object.keys(errorCopy.zh)).toEqual(Object.keys(errorCopy.en))
@@ -40,7 +46,19 @@ it('falls back to English for an unknown locale', () => {
   expect(renderToStaticMarkup(createElement(LocaleError, { error: new Error('x'), retry }))).toContain(errorCopy.en.title)
 })
 
-it('shows both languages with its own document when the layout fails', () => {
+it('shows only English, with the English reference label, when the layout fails and Chinese is not public', async () => {
+  const GlobalError = await globalError()
+  const html = renderToStaticMarkup(createElement(GlobalError, { error: Object.assign(new Error('x'), { digest: 'abc123' }), retry }))
+  expect(html).toContain('<html lang="en">')
+  expect(html).toContain(errorCopy.en.title)
+  expect(html).toContain('>Reference: abc123<')
+  expect(html).toContain('href="/en"')
+  expect(html).not.toMatch(/\p{Script=Han}/u)
+  expect(html).not.toContain('/zh')
+})
+
+it('shows both languages with its own document when the layout fails and both are public', async () => {
+  const GlobalError = await globalError('en,zh')
   const html = renderToStaticMarkup(createElement(GlobalError, { error: new Error('x'), retry }))
   expect(html).toContain('<html lang="en">')
   for (const locale of ['en', 'zh'] as const) {

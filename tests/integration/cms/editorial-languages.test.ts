@@ -9,6 +9,7 @@ import { entryLanguages, getArchive } from '../../../src/lib/content/archive'
 import type { LanguageStatus } from '../../../src/lib/content/languages'
 import { searchArchive } from '../../../src/lib/content/search'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { bilingual } from '../../unit/mode'
 
 let cms: Payload
 let image: number
@@ -71,7 +72,7 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
     return { en, zh }
   }
 
-  it('publishes Chinese alone and keeps the English draft private everywhere', async () => {
+  it.runIf(bilingual)('publishes Chinese alone and keeps the English draft private everywhere', async () => {
     const id = await create('solo')
     await draft(id, 'en', { title: 'Secret title', summary: 'Secret summary', body: plainTextBody(['Secret body']) })
     await publish(id, 'zh')

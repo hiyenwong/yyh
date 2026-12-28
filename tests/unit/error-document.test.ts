@@ -1,12 +1,14 @@
 import { expect, it, vi } from 'vitest'
 import { createReadinessGuard } from '../../src/lib/http/readiness'
 import { renderErrorDocument } from '../../src/lib/http/error-document'
+import { bilingual } from './mode'
 import { errorCopy } from '../../src/i18n/error-copy'
 
 const page = { basePath: '', retryPath: '/zh/works', reference: 'abc123' }
+const both = ['en', 'zh'] as const
 
 it('renders a readable bilingual page with the requested language first and no script', () => {
-  const html = renderErrorDocument({ ...page, locale: 'zh' })
+  const html = renderErrorDocument({ ...page, locale: 'zh', languages: both })
   expect(html).toContain('<html lang="zh-Hans">')
   expect(html).toContain(`<title>${errorCopy.zh.title} | 余友涵档案</title>`)
   expect(html.indexOf(errorCopy.zh.title)).toBeLessThan(html.indexOf(errorCopy.en.title))
@@ -22,7 +24,7 @@ it('renders a readable bilingual page with the requested language first and no s
 })
 
 it('keeps the base path on every link and escapes what it prints', () => {
-  const html = renderErrorDocument({ locale: 'en', basePath: '/yyh', retryPath: '/en/search?q="><b>', reference: '<x>' })
+  const html = renderErrorDocument({ locale: 'en', basePath: '/yyh', retryPath: '/en/search?q="><b>', reference: '<x>', languages: both })
   expect(html).toContain('<html lang="en">')
   expect(html).toContain('href="/yyh/en"')
   expect(html).toContain('href="/yyh/zh"')
@@ -32,8 +34,20 @@ it('keeps the base path on every link and escapes what it prints', () => {
 })
 
 it('marks the language of each part of the reference line', () => {
-  const html = renderErrorDocument({ ...page, locale: 'en' })
+  const html = renderErrorDocument({ ...page, locale: 'en', languages: both })
   expect(html).toContain('<span lang="en">Reference</span> / <span lang="zh-Hans">参考编号</span>: abc123')
+})
+
+it.runIf(!bilingual)('prints only the public languages by default, with no Chinese anywhere', () => {
+  for (const locale of ['en', 'zh'] as const) {
+    const html = renderErrorDocument({ ...page, locale, retryPath: `/${locale}/works` })
+    expect(html).toContain('<html lang="en">')
+    expect(html).toContain(`<title>${errorCopy.en.title} | Yu Youhan Archive</title>`)
+    expect(html).toContain('<span lang="en">Reference</span>: abc123')
+    expect(html).toContain('href="/en"')
+    expect(html).not.toMatch(/\p{Script=Han}/u)
+    expect(html).not.toContain('href="/zh"')
+  }
 })
 
 it('probes once per interval, shares a running probe and remembers failures briefly', async () => {

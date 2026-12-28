@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { pageLocales } from './mode'
 
 const sections = [
   '', '/works', '/works/circle', '/about', '/timeline',
@@ -7,7 +8,7 @@ const sections = [
   '/publications/exhibition-catalogue', '/search?q=catalogue',
 ]
 
-for (const locale of ['en', 'zh']) {
+for (const locale of pageLocales) {
   test(`archive pages have landmarks, accessible controls and no narrow-screen overflow in ${locale}`, async ({ page }) => {
     test.setTimeout(90_000)
     for (const section of sections) {
