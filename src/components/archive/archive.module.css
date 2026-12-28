@@ -207,7 +207,6 @@
 }
 .catalogue .artCard { aspect-ratio: .94; }
 
-.catalogue { padding-bottom: 5.5rem; }
 .catalogue .pagination { position: fixed; bottom: 0; inset-inline: clamp(1rem, 3.125vw, 4rem); z-index: 4; min-height: clamp(3.2rem, 3.65vw, 4.375rem); background: var(--canvas); border-top: 1px solid var(--line); margin: 0; padding-block: .6rem; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .45rem .85rem; font: .75rem/1.2 Inter, Arial, "PingFang SC", sans-serif; color: #4f4f4f; }
 .catalogue .pagination::before { content: ''; position: absolute; inset: 0 calc(-1 * clamp(1rem, 3.125vw, 4rem)); background: var(--canvas); z-index: -1; }
 .paginationTotal { color: #4f4f4f; white-space: nowrap; order: 1; }
@@ -229,7 +228,6 @@
   .pageJumpGo { display: inline-grid; place-items: center; }
 }
 @media (max-width: 760px) {
-  .catalogue { padding-bottom: 7.5rem; }
   .catalogueFilter { padding: .6rem .7rem; margin-top: .35rem; }
   .catalogueFilter .filterChip, .yearsSelect { min-height: 2rem; }
   .catalogue .pagination { inset-inline: 0; min-height: auto; padding: .5rem clamp(.75rem, 3.125vw, 1.25rem); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .45rem .6rem; }

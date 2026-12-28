@@ -18,13 +18,17 @@ a { color: inherit; }
 .archive:has([data-archive-page="viewer"], [data-archive-page="detail"]) > :is(header, footer) { display: none; }
 .archive:has([data-archive-page="viewer"]) { padding: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.site-footer { margin-top: clamp(3rem, 9vw, 8rem); border-top: 1px solid var(--line); padding-top: 1rem; display: flex; flex-wrap: wrap; gap: .75rem 2rem; justify-content: space-between; }
-.site-footer a { text-decoration: none; }
-.site-footer a:hover { text-decoration: underline; }
 .archive:has([data-archive-page="works"]) { overflow-x: clip; }
 .archive:has([data-archive-page="works"]) > header { border-bottom: 0; }
 @media (min-width: 1050px) {
   .archive:has([data-archive-page="works"]) { padding-top: 0; }
   .archive:has([data-archive-page="works"]) > header { padding-top: clamp(1.2rem, 2.66vw, 3.19rem); padding-bottom: 0; width: max-content; background: transparent; z-index: 7; }
 }
-.archive:has([data-home-section="studio"]) > .site-footer { display: none; }
+.archive { min-height: 100svh; }
+.site-icp { position: sticky; top: 100vh; padding-top: clamp(1.5rem, 3vw, 3.5rem); text-align: center; font-size: .75rem; line-height: 1.25rem; }
+.site-icp a { display: inline-block; padding: .75rem; color: #606060; text-decoration: none; }
+.site-icp a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+.archive:has([data-archive-page="error"], [data-archive-page="not-found"]) > .site-icp { display: none; }
+/* Works: the fixed pagination bar covers the page bottom, so the space reserved for it goes below the record. */
+.archive:has([data-archive-page="works"]) > .site-icp { padding-bottom: clamp(3.2rem, 3.65vw, 4.375rem); }
+@media (max-width: 760px) { .archive:has([data-archive-page="works"]) > .site-icp { padding-bottom: 5.25rem; } }
