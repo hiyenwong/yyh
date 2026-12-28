@@ -1,0 +1,8 @@
+.error { max-width: 42rem; padding-block: clamp(2rem, 8vw, 6rem); }
+.error h1 { margin: 0 0 1rem; font-size: clamp(2rem, 5vw, 4rem); font-weight: 750; letter-spacing: -.025em; line-height: 1.05; overflow-wrap: anywhere; }
+.error p { margin: 0 0 1.5rem; max-width: 36rem; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; }
+.actions button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--ink); padding: .5rem 1.25rem; cursor: pointer; }
+.actions button:hover { background: var(--ink); color: var(--canvas); }
+.actions a { color: var(--ink); }
+.error .reference { margin: 2rem 0 0; color: var(--muted); font-size: .875rem; }

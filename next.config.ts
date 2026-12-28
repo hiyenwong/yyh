@@ -8,7 +8,7 @@ const basePath = process.env.BASE_PATH ?? (siteUrl && siteUrl.pathname !== '/' ?
 
 const config: NextConfig = {
   ...(basePath ? { basePath } : {}),
-  env: { SITE_VERSION: packageInfo.version, SITE_COMMIT: shortCommit(process.cwd()) },
+  env: { SITE_VERSION: packageInfo.version, SITE_COMMIT: shortCommit(process.cwd()), SITE_BASE_PATH: basePath },
   images: { imageSizes: [32, 48, 64, 96, 128, 256, 384, 480], deviceSizes: [640, 704, 750, 828, 1080, 1200, 1920, 2048, 3840] },
   async headers() {
     return [{
