@@ -1,0 +1,65 @@
+
+## proto quotes normal:ok writes=10 {"latestOK":true,"latest":"[\"NEW en 1\",\"新 1\"]","status":"draft","liveOK":true,"histOK":true,"visitor":"-|-"}
+once  @1 err:Failed query: insert into "_quotes_v" ("id", "parent_id", "v latestOK=true histOK=true liveOK=false visitor=old en 2|旧 2 RETRY ok latestOK=true histOK=true -|-
+once  @2 err:Failed query: insert into "_quotes_v_locales" ("version_text+putback latestOK=true histOK=true liveOK=false visitor=old en 3|旧 3 RETRY ok latestOK=true histOK=true -|-
+once  @3 err:Failed query: 
+        UPDATE "_quotes_v"
+        SET latest latestOK=true histOK=true liveOK=false visitor=old en 4|旧 4 RETRY ok latestOK=true histOK=true -|-
+once  @4 err:Failed query: delete from "payload_locked_documents" where f latestOK=true histOK=true liveOK=false visitor=old en 5|旧 5 RETRY ok latestOK=true histOK=true -|-
+once  @5 err:Failed query: insert into "quotes" ("id", "source_article_id latestOK=true histOK=true liveOK=false visitor=old en 6|旧 6 RETRY ok latestOK=true histOK=true -|-
+once  @6 err:Failed query: delete from "quotes_locales" where "quotes_loc latestOK=true histOK=true liveOK=false visitor=-|- RETRY ok latestOK=true histOK=true -|-
+once  @7 err:Failed query: insert into "quotes_locales" ("text", "author" latestOK=true histOK=true liveOK=false visitor=-|- RETRY ok latestOK=true histOK=true -|-
+once  @8 ok latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+once  @9 ok latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+once  @10 ok+putback latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+crash @1 err:Failed query: insert into "_quotes_v" ("id", "parent_id", "v latestOK=true histOK=true liveOK=false visitor=old en 12|旧 12 RETRY ok latestOK=true histOK=true -|-
+crash @2 err:Failed query: insert into "_quotes_v_locales" ("version_text+putbackFAILED latestOK=false histOK=true liveOK=false visitor=old en 13|旧 13 RETRY ok+putback latestOK=false histOK=true -|-
+crash @3 err:Failed query: 
+        UPDATE "_quotes_v"
+        SET latest latestOK=true histOK=true liveOK=false visitor=old en 14|旧 14 RETRY ok latestOK=true histOK=true -|-
+crash @4 err:Failed query: delete from "payload_locked_documents" where f latestOK=true histOK=true liveOK=false visitor=old en 15|旧 15 RETRY ok latestOK=true histOK=true -|-
+crash @5 err:Failed query: insert into "quotes" ("id", "source_article_id latestOK=true histOK=true liveOK=false visitor=old en 16|旧 16 RETRY ok latestOK=true histOK=true -|-
+crash @6 err:Failed query: delete from "quotes_locales" where "quotes_loc latestOK=true histOK=true liveOK=false visitor=-|- RETRY ok latestOK=true histOK=true -|-
+crash @7 err:Failed query: insert into "quotes_locales" ("text", "author" latestOK=true histOK=true liveOK=false visitor=-|- RETRY ok latestOK=true histOK=true -|-
+crash @8 err:Failed query: insert into "_quotes_v" ("id", "parent_id", "v latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+crash @9 ok latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+crash @10 ok+putbackFAILED latestOK=false histOK=true liveOK=true visitor=-|- RETRY ok+putback latestOK=false histOK=true -|-
+
+## proto articles normal:ok writes=12 {"latestOK":true,"latest":"[\"NEW en 22\",\"新 22\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"}
+once  @1 err:Failed query: insert into "_articles_v" ("id", "parent_id",  latestOK=true histOK=true liveOK=false visitor=old en 23|旧 23 RETRY ok latestOK=true histOK=true -|-
+once  @2 err:Failed query: insert into "_articles_v_locales" ("version_ti+putback latestOK=true histOK=true liveOK=false visitor=old en 24|旧 24 RETRY ok latestOK=true histOK=true -|-
+once  @3 err:Failed query: 
+        UPDATE "_articles_v"
+        SET late latestOK=true histOK=true liveOK=false visitor=old en 25|旧 25 RETRY ok latestOK=true histOK=true -|-
+once  @4 err:Failed query: delete from "payload_locked_documents" where f latestOK=true histOK=true liveOK=false visitor=old en 26|旧 26 RETRY ok latestOK=true histOK=true -|-
+once  @5 err:Failed query: insert into "articles" ("id", "base_locale", " latestOK=true histOK=true liveOK=false visitor=old en 27|旧 27 RETRY ok latestOK=true histOK=true -|-
+once  @6 err:Failed query: delete from "articles_locales" where "articles latestOK=true histOK=true liveOK=false visitor=old en 28|旧 28 RETRY ok latestOK=true histOK=true -|-
+once  @7 err:Failed query: insert into "articles_locales" ("title", "summ latestOK=true histOK=true liveOK=false visitor=-|- RETRY ok latestOK=true histOK=true -|-
+once  @8 err:Failed query: delete from "articles_rels" where ("articles_r latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+once  @9 ok latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+once  @10 ok latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+once  @11 ok latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+once  @12 ok latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+crash @1 err:Failed query: insert into "_articles_v" ("id", "parent_id",  latestOK=true histOK=true liveOK=false visitor=old en 35|旧 35 RETRY ok latestOK=true histOK=true -|-
+crash @2 err:Failed query: insert into "_articles_v_locales" ("version_ti+putbackFAILED latestOK=false histOK=true liveOK=false visitor=old en 36|旧 36 RETRY ok+putback latestOK=false histOK=true -|-
+crash @3 err:Failed query: 
+        UPDATE "_articles_v"
+        SET late latestOK=true histOK=true liveOK=false visitor=old en 37|旧 37 RETRY ok latestOK=true histOK=true -|-
+crash @4 err:Failed query: delete from "payload_locked_documents" where f latestOK=true histOK=true liveOK=false visitor=old en 38|旧 38 RETRY ok latestOK=true histOK=true -|-
+crash @5 err:Failed query: insert into "articles" ("id", "base_locale", " latestOK=true histOK=true liveOK=false visitor=old en 39|旧 39 RETRY ok latestOK=true histOK=true -|-
+crash @6 err:Failed query: delete from "articles_locales" where "articles latestOK=true histOK=true liveOK=false visitor=old en 40|旧 40 RETRY ok latestOK=true histOK=true -|-
+crash @7 err:Failed query: insert into "articles_locales" ("title", "summ latestOK=true histOK=true liveOK=false visitor=-|- RETRY ok latestOK=true histOK=true -|-
+crash @8 err:Failed query: delete from "articles_rels" where ("articles_r latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+crash @9 err:Failed query: insert into "_articles_v" ("id", "parent_id",  latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+crash @10 ok latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+crash @11 err:Failed query: delete from "payload_locked_documents" where f+putbackFAILED latestOK=false histOK=true liveOK=true visitor=-|- RETRY ok+putback latestOK=false histOK=true -|-
+crash @12 ok latestOK=true histOK=true liveOK=true visitor=-|- RETRY ok latestOK=true histOK=true -|-
+
+BADURL saved=not a url plain by id err:The following field is invalid: Source URL
+BADURL with unpublishAllLocales ok
+state {"latestOK":true,"latest":"[\"NEW en 48\",\"新 48\"]","status":"draft","liveOK":true,"histOK":true,"visitor":"-|-"}
+TARGET a=24 b=25 {"w":{"or":[{"text":{"like":"needle"}}]},"list":[24],"new":[24],"native":[25]}
+TARGET a=24 b=25 {"w":{"and":[{"_status":{"not_equals":"draft"}},{"text":{"like":"zz"}}]},"list":[],"new":[],"native":[25,24]}
+TARGET a=24 b=25 {"w":{"and":[{"_status":{"equals":"published"}},{"text":{"like":"zz"}}]},"list":[],"new":[],"native":[25,24]}
+TARGET a=24 b=25 {"w":{"and":[{"or":[{"_status":{"equals":"draft"}},{"text":{"like":"zz changed"}}]},{"text":{"like":"zz"}}]},"list":[25,24],"new":[25,24],"native":[]}
+PATCH / endpoints ["/","/:id"]

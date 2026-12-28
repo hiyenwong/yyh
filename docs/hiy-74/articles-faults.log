@@ -1,0 +1,25 @@
+HIY74 articles baseline writes=12: ["insert into \"_articles_v\" (\"id\", \"parent_id\", \"version_base_locale\", \"version_published_on","insert into \"_articles_v_locales\" (\"version_title\", \"version_summary\", \"version_body\", \"ve"," UPDATE \"_articles_v\" SET latest = false WHERE \"_articles_v\".\"id\" != ? AND \"_articles_v\".\"","delete from \"payload_locked_documents\" where false","insert into \"articles\" (\"id\", \"base_locale\", \"published_once\", \"type\", \"published_at\", \"im","delete from \"articles_locales\" where \"articles_locales\".\"_parent_id\" = ?","insert into \"articles_locales\" (\"title\", \"summary\", \"body\", \"author\", \"source\", \"seo_title","delete from \"articles_rels\" where (\"articles_rels\".\"parent_id\" = ? and \"articles_rels\".\"pa","insert into \"_articles_v\" (\"id\", \"parent_id\", \"version_base_locale\", \"version_published_on","delete from \"_articles_v_locales\" where \"_articles_v_locales\".\"_parent_id\" = ?","insert into \"_articles_v_locales\" (\"version_title\", \"version_summary\", \"version_body\", \"ve","delete from \"_articles_v_rels\" where (\"_articles_v_rels\".\"parent_id\" = ? and \"_articles_v_"]
+HIY74 articles once @1: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles once @2: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles once @3: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles once @4: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles once @5: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles once @6: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles once @7: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 articles once @8: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 articles once @9: status=200 docs=1 history=complete visitor=hidden transientLeak=false
+HIY74 articles once @10: status=200 docs=1 history=complete visitor=hidden transientLeak=false
+HIY74 articles once @11: status=200 docs=1 history=complete visitor=hidden transientLeak=false
+HIY74 articles once @12: status=200 docs=1 history=complete visitor=hidden transientLeak=false
+HIY74 articles persistent @1: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles persistent @2: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles persistent @3: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles persistent @4: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles persistent @5: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles persistent @6: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 articles persistent @7: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 articles persistent @8: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 articles persistent @9: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 articles persistent @10: status=200 docs=1 history=complete visitor=hidden transientLeak=false
+HIY74 articles persistent @11: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 articles persistent @12: status=200 docs=1 history=complete visitor=hidden transientLeak=false

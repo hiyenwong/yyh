@@ -1,0 +1,21 @@
+HIY74 quotes baseline writes=10: ["insert into \"_quotes_v\" (\"id\", \"parent_id\", \"version_source_article_id\", \"version_source_u","insert into \"_quotes_v_locales\" (\"version_text\", \"version_author\", \"id\", \"_locale\", \"_pare"," UPDATE \"_quotes_v\" SET latest = false WHERE \"_quotes_v\".\"id\" != ? AND \"_quotes_v\".\"parent","delete from \"payload_locked_documents\" where false","insert into \"quotes\" (\"id\", \"source_article_id\", \"source_url\", \"updated_at\", \"created_at\",","delete from \"quotes_locales\" where \"quotes_locales\".\"_parent_id\" = ?","insert into \"quotes_locales\" (\"text\", \"author\", \"id\", \"_locale\", \"_parent_id\") values (?, ","insert into \"_quotes_v\" (\"id\", \"parent_id\", \"version_source_article_id\", \"version_source_u","delete from \"_quotes_v_locales\" where \"_quotes_v_locales\".\"_parent_id\" = ?","insert into \"_quotes_v_locales\" (\"version_text\", \"version_author\", \"id\", \"_locale\", \"_pare"]
+HIY74 quotes once @1: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 quotes once @2: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 quotes once @3: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 quotes once @4: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 quotes once @5: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 quotes once @6: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 quotes once @7: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 quotes once @8: status=200 docs=1 history=complete visitor=hidden transientLeak=false
+HIY74 quotes once @9: status=200 docs=1 history=complete visitor=hidden transientLeak=false
+HIY74 quotes once @10: status=200 docs=1 history=complete visitor=hidden transientLeak=false
+HIY74 quotes persistent @1: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 quotes persistent @2: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 quotes persistent @3: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 quotes persistent @4: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 quotes persistent @5: status=400 docs=0 history=complete visitor=public-original transientLeak=false
+HIY74 quotes persistent @6: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 quotes persistent @7: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 quotes persistent @8: status=400 docs=0 history=complete visitor=hidden transientLeak=false
+HIY74 quotes persistent @9: status=200 docs=1 history=complete visitor=hidden transientLeak=false
+HIY74 quotes persistent @10: status=400 docs=0 history=complete visitor=hidden transientLeak=false

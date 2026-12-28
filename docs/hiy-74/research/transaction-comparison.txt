@@ -1,0 +1,81 @@
+
+## quotes tx=false normal:ok writes=7 {"latestOK":true,"latest":"[\"NEW en 1\",\"新 1\"]","status":"draft","liveOK":true,"histOK":true,"visitor":"-|-"}
+stmts ["delete from \"payload_locked_documents\" where false","insert into \"quotes\" (\"id\", \"source_article_id\", \"source_url","delete from \"quotes_locales\" where \"quotes_locales\".\"_parent","insert into \"quotes_locales\" (\"text\", \"author\", \"id\", \"_loca","insert into \"_quotes_v\" (\"id\", \"parent_id\", \"version_source_","insert into \"_quotes_v_locales\" (\"version_text\", \"version_au","UPDATE \"_quotes_v\" SET latest = false WHERE \"_quotes_v\".\"id\""]
+once  @1 err:Failed query: delete from "payload_l {"latestOK":true,"latest":"[\"NEW en 2\",\"新 2\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 2|旧 2"} RETRY ok true -|-
+once  @2 err:Failed query: insert into "quotes" ( {"latestOK":true,"latest":"[\"NEW en 3\",\"新 3\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 3|旧 3"} RETRY ok true -|-
+once  @3 err:Failed query: delete from "quotes_lo {"latestOK":true,"latest":"[\"NEW en 4\",\"新 4\"]","status":"draft","liveOK":false,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @4 err:Failed query: insert into "quotes_lo {"latestOK":true,"latest":"[\"NEW en 5\",\"新 5\"]","status":"draft","liveOK":false,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @5 err:Failed query: insert into "_quotes_v {"latestOK":true,"latest":"[\"NEW en 6\",\"新 6\"]","status":"draft","liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @6 err:Failed query: insert into "_quotes_v {"latestOK":false,"latest":"[null,null]","status":"draft","liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @7 err:Failed query: 
+        UPDATE "_quot {"latestOK":true,"latest":"[\"NEW en 8\",\"新 8\"]","status":"draft","liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @1 err:Failed query: delete from "payload_l {"latestOK":true,"latest":"[\"NEW en 9\",\"新 9\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 9|旧 9"} RETRY ok true -|-
+crash @2 err:Failed query: insert into "quotes" ( {"latestOK":true,"latest":"[\"NEW en 10\",\"新 10\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 10|旧 10"} RETRY ok true -|-
+crash @3 err:Failed query: delete from "quotes_lo {"latestOK":true,"latest":"[\"NEW en 11\",\"新 11\"]","status":"draft","liveOK":false,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @4 err:Failed query: insert into "quotes_lo {"latestOK":true,"latest":"[\"NEW en 12\",\"新 12\"]","status":"draft","liveOK":false,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @5 err:Failed query: insert into "_quotes_v {"latestOK":true,"latest":"[\"NEW en 13\",\"新 13\"]","status":"draft","liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @6 err:Failed query: insert into "_quotes_v {"latestOK":false,"latest":"[null,null]","status":"draft","liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @7 err:Failed query: 
+        UPDATE "_quot {"latestOK":true,"latest":"[\"NEW en 15\",\"新 15\"]","status":"draft","liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+
+## articles tx=false normal:ok writes=9 {"latestOK":true,"latest":"[\"NEW en 16\",\"新 16\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"}
+stmts ["delete from \"payload_locked_documents\" where false","insert into \"articles\" (\"id\", \"base_locale\", \"published_once","delete from \"articles_locales\" where \"articles_locales\".\"_pa","insert into \"articles_locales\" (\"title\", \"summary\", \"body\", ","delete from \"articles_rels\" where (\"articles_rels\".\"parent_i","insert into \"_articles_v\" (\"id\", \"parent_id\", \"version_base_","delete from \"_articles_v_locales\" where \"_articles_v_locales","insert into \"_articles_v_locales\" (\"version_title\", \"version","delete from \"_articles_v_rels\" where (\"_articles_v_rels\".\"pa"]
+once  @1 err:Failed query: delete from "payload_l {"latestOK":true,"latest":"[\"NEW en 17\",\"新 17\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 17|旧 17"} RETRY ok true -|-
+once  @2 err:Failed query: insert into "articles" {"latestOK":true,"latest":"[\"NEW en 18\",\"新 18\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 18|旧 18"} RETRY ok true -|-
+once  @3 err:Failed query: delete from "articles_ {"latestOK":true,"latest":"[\"NEW en 19\",\"新 19\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 19|旧 19"} RETRY ok true -|-
+once  @4 err:Failed query: insert into "articles_ {"latestOK":true,"latest":"[\"NEW en 20\",\"新 20\"]","status":{},"liveOK":false,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @5 err:Failed query: delete from "articles_ {"latestOK":true,"latest":"[\"NEW en 21\",\"新 21\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @6 ok {"latestOK":true,"latest":"[\"NEW en 22\",\"新 22\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @7 ok {"latestOK":true,"latest":"[\"NEW en 23\",\"新 23\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @8 ok {"latestOK":true,"latest":"[\"NEW en 24\",\"新 24\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @9 ok {"latestOK":true,"latest":"[\"NEW en 25\",\"新 25\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @1 err:Failed query: delete from "payload_l {"latestOK":true,"latest":"[\"NEW en 26\",\"新 26\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 26|旧 26"} RETRY ok true -|-
+crash @2 err:Failed query: insert into "articles" {"latestOK":true,"latest":"[\"NEW en 27\",\"新 27\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 27|旧 27"} RETRY ok true -|-
+crash @3 err:Failed query: delete from "articles_ {"latestOK":true,"latest":"[\"NEW en 28\",\"新 28\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 28|旧 28"} RETRY ok true -|-
+crash @4 err:Failed query: insert into "articles_ {"latestOK":true,"latest":"[\"NEW en 29\",\"新 29\"]","status":{},"liveOK":false,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @5 err:Failed query: delete from "articles_ {"latestOK":true,"latest":"[\"NEW en 30\",\"新 30\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @6 err:Failed query: insert into "_articles {"latestOK":true,"latest":"[\"NEW en 31\",\"新 31\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @7 ok {"latestOK":true,"latest":"[\"NEW en 32\",\"新 32\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @8 err:Failed query: delete from "payload_l {"latestOK":false,"latest":"[null,null]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":false,"visitor":"-|-"} RETRY ok false -|-
+crash @9 ok {"latestOK":true,"latest":"[\"NEW en 34\",\"新 34\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+
+## quotes tx=true normal:ok writes=7 {"latestOK":true,"latest":"[\"NEW en 35\",\"新 35\"]","status":"draft","liveOK":true,"histOK":true,"visitor":"-|-"}
+once  @1 err:Failed query: delete from "payload_l {"latestOK":true,"latest":"[\"NEW en 36\",\"新 36\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 36|旧 36"} RETRY ok true -|-
+once  @2 err:Failed query: insert into "quotes" ( {"latestOK":true,"latest":"[\"NEW en 37\",\"新 37\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 37|旧 37"} RETRY ok true -|-
+once  @3 err:Failed query: delete from "quotes_lo {"latestOK":true,"latest":"[\"NEW en 38\",\"新 38\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 38|旧 38"} RETRY ok true -|-
+once  @4 err:Failed query: insert into "quotes_lo {"latestOK":true,"latest":"[\"NEW en 39\",\"新 39\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 39|旧 39"} RETRY ok true -|-
+once  @5 err:Failed query: insert into "_quotes_v {"latestOK":true,"latest":"[\"NEW en 40\",\"新 40\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 40|旧 40"} RETRY ok true -|-
+once  @6 err:Failed query: insert into "_quotes_v {"latestOK":true,"latest":"[\"NEW en 41\",\"新 41\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 41|旧 41"} RETRY ok true -|-
+once  @7 err:Failed query: 
+        UPDATE "_quot {"latestOK":true,"latest":"[\"NEW en 42\",\"新 42\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 42|旧 42"} RETRY ok true -|-
+crash @1 err:Failed query: delete from "payload_l {"latestOK":true,"latest":"[\"NEW en 43\",\"新 43\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 43|旧 43"} RETRY ok true -|-
+crash @2 err:Failed query: insert into "quotes" ( {"latestOK":true,"latest":"[\"NEW en 44\",\"新 44\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 44|旧 44"} RETRY ok true -|-
+crash @3 err:Failed query: delete from "quotes_lo {"latestOK":true,"latest":"[\"NEW en 45\",\"新 45\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 45|旧 45"} RETRY ok true -|-
+crash @4 err:Failed query: insert into "quotes_lo {"latestOK":true,"latest":"[\"NEW en 46\",\"新 46\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 46|旧 46"} RETRY ok true -|-
+crash @5 err:Failed query: insert into "_quotes_v {"latestOK":true,"latest":"[\"NEW en 47\",\"新 47\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 47|旧 47"} RETRY ok true -|-
+crash @6 err:Failed query: insert into "_quotes_v {"latestOK":true,"latest":"[\"NEW en 48\",\"新 48\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 48|旧 48"} RETRY ok true -|-
+crash @7 err:Failed query: 
+        UPDATE "_quot {"latestOK":true,"latest":"[\"NEW en 49\",\"新 49\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 49|旧 49"} RETRY ok true -|-
+
+## articles tx=true normal:ok writes=9 {"latestOK":true,"latest":"[\"NEW en 50\",\"新 50\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"}
+once  @1 err:Failed query: delete from "payload_l {"latestOK":true,"latest":"[\"NEW en 51\",\"新 51\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 51|旧 51"} RETRY ok true -|-
+once  @2 err:Failed query: insert into "articles" {"latestOK":true,"latest":"[\"NEW en 52\",\"新 52\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 52|旧 52"} RETRY ok true -|-
+once  @3 err:Failed query: delete from "articles_ {"latestOK":true,"latest":"[\"NEW en 53\",\"新 53\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 53|旧 53"} RETRY ok true -|-
+once  @4 err:Failed query: insert into "articles_ {"latestOK":true,"latest":"[\"NEW en 54\",\"新 54\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 54|旧 54"} RETRY ok true -|-
+once  @5 err:Failed query: delete from "articles_ {"latestOK":true,"latest":"[\"NEW en 55\",\"新 55\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 55|旧 55"} RETRY ok true -|-
+once  @6 ok {"latestOK":true,"latest":"[\"NEW en 56\",\"新 56\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @7 ok {"latestOK":true,"latest":"[\"NEW en 57\",\"新 57\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @8 ok {"latestOK":true,"latest":"[\"NEW en 58\",\"新 58\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+once  @9 ok {"latestOK":true,"latest":"[\"NEW en 59\",\"新 59\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @1 err:Failed query: delete from "payload_l {"latestOK":true,"latest":"[\"NEW en 60\",\"新 60\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 60|旧 60"} RETRY ok true -|-
+crash @2 err:Failed query: insert into "articles" {"latestOK":true,"latest":"[\"NEW en 61\",\"新 61\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 61|旧 61"} RETRY ok true -|-
+crash @3 err:Failed query: delete from "articles_ {"latestOK":true,"latest":"[\"NEW en 62\",\"新 62\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 62|旧 62"} RETRY ok true -|-
+crash @4 err:Failed query: insert into "articles_ {"latestOK":true,"latest":"[\"NEW en 63\",\"新 63\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 63|旧 63"} RETRY ok true -|-
+crash @5 err:Failed query: delete from "articles_ {"latestOK":true,"latest":"[\"NEW en 64\",\"新 64\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 64|旧 64"} RETRY ok true -|-
+crash @6 err:Failed query: insert into "_articles {"latestOK":true,"latest":"[\"NEW en 65\",\"新 65\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 65|旧 65"} RETRY ok true -|-
+crash @7 ok {"latestOK":true,"latest":"[\"NEW en 66\",\"新 66\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+crash @8 err:Failed query: delete from "payload_l {"latestOK":true,"latest":"[\"NEW en 67\",\"新 67\"]","status":{"en":"published","zh":"published"},"liveOK":false,"histOK":true,"visitor":"old en 67|旧 67"} RETRY ok true -|-
+crash @9 ok {"latestOK":true,"latest":"[\"NEW en 68\",\"新 68\"]","status":{"en":"draft","zh":"draft"},"liveOK":true,"histOK":true,"visitor":"-|-"} RETRY ok true -|-
+
+COMMITFAIL ok
+after {"latestOK":true,"latest":"[\"NEW en 69\",\"新 69\"]","status":"published","liveOK":false,"histOK":true,"visitor":"old en 69|旧 69"}

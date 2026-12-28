@@ -1,0 +1,96 @@
+import { appendFileSync } from 'node:fs'
+import { afterAll, beforeAll, it } from 'vitest'
+import { beginTransaction, commitTransaction, rollbackTransaction } from '/private/tmp/yyh-review/merge/wmain/node_modules/.pnpm/@payloadcms+db-sqlite@3.94.2_payload@3.94.2_graphql@16.15.0_typescript@6.0.3_/node_modules/@payloadcms/db-sqlite/../drizzle/dist/index.js'
+import { createLocalReq } from 'payload'
+import { getPayloadClient } from '../../src/lib/payload/server'
+const out = (l: string, v: unknown) => appendFileSync('/tmp/yyh-review/h74b.txt', `${l} ${typeof v === 'string' ? v : JSON.stringify(v)}\n`)
+let cms: any, failAt = 0, crash = false, n = 0, armed = false, log: string[] = [], failCommit = false
+const guard = (s: any) => {
+  const q = (typeof s === 'string' ? s : Array.isArray(s) ? s[0] : s.sql).trim()
+  if (!armed || !/^(insert|update|delete)/i.test(q)) return
+  n++; log.push(q.replace(/\s+/g, ' ').slice(0, 60))
+  if (n === failAt || (crash && n > failAt && failAt)) throw new Error('INJECTED')
+}
+beforeAll(async () => {
+  cms = await getPayloadClient(); await cms.db.migrate(); cms.logger.level = 'silent'
+  const c = cms.db.client, ex = c.execute.bind(c), tr = c.transaction.bind(c)
+  c.execute = async (s: any, a: any) => { guard(s); return ex(s, a) }
+  c.transaction = async (m: any) => { const t = await tr(m), te = t.execute.bind(t), tc = t.commit.bind(t)
+    t.execute = async (s: any) => { guard(s); return te(s) }
+    t.commit = async () => { if (failCommit) throw new Error('COMMIT'); return tc() }; return t }
+})
+afterAll(async () => { await cms?.destroy() })
+let k = 0
+const make = async (col: string) => { k++
+  const f = col === 'quotes' ? 'text' : 'title'
+  const base: any = col === 'quotes' ? { text: `old en ${k}` } : { title: `old en ${k}`, summary: 's', type: 'literature' }
+  const d = await cms.create({ collection: col, locale: 'en', draft: true, data: base })
+  await cms.update({ collection: col, id: d.id, locale: 'zh', draft: true, data: { [f]: `旧 ${k}`, ...(col === 'articles' && { summary: '摘' }) } })
+  if (col === 'quotes') await cms.update({ collection: col, id: d.id, locale: 'en', data: { _status: 'published' } })
+  else for (const locale of ['en', 'zh']) await cms.update({ collection: col, id: d.id, locale, data: { _status: 'published' } })
+  await cms.update({ collection: col, id: d.id, locale: 'en', draft: true, data: { [f]: `NEW en ${k}` } })
+  await cms.update({ collection: col, id: d.id, locale: 'zh', draft: true, data: { [f]: `新 ${k}` } })
+  return { id: d.id, f, want: JSON.stringify([`NEW en ${k}`, `新 ${k}`]) }
+}
+const look = async (col: string, r: any) => {
+  const pick = (d: any) => JSON.stringify([d?.[r.f]?.en ?? null, d?.[r.f]?.zh ?? null])
+  const latest = await cms.findByID({ collection: col, id: r.id, locale: 'all', fallbackLocale: false, draft: true }).catch(() => null)
+  const live = await cms.db.findOne({ collection: col, locale: 'all', where: { id: { equals: r.id } } })
+  const vs = await cms.db.findVersions({ collection: col, locale: 'all', limit: 0, where: { parent: { equals: r.id } } })
+  const visitor = []
+  for (const locale of ['en', 'zh']) visitor.push((await cms.find({ collection: col, locale, fallbackLocale: false, overrideAccess: false, where: { id: { equals: r.id } } })).docs[0]?.[r.f] ?? '-')
+  return { latestOK: pick(latest) === r.want, latest: pick(latest), status: live?._status, liveOK: pick(live) === r.want, histOK: vs.docs.some((v: any) => pick(v.version) === r.want), visitor: visitor.join('|') }
+}
+const down = async (col: string, id: number, tx: boolean) => {
+  const req: any = await createLocalReq({ locale: 'en' } as any, cms)
+  if (tx) req.transactionID = await (beginTransaction as any).call(cms.db, { behavior: 'immediate' })
+  const tid = req.transactionID
+  try {
+    await cms.update({ collection: col, id, locale: 'en', data: { _status: 'draft' }, ...(col === 'articles' && { unpublishAllLocales: true }), req })
+    if (tx) await (commitTransaction as any).call(cms.db, tid)
+    return 'ok'
+  } catch (e: any) { if (tx) await (rollbackTransaction as any).call(cms.db, tid).catch(() => {}); return `err:${e.message}` }
+}
+
+// Prototype: safety copy, native per-record take-down, check, put back.
+const proto = async (col: string, id: number) => {
+  const req: any = await createLocalReq({ locale: 'en' } as any, cms)
+  const newest = async () => (await cms.db.findVersions({ collection: col, locale: 'all', limit: 1, sort: '-updatedAt', req, where: { parent: { equals: id } } })).docs[0]
+  const strip = (d: any) => JSON.stringify(Object.fromEntries(Object.entries(d ?? {}).filter(([x]) => !['id', 'updatedAt', 'createdAt', '_status', 'publishedOnce'].includes(x)).sort()))
+  const copy = async (v: any) => { const now = new Date().toISOString(); await cms.db.createVersion({ collectionSlug: col, autosave: false, createdAt: now, updatedAt: now, parent: id, req, versionData: { ...v, _status: typeof v._status === 'object' ? { en: 'draft', zh: 'draft' } : 'draft', updatedAt: now } }) }
+  const before = (await newest()).version
+  let res = 'ok'
+  try { await copy(before); await cms.update({ collection: col, id, locale: 'en', data: { _status: 'draft' }, unpublishAllLocales: true, overrideLock: false, req }) } catch (e: any) { res = `err:${e.message.slice(0, 60)}` }
+  try { if (strip((await newest())?.version) !== strip(before)) { await copy(before); res += '+putback' } } catch { res += '+putbackFAILED' }
+  return res
+}
+for (const col of ['quotes', 'articles']) it(`proto ${col}`, async () => {
+  const r0 = await make(col); n = 0; log = []; failAt = 0; armed = true
+  const ok = await proto(col, r0.id); armed = false; const total = n
+  out(`\n## proto ${col} normal:${ok} writes=${total}`, await look(col, r0))
+  for (crash of [false, true]) for (let i = 1; i <= total; i++) {
+    const r = await make(col); n = 0; failAt = i; armed = true
+    const res = await proto(col, r.id); armed = false; failAt = 0
+    const s = await look(col, r); const again = await proto(col, r.id); const s2 = await look(col, r)
+    out(`${crash ? 'crash' : 'once '} @${i} ${res}`, `latestOK=${s.latestOK} histOK=${s.histOK} liveOK=${s.liveOK} visitor=${s.visitor} RETRY ${again} latestOK=${s2.latestOK} histOK=${s2.histOK} ${s2.visitor}`)
+  }
+}, 120000)
+it('invalid draft and lock', async () => {
+  const q = await make('quotes'); await cms.update({ collection: 'quotes', id: q.id, locale: 'en', draft: true, data: { sourceUrl: 'not a url' } }).then(() => 0, (e: any) => out('draft with bad url refused', e.message))
+  const v = (await cms.db.findVersions({ collection: 'quotes', limit: 1, sort: '-updatedAt', where: { parent: { equals: q.id } } })).docs[0].version.sourceUrl
+  out('\nBADURL saved=' + v + ' plain by id', await down('quotes', q.id, false)); 
+  const q2 = await make('quotes'); await cms.update({ collection: 'quotes', id: q2.id, locale: 'en', draft: true, data: { sourceUrl: 'not a url' } })
+  out('BADURL with unpublishAllLocales', await proto('quotes', q2.id)); out('state', await look('quotes', q2))
+}, 60000)
+it('endpoint target set', async () => {
+  const mk = async (over: any = {}) => cms.create({ collection: 'quotes', locale: 'en', data: { text: 'zz old', _status: 'published', ...over } })
+  const a = await mk({ text: 'zz oldword' }); await cms.update({ collection: 'quotes', id: a.id, locale: 'en', draft: true, data: { text: 'zz needle' } })
+  const b = await mk({ text: 'zz needle' }); await cms.update({ collection: 'quotes', id: b.id, locale: 'en', draft: true, data: { text: 'zz changed' } })
+  const auto = { _status: { not_equals: 'draft' } }
+  const targets = async (user: any) => { const all = [auto, ...(user.and ?? [user])].slice(1); return (await cms.find({ collection: 'quotes', locale: 'en', fallbackLocale: false, draft: true, pagination: false, depth: 0, where: { and: all } })).docs.map((d: any) => d.id) }
+  const list = async (w: any) => (await cms.find({ collection: 'quotes', locale: 'en', fallbackLocale: false, draft: true, pagination: false, where: w })).docs.map((d: any) => d.id)
+  const native = async (user: any) => (await cms.find({ collection: 'quotes', locale: 'en', draft: false, pagination: false, where: { and: [auto, ...(user.and ?? [user])] } })).docs.map((d: any) => d.id)
+  for (const w of [{ or: [{ text: { like: 'needle' } }] }, { and: [{ _status: { not_equals: 'draft' } }, { text: { like: 'zz' } }] }, { and: [{ _status: { equals: 'published' } }, { text: { like: 'zz' } }] }, { and: [{ or: [{ _status: { equals: 'draft' } }, { text: { like: 'zz changed' } }] }, { text: { like: 'zz' } }] }])
+    out(`TARGET a=${a.id} b=${b.id}`, { w, list: await list(w), new: await targets(w), native: await native(w) })
+  const eps = cms.collections.quotes.config.endpoints; out('PATCH / endpoints', eps.filter((e: any) => e.method === 'patch').map((e: any) => e.path))
+}, 60000)

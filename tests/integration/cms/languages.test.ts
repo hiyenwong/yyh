@@ -220,7 +220,7 @@ it('locks the address after the first publication in any language', async () => 
   await expect(draft(id, 'zh', { slug: 'address-two', title: '仍可保存' })).resolves.toBeTruthy()
 })
 
-it('publishes and takes down several works in the language of the list', async () => {
+it('publishes several works in the list language and bulk takes down every language', async () => {
   const ids = [await chineseWork('bulk-a'), await chineseWork('bulk-b')]
   const query = `locale=zh&where[and][0][id][in]=${ids.join(',')}`
   const published = await api('PATCH', `/artworks?${query}&where[and][1][_status][not_equals]=published&draft=true`, { body: { _status: 'published' } })
@@ -232,10 +232,11 @@ it('publishes and takes down several works in the language of the list', async (
   const removed = await api('PATCH', `/artworks?${query}`, { body: { _status: 'draft' } })
   expect(removed.json.errors).toEqual([])
   for (const id of ids) {
-    expect(await cms.findByID({ collection: 'artworks', id, locale: 'en', draft: false })).toMatchObject({ catalogueNumber: `N-${id}`, _status: 'published' })
+    expect(await cms.findByID({ collection: 'artworks', id, locale: 'en', draft: false })).toMatchObject({ _status: 'draft' })
     expect(await cms.findByID({ collection: 'artworks', id, locale: 'en', draft: true })).toMatchObject({ catalogueNumber: `D-${id}` })
   }
   expect((await shown('bulk-b')).zh).toBeUndefined()
+  expect((await shown('bulk-b')).en).toBeUndefined()
 })
 
 it('lets the home page use a work published in one language and shows it only there', async () => {

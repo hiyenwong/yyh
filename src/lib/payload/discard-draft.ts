@@ -30,7 +30,7 @@ const defaultLockSeconds = 300
 
 // Payload does not export its lock check, so this repeats it, without deleting the lock: another editor who has the
 // record open (and has not been idle past the lock time) keeps it, as they do for Payload's own save.
-async function refuseWhenLockedByAnother(req: PayloadRequest, slug: CollectionSlug, id: number): Promise<void> {
+export async function refuseWhenLockedByAnother(req: PayloadRequest, slug: CollectionSlug, id: number): Promise<void> {
   const setting = req.payload.collections[slug].config.lockDocuments
   if (setting === false || !req.payload.collections[lockedDocumentsSlug as CollectionSlug]) return
   const { docs: [lock] } = await req.payload.db.find<{ updatedAt: string; user?: { value?: unknown } }>({
