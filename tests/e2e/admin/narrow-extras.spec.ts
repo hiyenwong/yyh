@@ -37,19 +37,29 @@ for (const ui of ['en', 'zh'] as const) {
     const found = await page.evaluate(() => {
       const crumbs = [...document.querySelectorAll<HTMLElement>('.step-nav, .step-nav > *')]
       const cut = crumbs.filter((element) => element.scrollWidth > element.clientWidth + 1).map((element) => element.className.toString())
+      const wrapper = document.querySelector<HTMLElement>('.app-header__step-nav-wrapper')
+      const clipped = [...(wrapper ? [wrapper] : []), ...crumbs].filter((element) => element.scrollHeight > element.clientHeight + 1).map((element) => `${element.className.toString()} ${element.scrollHeight}>${element.clientHeight}`)
       const revert = document.querySelector<HTMLElement>('#action-revert-to-published')
       const row = revert?.closest<HTMLElement>('.doc-controls__status, .status, [class*="status"]')
       const box = revert?.getBoundingClientRect()
       return {
-        cut, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        cut, clipped, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         revertRight: box?.right ?? null, revertLeft: box?.left ?? null,
         rowOverflow: row ? row.scrollWidth - row.clientWidth : null,
       }
     })
     expect(found.cut).toEqual([])
+    expect(found.clipped).toEqual([])
     expect(found.overflow).toBeLessThanOrEqual(0)
     expect(found.revertLeft).toBeGreaterThanOrEqual(-0.5)
     expect(found.revertRight).toBeLessThanOrEqual(390.5)
     expect(found.rowOverflow ?? 0).toBeLessThanOrEqual(0)
+  })
+
+  test(`at the normal text size the breadcrumbs are not cut either (${ui})`, async ({ cms, page, baseURL }) => {
+    await openQuote(page, cms, baseURL, ui)
+    const clipped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.app-header__step-nav-wrapper, .step-nav, .step-nav > *')]
+      .filter((element) => element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1).map((element) => element.className.toString()))
+    expect(clipped).toEqual([])
   })
 }
