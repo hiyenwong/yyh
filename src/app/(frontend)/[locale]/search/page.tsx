@@ -44,8 +44,8 @@ export default async function SearchPage({ params, searchParams }: {
       </section>
     })}
     {results.totalPages > 1 && <nav className={styles.pagination} aria-label={zh ? '分页' : 'Pagination'}>
-      {results.hasPrevPage && <Link href={route + queryString({ q: query, page: String(page - 1) })}>{zh ? '上一页' : 'Previous page'}</Link>}
-      {results.hasNextPage && <Link href={route + queryString({ q: query, page: String(page + 1) })}>{zh ? '下一页' : 'Next page'}</Link>}
+      {results.hasPrevPage && <Link href={route + queryString({ q: query, page: String(page - 1) })} prefetch={false}>{zh ? '上一页' : 'Previous page'}</Link>}
+      {results.hasNextPage && <Link href={route + queryString({ q: query, page: String(page + 1) })} prefetch={false}>{zh ? '下一页' : 'Next page'}</Link>}
     </nav>}
   </section>
 }
