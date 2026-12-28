@@ -334,7 +334,7 @@ async function readLanguageStatus(req: PayloadRequest, collection: CollectionSlu
   })
   const sharedChanges = published.length
     ? sharedFields(fields).filter(({ path, isReadOnly }) => !isReadOnly && !sameValue(readPath(live, path), readPath(latest, path)))
-      .map((field) => ({ path: field.path, label: labelWithGroup(field) }))
+      .map((field) => ({ path: field.path, label: labelWithGroup(field), kind: field.kind, ...(field.options && { options: field.options }) }))
     : []
   return {
     updatedAt: String(readPath(latest, 'updatedAt') ?? ''), sharedChanges,

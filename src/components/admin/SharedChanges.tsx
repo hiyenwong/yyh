@@ -6,6 +6,16 @@ import { languageName } from './LanguageStatus'
 import { sharedValueText } from './shared-change-value'
 import styles from './language-status.module.css'
 
+type Change = LanguageStatus['sharedChanges'][number]
+
+// The old and new value of one shared field. Nothing follows the name when the value is not plain text, such as an image or a list.
+function Values({ ui, status, change, notSet }: { ui: string; status: LanguageStatus; change: Change; notSet: string }) {
+  const before = sharedValueText(ui, change, status.shared[change.path], notSet)
+  const after = sharedValueText(ui, change, status.draft[change.path], notSet)
+  if (before === null || after === null) return null
+  return <>{adminMessage(ui, ': ', '：')}<del>{before}</del> → <strong>{after}</strong></>
+}
+
 type Props = { ui: string; status: LanguageStatus; chosen: Record<Language, boolean> }
 
 // Publishing a language also publishes the shared values of the draft, which the public page of the
@@ -25,9 +35,9 @@ export function SharedChanges({ ui, status, chosen }: Props) {
   return <div role="status" className={styles.shared}>
     {isShown && <>
       <p>{intro}</p>
-      <ul>{status.sharedChanges.map(({ path, label }) => <li key={path}>
-        {adminMessage(ui, label.en, label.zh)}{adminMessage(ui, ': ', '：')}
-        <del>{sharedValueText(ui, status.shared[path], notSet)}</del> → <strong>{sharedValueText(ui, status.draft[path], notSet)}</strong>
+      <ul>{status.sharedChanges.map((change) => <li key={change.path}>
+        {adminMessage(ui, change.label.en, change.label.zh)}
+        <Values ui={ui} status={status} change={change} notSet={notSet} />
       </li>)}</ul>
     </>}
   </div>

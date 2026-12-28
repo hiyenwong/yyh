@@ -22,7 +22,7 @@ beforeAll(async () => {
 })
 afterAll(async () => { await cms?.destroy() })
 
-async function statusOf(id: number): Promise<LanguageStatus & { updatedAt: string; sharedChanges: { path: string; label: { en: string; zh: string } }[] }> {
+async function statusOf(id: number): Promise<LanguageStatus & { updatedAt: string; sharedChanges: { path: string; label: { en: string; zh: string }; kind: string; options?: { value: string; label: { en: string; zh: string } }[] }[] }> {
   const url = new URL(`/api/artworks/${id}/languages`, origin)
   const response = await GET(new Request(url, { headers: { Authorization: `JWT ${token}`, Origin: origin } }), { params: Promise.resolve({ slug: ['artworks', String(id), 'languages'] }) })
   return response.json()
@@ -90,4 +90,15 @@ it('names a shared field of a group with the group, so two images can be told ap
   await cms.update({ collection: 'artworks', id, locale: 'zh', draft: true, data: { seo: { image: image } } as never })
   const changes = (await statusOf(id)).sharedChanges
   expect(changes.find(({ path }) => path === 'seo.image')?.label).toEqual({ en: 'SEO: Image', zh: '搜索引擎优化：图片' })
+})
+
+it('tells how each shared change is to be shown: images and relations by name only, selects with their option names', async () => {
+  const id = await work('kinds', { dateValue: '2001', datePrecision: 'year', height: 10 })
+  await cms.update({ collection: 'artworks', id, locale: 'zh', data: { _status: 'published' }, publishSpecificLocale: 'zh' })
+  await cms.update({ collection: 'artworks', id, locale: 'zh', draft: true, data: { datePrecision: 'month', dateValue: '2001-05', height: 11, images: [] } as never })
+  const byPath = Object.fromEntries((await statusOf(id)).sharedChanges.map((change) => [change.path, change]))
+  expect(byPath.images.kind).toBe('name')
+  expect(byPath.height.kind).toBe('value')
+  expect(byPath.datePrecision.kind).toBe('select')
+  expect(byPath.datePrecision.options).toContainEqual({ value: 'month', label: { en: 'Month', zh: '精确到月' } })
 })

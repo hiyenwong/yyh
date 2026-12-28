@@ -10,7 +10,7 @@ export type LanguageStatus = {
   // When the newest draft was saved. A page that opened earlier has not seen what was saved since.
   updatedAt: string
   // The shared values whose draft differs from what visitors see, which publishing either language would change.
-  sharedChanges: { path: string; label: { en: string; zh: string } }[]
+  sharedChanges: { path: string; label: { en: string; zh: string }; kind: SharedKind; options?: SharedOption[] }[]
   // The shared values of the latest saved draft, whether or not anything is published.
   draft: Record<string, unknown>
   languages: Record<Language, { isPublished: boolean; hasChanges: boolean; missing: { path: string; label: { en: string; zh: string } }[] }>
@@ -18,7 +18,27 @@ export type LanguageStatus = {
 
 type AnyField = Field | ClientField
 // The group is the label of the group that holds the field, so two fields called "Image" can be told apart.
-export type SharedField = { path: string; label: unknown; group?: unknown; isReadOnly: boolean }
+// How a shared value reads in the list of shared changes: its own text, a date, the name of an option, or only the field name.
+export type SharedKind = 'value' | 'date' | 'select' | 'name'
+export type SharedOption = { value: string; label: { en: string; zh: string } }
+export type SharedField = { path: string; label: unknown; group?: unknown; isReadOnly: boolean; kind: SharedKind; options?: SharedOption[] }
+
+const VALUE_TYPES = ['text', 'textarea', 'number', 'checkbox', 'email', 'code']
+
+function kindOf(type: string): SharedKind {
+  if (type === 'date') return 'date'
+  if (type === 'select' || type === 'radio') return 'select'
+  return VALUE_TYPES.includes(type) ? 'value' : 'name'
+}
+
+function optionsOf(field: AnyField): SharedOption[] | undefined {
+  const options = read(field, 'options')
+  if (!Array.isArray(options)) return undefined
+  return options.map((option) => {
+    const value = typeof option === 'string' ? option : String(read(option, 'value'))
+    return { value, label: labelOf(typeof option === 'string' ? option : read(option, 'label'), value) }
+  })
+}
 
 export function asLanguage(value: unknown): Language {
   return value === 'zh' ? 'zh' : 'en'
@@ -62,7 +82,8 @@ function collect(fields: AnyField[], prefix: string, localized: boolean, group?:
     }
     if (!name || field.type === 'ui' || read(field.admin, 'hidden') || name.startsWith('_') || ['id', 'createdAt', 'updatedAt'].includes(name)) return []
     const isLocalized = Boolean('localized' in field && field.localized)
-    return isLocalized === localized ? [{ path: prefix + name, label: 'label' in field ? field.label : name, group, isReadOnly }] : []
+    const kind = kindOf(field.type)
+    return isLocalized === localized ? [{ path: prefix + name, label: 'label' in field ? field.label : name, group, isReadOnly, kind, ...(kind === 'select' && { options: optionsOf(field) }) }] : []
   })
 }
 
