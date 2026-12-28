@@ -148,3 +148,37 @@ fieldset.confirm {
 .reserved {
   visibility: hidden;
 }
+
+.shared ul {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.shared li {
+  overflow-wrap: anywhere;
+}
+
+.shared del {
+  opacity: 0.7;
+}
+
+/* Buttons of the publish window: 32px on a desktop, 44px on a narrow screen. A long label wraps inside the button. */
+.confirm button,
+:global(.confirmation-modal__controls) button {
+  min-height: 32px;
+  height: auto;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+@media (max-width: 767px) {
+  .confirm button,
+  :global(.confirmation-modal__controls) button {
+    min-height: 44px;
+  }
+
+  .choice input[type='checkbox'] {
+    min-width: 24px;
+    min-height: 24px;
+  }
+}
