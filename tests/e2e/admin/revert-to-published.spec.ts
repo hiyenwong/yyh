@@ -9,6 +9,9 @@ if (shots) mkdirSync(shots, { recursive: true })
 async function openAsEditor(page: Page, cms: { request: APIRequestContext }, path: string, ui: 'en' | 'zh') {
   await page.context().addCookies((await cms.request.storageState()).cookies)
   await page.goto(path)
+  // An edit page opened in English switches to the Chinese form once it has loaded. Acting before that rebuilds the page
+  // under the click, which sent the request of a slow revert twice on a loaded machine.
+  if (path.includes('locale=en')) await page.waitForURL(/locale=zh/)
   await page.getByLabel(/界面语言|Interface language/).selectOption(ui)
 }
 
