@@ -82,3 +82,22 @@ test('ICP link is centred, readable and shows hover and focus states', async ({ 
   await link.focus()
   await expect(link).toHaveCSS('outline-style', 'solid')
 })
+
+test.describe('touch tablet', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('keeps the ICP link clear of a pagination bar that wraps onto two rows', async ({ page }) => {
+    await page.goto('/en/works', { waitUntil: 'networkidle' })
+    const bar = page.getByRole('navigation', { name: 'Pagination' })
+    // The fixture has one page; repeat its button to get the seven items a long catalogue shows.
+    await bar.getByRole('link', { name: 'Page 1', exact: true }).evaluate((button) => {
+      for (let count = 1; count < 7; count += 1) button.after(button.cloneNode(true))
+    })
+    expect((await bar.boundingBox())!.height).toBeGreaterThan(80)
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const link = icpLinks(page)
+    const linkBox = (await link.boundingBox())!
+    expect(linkBox.y + linkBox.height).toBeLessThanOrEqual((await bar.boundingBox())!.y)
+    await link.click({ trial: true, position: { x: linkBox.width / 2, y: linkBox.height - 2 } })
+  })
+})

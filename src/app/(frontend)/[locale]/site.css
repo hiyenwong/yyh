@@ -31,4 +31,5 @@ a { color: inherit; }
 .archive:has([data-archive-page="error"], [data-archive-page="not-found"]) > .site-icp { display: none; }
 /* Works: the fixed pagination bar covers the page bottom, so the space reserved for it goes below the record. */
 .archive:has([data-archive-page="works"]) > .site-icp { padding-bottom: clamp(3.2rem, 3.65vw, 4.375rem); }
-@media (max-width: 760px) { .archive:has([data-archive-page="works"]) > .site-icp { padding-bottom: 5.25rem; } }
+/* Up to 900px the bar is, or on touch screens can wrap to, two rows (about 88px). */
+@media (max-width: 900px) { .archive:has([data-archive-page="works"]) > .site-icp { padding-bottom: 5.5rem; } }
