@@ -193,3 +193,53 @@ describe('an image that is only cropped', () => {
     expect(await visitorStatus(before.filename)).toBe(200)
   })
 })
+
+// Requests that only a direct call to the interface sends: every language in one request, and an ID that is no number.
+describe('an image saved for every language at once', () => {
+  const hashes = () => Object.fromEntries(files().map((name) => [name, createHash('sha256').update(readFileSync(join(directory(), name))).digest('hex')]))
+  const patch = async (id: string | number, data: unknown, replacement?: Awaited<ReturnType<typeof plate>>) => {
+    const url = new URL(`/api/media/${id}?locale=all`, origin)
+    const headers: Record<string, string> = { Origin: origin, Authorization: `JWT ${token}`, 'Accept-Language': 'zh' }
+    let body: BodyInit
+    if (replacement) {
+      const form = new FormData()
+      form.set('_payload', JSON.stringify(data))
+      form.set('file', new Blob([new Uint8Array(replacement.data)], { type: 'image/png' }), replacement.name)
+      body = form
+    } else {
+      headers['Content-Type'] = 'application/json'
+      body = JSON.stringify(data)
+    }
+    return PATCH(new Request(url, { method: 'PATCH', body, headers }), { params: Promise.resolve({ slug: ['media', String(id)] }) })
+  }
+  const refusedWithFile = async (id: string | number, data: unknown) => {
+    const before = await stored(id)
+    const hashesBefore = hashes()
+    const response = await patch(id, data, await plate(`all-${Math.random().toString(36).slice(2)}.png`, '#a33'))
+    expect(response.status).toBe(400)
+    expect(hashes()).toEqual(hashesBefore)
+    expect(filesOf(await stored(id))).toEqual(filesOf(before))
+    expect(await visitorStatus(before.filename)).toBe(200)
+  }
+
+  it('saves a change that leaves the alternative text out, for an image that only has Chinese', async () => {
+    const id = await seed('all-chinese-only.png', false)
+    const response = await patch(id, { credit: { zh: '新来源' } })
+    expect(response.status, await response.clone().text()).toBe(200)
+  })
+
+  it('keeps the old file when the Chinese alternative text is sent empty', async () => {
+    const id = await seed('all-cleared.png')
+    await refusedWithFile(id, { alt: { zh: '' } })
+  })
+
+  it('keeps the old file when a Chinese text is sent for an image that has no Chinese alternative text', async () => {
+    const created = await cms.create({ collection: 'media', locale: 'en', user: user as never, overrideAccess: false, data: { alt: 'Only English' } as never, file: await plate('all-english-only.png') })
+    await refusedWithFile(created.id, { caption: { zh: 'c' } })
+  })
+
+  it('answers an ID that is no number with a 400, as Payload does', async () => {
+    const response = await patch('abc', { credit: { zh: 'x' } })
+    expect(response.status).toBe(400)
+  })
+})

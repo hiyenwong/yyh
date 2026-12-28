@@ -99,3 +99,24 @@ describe('the home page that never had a Chinese text', () => {
     expect([await live(), await draft()]).toEqual([null, 'Z-draft'])
   })
 })
+
+describe('publishing both languages with the English baseline but without the English copy', () => {
+  const publicEn = async (id: number | string) => ((await cms.findByID({ collection: 'quotes', id, locale: 'en', ...visitor })) as unknown as { text: string | null }).text ?? null
+
+  it('does not publish an English draft someone else saved after the page was opened', async () => {
+    const id = (await cms.create({ collection: 'quotes', locale: 'zh', data: { text: 'Z1', _other_text: 'E1', _status: 'published' } as never })).id
+    await cms.update({ collection: 'quotes', id, locale: 'en', draft: true, data: { text: 'E2 from someone else' } as never })
+    const refused = await publish(id, { text: 'Z2', _orig_text: 'Z1', _base_text: 'E1' })
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409)
+    expect(refused.json.errors?.[0]?.message ?? '').toMatch(/English was changed by someone else/)
+    expect([await publicEn(id), await publicZh(id)]).toEqual(['E1', 'Z1'])
+  })
+
+  it('publishes when the English draft is the one the page was opened with', async () => {
+    const id = (await cms.create({ collection: 'quotes', locale: 'zh', data: { text: 'Z1', _other_text: 'E1', _status: 'published' } as never })).id
+    await cms.update({ collection: 'quotes', id, locale: 'en', draft: true, data: { text: 'E2 draft' } as never })
+    const published = await publish(id, { text: 'Z2', _orig_text: 'Z1', _base_text: 'E2 draft' })
+    expect(published.status, JSON.stringify(published.json)).toBe(200)
+    expect([await publicEn(id), await publicZh(id)]).toEqual(['E2 draft', 'Z2'])
+  })
+})
