@@ -48,7 +48,7 @@ export const HomePage: GlobalConfig = {
   },
   endpoints: [restoreHomeAsDraft, discardGlobalDraft('homePage')],
   admin: {
-    components: { elements: { PublishButton: '/components/admin/PublishMenu#PublishMenu', UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'], Status: '/components/admin/RevertToPublished#RevertToPublished' } },
+    components: { elements: { PublishButton: '/components/admin/PublishMenu#PublishMenu', UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/NarrowPreview#NarrowPreview'], Status: '/components/admin/RevertToPublished#RevertToPublished' } },
     preview: (_, { locale, req }) => homePreviewLink(locale, req),
     livePreview: {
       url: ({ locale, req }) => homePreviewLink(locale.code, req),

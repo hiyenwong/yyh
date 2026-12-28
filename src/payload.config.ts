@@ -42,7 +42,7 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     components: {
-      actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage'],
+      actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage', '/components/admin/NarrowBar#NarrowBar'],
       afterDashboard: ['/components/admin/SiteVersion#SiteVersion'],
       beforeLogin: ['/components/admin/AdminLanguage#AdminLanguage'],
     },

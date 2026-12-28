@@ -40,8 +40,10 @@ import { PublishMenu as PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505 } from '../
 import { RevertToPublished as RevertToPublished_63cb1cc18249b09dfec7971044c30024 } from '../../../components/admin/RevertToPublished'
 import { HomeSection as HomeSection_5c066b59bcbcb7b4b53837c8a3842195 } from '../../../components/admin/HomeSection'
 import { HomeSelection as HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2 } from '../../../components/admin/HomeSelection'
+import { NarrowPreview as NarrowPreview_47bbcefae4dd71ff8a44104c091c4286 } from '../../../components/admin/NarrowPreview'
 import { ViewWebsite as ViewWebsite_699597766d4d8137964caafe87585841 } from '../../../components/admin/ViewWebsite'
 import { AdminLanguage as AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b } from '../../../components/admin/AdminLanguage'
+import { NarrowBar as NarrowBar_63b4a34aa865056f85099f81f67073e7 } from '../../../components/admin/NarrowBar'
 import { SiteVersion as SiteVersion_2b0a60bca8eccdc6aa2103c4c482bf26 } from '../../../components/admin/SiteVersion'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
@@ -89,8 +91,10 @@ export const importMap = {
   "/components/admin/RevertToPublished#RevertToPublished": RevertToPublished_63cb1cc18249b09dfec7971044c30024,
   "/components/admin/HomeSection#HomeSection": HomeSection_5c066b59bcbcb7b4b53837c8a3842195,
   "/components/admin/HomeSelection#HomeSelection": HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2,
+  "/components/admin/NarrowPreview#NarrowPreview": NarrowPreview_47bbcefae4dd71ff8a44104c091c4286,
   "/components/admin/ViewWebsite#ViewWebsite": ViewWebsite_699597766d4d8137964caafe87585841,
   "/components/admin/AdminLanguage#AdminLanguage": AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b,
+  "/components/admin/NarrowBar#NarrowBar": NarrowBar_63b4a34aa865056f85099f81f67073e7,
   "/components/admin/SiteVersion#SiteVersion": SiteVersion_2b0a60bca8eccdc6aa2103c4c482bf26,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

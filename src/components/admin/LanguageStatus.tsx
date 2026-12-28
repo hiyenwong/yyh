@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { adminMessage } from '../../i18n/admin'
 import { pairName } from '../../fields/pair-name'
 import { otherLanguage, type Language, type LanguageStatus as Status } from '../../lib/content/languages'
+import { scrollToField } from './narrow-bar'
 import styles from './language-status.module.css'
 import { useLanguageStatus } from './useLanguageStatus'
 
@@ -60,7 +61,7 @@ export function LanguageStatus() {
 
   // The marker tells where in the page this component sits, so that it finds the form it belongs to.
   const anchor = <span ref={marker} hidden />
-  if (hasFailed) return <>{anchor}<p className={styles.review}>{adminMessage(ui, 'The language status could not be loaded. Reload the page.', '无法读取两种语言的状态，请刷新页面。')}</p></>
+  if (hasFailed) return <>{anchor}<p className={`${styles.review} yyh-review`}>{adminMessage(ui, 'The language status could not be loaded. Reload the page.', '无法读取两种语言的状态，请刷新页面。')}</p></>
   if (!status) return anchor
 
   const confirmTranslation = async () => {
@@ -88,11 +89,10 @@ export function LanguageStatus() {
     const byId = (name: string) => form?.querySelector<HTMLElement>(`#${CSS.escape(name)}`)
     const target = (language === 'en' && byId(id(copy))) || byId(id(path)) || side
     if (!target) return
-    target.scrollIntoView({ block: 'center' })
     // A field of pictures has no text input: its first usable button takes the focus.
     const usable = 'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), [contenteditable="true"], button:not([disabled])'
     const input = target.matches('input, textarea, [contenteditable]') ? target : target.querySelector<HTMLElement>(usable)
-    ;(input ?? target).focus()
+    scrollToField(target, input)
   }
 
   const bar = <div className={styles.status} role="group" aria-label={adminMessage(ui, 'Language status', '语言状态')}>
@@ -110,7 +110,7 @@ export function LanguageStatus() {
             {adminMessage(ui, label.en, label.zh)}
           </button>)}
         </p>}
-        {language === translation && status.needsReview && <p className={styles.review}>
+        {language === translation && status.needsReview && <p className={`${styles.review} yyh-review`}>
           {adminMessage(ui, `${translationName} needs review: the original has changed.`, `${translationName}待复核：原文已修改。`)}{' '}
           <button type="button" onClick={confirmTranslation} disabled={isConfirming}>{adminMessage(ui, 'Translation is still valid', '译文仍有效')}</button>
         </p>}

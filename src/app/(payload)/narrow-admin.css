@@ -1,0 +1,322 @@
+/* The admin on a phone (HIY-15 D1–D4). Class names are Payload 3.94.2's; the .yyh-* ones are ours.
+   Payload's own rules sit in a cascade layer, so these win without raising their specificity.
+   NarrowBar.tsx measures the sticky area and sets --bar-top, --bar-height and --jump-offset. */
+
+/* 768 to 1024px: a page with no status row still gets the height the sticky offset assumes. */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .doc-controls__content {
+    min-height: calc(var(--base) * 2.8);
+  }
+}
+
+@media (max-width: 767px) {
+  .doc-controls.gutter,
+  .doc-controls__wrapper,
+  .doc-controls__controls {
+    display: contents;
+  }
+
+  .doc-controls__divider {
+    display: none;
+  }
+
+  /* Payload's blur layer hangs on .doc-controls; without a box of its own it would cover the page. */
+  .doc-controls::before,
+  .doc-controls::after,
+  .doc-controls__controls::after {
+    content: none;
+  }
+
+  /* One wrapping row, whether or not the page has a menu button. */
+  .doc-controls__controls-wrapper {
+    position: sticky;
+    top: var(--bar-top, 0px);
+    z-index: 5;
+    transform: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    height: auto;
+    padding: 8px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--theme-elevation-100);
+    background: var(--theme-bg);
+  }
+
+  /* A full row each: a message, the two previews. */
+  .doc-controls__controls > :is(.yyh-previews, .yyh-immediate, .yyh-review) {
+    flex: 0 0 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .yyh-previews {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .yyh-preview {
+    flex: 1 1 calc(50% - 4px);
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding-block: 0;
+    white-space: nowrap;
+  }
+
+  /* Home page: the preview switch and the new-window link come first, then a line break. */
+  .live-preview-toggler,
+  .preview-btn {
+    order: -2;
+    width: 44px;
+    height: 44px;
+    box-sizing: border-box;
+  }
+
+  .live-preview-toggler {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    padding-inline: 12px;
+    border: 1px solid var(--theme-elevation-300);
+    border-radius: var(--style-radius-s);
+  }
+
+  .live-preview-toggler .icon {
+    position: static;
+    transform: none;
+    flex: none;
+  }
+
+  /* The words come from NarrowPreview, in the language of the interface: "Preview" or "Back to edit". */
+  .live-preview-toggler::after {
+    content: attr(data-yyh-label);
+    font-size: 14px;
+    color: var(--theme-text);
+  }
+
+  .doc-controls__controls:has(> .live-preview-toggler, > .preview-btn)::before {
+    content: '';
+    order: -1;
+    flex: 0 0 100%;
+    height: 0;
+    margin-top: -8px;
+  }
+
+  /* Actions. */
+  .doc-controls__controls > .form-submit,
+  #take-over {
+    flex: 1 1 auto;
+    margin: 0;
+  }
+
+  .doc-controls__controls .btn {
+    min-height: 44px;
+    margin: 0;
+  }
+
+  .doc-controls__controls .form-submit > .btn:not(.btn--withPopup) {
+    width: 100%;
+  }
+
+  .doc-controls__controls .btn--withPopup {
+    display: flex;
+    margin: 0;
+  }
+
+  .doc-controls__controls .btn--withPopup > .btn {
+    flex: 1;
+  }
+
+  .doc-controls__controls .btn--withPopup .popup-button {
+    min-width: 44px;
+    height: 100%;
+  }
+
+  .doc-controls__popup {
+    flex: none;
+  }
+
+  /* English words are longer: below 372px the draft button takes a row, and the publish button and the menu share the next.
+     Chinese fits on one row down to 320px, so the rule is not for it. */
+  @media (max-width: 371px) {
+    html[lang='en'] .doc-controls__controls > .form-submit:has(> .btn--withPopup) {
+      flex-basis: calc(100% - 52px);
+    }
+  }
+
+  .doc-controls__dots {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+
+  /* Keyboard focus in a row that has scrolled away brings that row back. */
+  .doc-controls__controls-wrapper:has(:is(.yyh-preview, .live-preview-toggler, .preview-btn):focus-visible) {
+    top: 0;
+  }
+
+  /* Too little room left: the note and the actions scroll with the page, together. */
+  form[data-bar-flow] .doc-controls__controls-wrapper {
+    position: static;
+  }
+
+  .live-preview-window {
+    top: var(--bar-height, 0px);
+    height: calc(100vh - var(--bar-height, 0px));
+  }
+
+  html,
+  .drawer__content-children {
+    scroll-padding-top: var(--jump-offset, 0px);
+  }
+
+  /* The language status sits under the actions and scrolls away with the page. */
+  [data-language-status-host] {
+    position: static;
+  }
+
+  [data-language-status-host] .yyh-review button {
+    display: block;
+    min-height: 44px;
+    margin-top: 4px;
+  }
+
+  /* D2: the header on two lines. The controls come first, the breadcrumbs under them. */
+  .app-header {
+    height: auto;
+  }
+
+  .app-header__wrapper {
+    position: relative;
+    align-items: flex-start;
+  }
+
+  .app-header__mobile-nav-toggler {
+    position: absolute;
+    left: 0;
+    top: calc((var(--app-header-height) - 24px) / 2);
+  }
+
+  .app-header__controls-wrapper {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  /* Leaves room for the menu button on the left and the account on the right. */
+  .app-header__actions-wrapper {
+    max-width: calc(100% - 68px);
+    margin-right: 8px;
+    min-height: var(--app-header-height);
+  }
+
+  .app-header__actions {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .app-header__last-action {
+    margin-right: 0;
+  }
+
+  .app-header__gradient-placeholder,
+  .step-nav::after {
+    display: none;
+  }
+
+  .app-header__view-website {
+    white-space: nowrap;
+  }
+
+  .app-header__step-nav-wrapper {
+    order: 1;
+    flex: 0 0 100%;
+    padding-block: 4px 8px;
+  }
+
+  .step-nav {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .step-nav > * {
+    flex: none;
+  }
+
+  .step-nav > .step-nav__last {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* D3: the preview toolbar of the home page. Language, then the device and the new window, then the unsaved note. */
+  .live-preview-toolbar {
+    height: auto;
+    padding: 8px 16px;
+  }
+
+  .live-preview-toolbar-controls {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .live-preview-toolbar-controls__device-size,
+  .live-preview-toolbar-controls__zoom {
+    display: none;
+  }
+
+  #yyh-preview-language {
+    order: -1;
+    flex: 0 0 100%;
+  }
+
+  #yyh-preview-language > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  #yyh-preview-language button {
+    min-height: 44px;
+  }
+
+  #yyh-preview-language [role='status'] {
+    grid-column: 1 / -1;
+  }
+
+  .live-preview-toolbar-controls__breakpoint {
+    flex: 1;
+    height: auto;
+  }
+
+  .live-preview-toolbar-controls__breakpoint .popup-button {
+    min-height: 44px;
+  }
+
+  .live-preview-toolbar-controls__external {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* The tabs scroll sideways; a shade shows there is more. */
+  .tabs-field__tabs-wrap {
+    background:
+      linear-gradient(to left, var(--theme-bg) 30%, transparent) right / 40px 100% no-repeat local,
+      linear-gradient(to left, rgb(0 0 0 / 0.22), transparent) right / 16px 100% no-repeat scroll;
+  }
+
+  .tabs-field__tab-button {
+    min-height: 44px;
+    align-items: flex-end;
+    scroll-margin-inline: 16px;
+  }
+}

@@ -11,8 +11,8 @@ export function PreviewLanguages() {
   const { i18n } = useTranslation()
   if (!previewURL) return null
   const ui = i18n.language
-  return <span className={styles.previews}>
-    {(['zh', 'en'] as const).map((language) => <a key={language} id={`preview-${language}`} className={styles.preview} href={previewInLanguage(previewURL, language)} target="_blank" rel="noreferrer">
+  return <span className={`${styles.previews} yyh-previews`}>
+    {(['zh', 'en'] as const).map((language) => <a key={language} id={`preview-${language}`} className={`${styles.preview} yyh-preview`} href={previewInLanguage(previewURL, language)} target="_blank" rel="noreferrer">
       {language === 'zh' ? adminMessage(ui, 'Preview Chinese', '预览中文') : adminMessage(ui, 'Preview English', '预览英文')}
     </a>)}
   </span>
