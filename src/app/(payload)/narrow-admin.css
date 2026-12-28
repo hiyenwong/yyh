@@ -151,6 +151,25 @@
     }
   }
 
+  /* Items of the menus are pressed with a thumb: at least 36px tall. */
+  .popup__content .popup-button-list__button,
+  .popup__content .popup-button-list__button .btn {
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+  }
+
+  /* The status row breaks lines, so "Revert to published" is not pushed out of the screen at a large text size. */
+  .status__value-wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .status__action {
+    white-space: normal;
+    text-align: start;
+  }
+
   .doc-controls__dots {
     width: 44px;
     height: 44px;
