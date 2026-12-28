@@ -201,3 +201,24 @@ test('a bulk take-down of a filtered list does not take down what the list does 
   expect((await request.get(`/api/articles/${englishOnly}?locale=en`)).status()).toBe(200)
   expect((await request.get(`/api/articles/${shown}?locale=zh`)).status()).toBe(404)
 })
+
+// The menu of the publish button names both languages, in the language of the interface, so English can be published alone.
+for (const [ui, entries] of [['en', ['Publish in 简体中文', 'Publish in English']], ['zh', ['发布到简体中文', '发布到英文']]] as const) {
+  test(`publishes one language of a quote from the menu of the publish button (${ui})`, async ({ cms, page, baseURL, request }) => {
+    page.setDefaultTimeout(10_000)
+    await signIn(page)
+    await page.context().addCookies([{ name: 'payload-lng', value: ui, url: String(baseURL) }])
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    const id = await cms.create('quotes', { text: 'Menu English', _status: 'draft' }, '?locale=en&draft=true')
+    await cms.update(`/api/quotes/${id}?locale=zh&draft=true`, { text: '菜单中文' })
+    await page.goto(`/admin/collections/quotes/${id}?locale=zh`)
+    await page.waitForLoadState('networkidle')
+    await page.locator('#action-save-popup, .form-submit .popup-button').first().click()
+    const items = page.locator('#publish-zh, #publish-en')
+    await expect(items).toHaveText([...entries])
+    await page.locator('#publish-en').click()
+    await expect.poll(async () => (await request.get(`/api/quotes/${id}?locale=en&fallback-locale=null`)).status()).toBe(200)
+    // The Chinese draft stays unpublished.
+    expect((await (await request.get(`/api/quotes/${id}?locale=zh&fallback-locale=null`)).json()).text ?? null).toBeNull()
+  })
+}
