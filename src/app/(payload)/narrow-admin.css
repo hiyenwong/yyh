@@ -2,6 +2,12 @@
    Payload's own rules sit in a cascade layer, so these win without raising their specificity.
    NarrowBar.tsx measures the sticky area and sets --bar-top, --bar-height and --jump-offset. */
 
+/* A page opened in English is replaced by the Chinese one. Until then its form is hidden, so nothing typed
+   into it is taken for Chinese. It keeps its place, so nothing moves when it appears. */
+form:has([data-language-switching]) {
+  visibility: hidden;
+}
+
 /* 768 to 1024px: a page with no status row still gets the height the sticky offset assumes. */
 @media (min-width: 768px) and (max-width: 1024px) {
   .doc-controls__content {

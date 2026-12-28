@@ -24,5 +24,7 @@ export function LanguagePair() {
     next.set('locale', 'zh')
     router.replace(`${pathname}?${next}`)
   }, [locale, pathname, router, search])
-  return <span className={styles.layout} hidden />
+  // While the page is still in English the form holds English text that would be taken for Chinese, so the form
+// stays hidden (narrow-admin.css) until the Chinese page has replaced it. Its layout is kept, and nothing is said.
+  return <span className={styles.layout} data-language-switching={locale === 'zh' ? undefined : ''} hidden />
 }
