@@ -7,6 +7,8 @@ import { blockDirectRestore, keepHomePublished, restoreHomeAsDraft } from './hom
 import { homeLimits, homeWorkFields, homeWorkGroups, type HomeListField, type HomeWorkGroup } from '../lib/content/home'
 import { homePreviewLink } from '../lib/content/preview'
 import { checkPairedLanguage, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage } from '../fields/language-pair'
+import { publishOneLanguage } from '../lib/payload/publish-one-language'
+import { discardGlobalDraft } from '../lib/payload/discard-draft'
 
 type HomeSection = 'hero' | 'works' | 'exhibitions' | 'literature' | 'studio'
 
@@ -32,19 +34,21 @@ function works(group: HomeWorkGroup): Field {
   }
 }
 
+const oneLanguage = publishOneLanguage({ global: 'homePage' })
+
 export const HomePage: GlobalConfig = {
   slug: 'homePage',
   label: adminLabel('Home Page', '首页设置'),
   access: { read: readPublished, readVersions: isAuthenticated, update: isAuthenticated },
   versions: { drafts: { validate: true }, max: 50 },
   hooks: {
-    beforeOperation: [blockDirectRestore, rememberPair],
+    beforeOperation: [blockDirectRestore, rememberPair, oneLanguage.beforeOperation],
     beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), keepHomePublished],
-    afterChange: [savePairedLanguage('shared-status')],
+    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status')],
   },
-  endpoints: [restoreHomeAsDraft],
+  endpoints: [restoreHomeAsDraft, discardGlobalDraft('homePage')],
   admin: {
-    components: { elements: { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'] } },
+    components: { elements: { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'], Status: '/components/admin/RevertToPublished#RevertToPublished' } },
     preview: (_, { locale, req }) => homePreviewLink(locale, req),
     livePreview: {
       url: ({ locale, req }) => homePreviewLink(locale.code, req),

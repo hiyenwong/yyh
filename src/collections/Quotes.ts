@@ -1,10 +1,12 @@
-import type { CollectionBeforeChangeHook, CollectionConfig, TextFieldSingleValidation } from 'payload'
+import type { CollectionBeforeChangeHook, CollectionConfig, CollectionSlug, PayloadRequest, TextFieldSingleValidation } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
 import { limitVisitorQueries } from '../access/visitorQueries'
 import { checkPairedLanguage, languagePairs, pairName, rememberPair, refusePairedPublication, savePairedLanguage } from '../fields/language-pair'
 import { failField, findSavedLocales, readPublished } from '../fields/publishing'
 import { adminLabel, adminMessage } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
+import { keptPublicValue, publicBeforeOf, publishOneLanguage } from '../lib/payload/publish-one-language'
+import { blockNativeRestore, discardCollectionDraft, restoreCollectionVersionAsDraft } from '../lib/payload/discard-draft'
 
 const validateSourceUrl: TextFieldSingleValidation = (value, { req }) => {
   if (!value) return true
@@ -15,9 +17,29 @@ const validateSourceUrl: TextFieldSingleValidation = (value, { req }) => {
 
 const isFilled = (value: unknown): boolean => typeof value === 'string' && Boolean(value.trim())
 
+const failEmptyText = (req: PayloadRequest): never => failField(req, 'text', adminMessage(req.i18n.language,
+  'Enter the quote in at least one language before publishing.',
+  '发布前请至少填写一种语言的引文。',
+))
+
+async function savedText(req: PayloadRequest, slug: string, id: number, language: string): Promise<unknown> {
+  const saved = await findSavedLocales(req, slug as CollectionSlug, id)
+  const value: unknown = saved && 'text' in saved ? saved.text : undefined
+  return typeof value === 'object' && value !== null ? Reflect.get(value, language) : undefined
+}
+
 // A quote needs text in one language. The edit page submits both, so a submitted text replaces the saved one.
 const requireQuoteText: CollectionBeforeChangeHook = async ({ collection, data, originalDoc, req }) => {
   if (data._status !== 'published') return data
+  const only = publicBeforeOf(req)
+  if (only) {
+    // Publishing one language makes public that language's text and the other language's text that is public now.
+    const kept = keptPublicValue(only, 'text')
+    const own = req.locale === only.language && data.text !== undefined ? data.text
+      : await savedText(req, collection.slug, only.id as number, only.language)
+    if (!isFilled(own) && !isFilled(kept)) failEmptyText(req)
+    return data
+  }
   const editing = req.locale ?? 'en'
   const other = editing === 'zh' ? 'en' : 'zh'
   if (isFilled(data.text) || isFilled(data[pairName('text')])) return data
@@ -32,29 +54,33 @@ const requireQuoteText: CollectionBeforeChangeHook = async ({ collection, data, 
     const value: unknown = typeof saved === 'object' && saved !== null ? Reflect.get(saved, locale) : undefined
     return isFilled(value)
   })
-  if (!hasText) failField(req, 'text', adminMessage(req.i18n.language,
-    'Enter the quote in at least one language before publishing.',
-    '发布前请至少填写一种语言的引文。',
-  ))
+  if (!hasText) failEmptyText(req)
   return data
 }
+
+const oneLanguage = publishOneLanguage({ collection: 'quotes' }, ['text', 'author'])
 
 export const Quotes: CollectionConfig = {
   slug: 'quotes',
   labels: { singular: adminLabel('Quote', '金句'), plural: adminLabel('Quotes', '金句') },
   admin: {
     useAsTitle: 'text', listSearchableFields: ['text', 'text.en'], defaultColumns: ['text', '_other_text', 'author', 'sourceArticle', '_status'],
-    components: { beforeList: ['/components/admin/ListLanguage#ListLanguage'], edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'] } },
+    components: {
+      beforeList: ['/components/admin/ListLanguage#ListLanguage'],
+      edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'], Status: '/components/admin/RevertToPublished#RevertToPublished' },
+    },
   },
   versions: { drafts: true, maxPerDoc: 50 },
   access: {
     read: readPublished, readVersions: isAuthenticated,
     create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
   },
+  endpoints: [discardCollectionDraft('quotes'), restoreCollectionVersionAsDraft('quotes')],
   hooks: {
-    beforeOperation: [limitVisitorQueries, rememberPair],
+    beforeOperation: [limitVisitorQueries, blockNativeRestore, rememberPair, oneLanguage.beforeOperation],
     beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), requireQuoteText],
-    afterChange: [savePairedLanguage('shared-status')],
+    // The public record is put right first, so a later failure cannot leave the other language's draft public.
+    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status')],
     beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
   },
   fields: languagePairs([
