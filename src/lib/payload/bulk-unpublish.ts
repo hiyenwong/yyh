@@ -106,7 +106,8 @@ export function bulkUnpublish(slug: CollectionSlug): Endpoint {
         }
         if (failure) {
           payload.logger.error({ err: failure, collection: slug, id, msg: 'Could not bulk unpublish document.' })
-          errors.push({ id, message: 'Something went wrong.', isPublic: false })
+          const publicError = failure instanceof APIError && failure.isPublic === true ? failure : null
+          errors.push({ id, message: publicError ? publicError.message : 'Something went wrong.', isPublic: publicError !== null })
         } else if (updated) docs.push(updated)
       }
       const total = docs.length + errors.length

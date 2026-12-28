@@ -1,5 +1,11 @@
 # HIY-74 原生批量下线
 
+## PR #13 复审修正：公开错误原因
+
+逐条失败仅在错误是 Payload APIError 且 isPublic 严格为 true 时，返回原始 message 和 isPublic:true（编辑锁、无权限、校验等）。其他失败，包括数据库/存储、补存、仍然公开检查和只有同名 isPublic 属性的普通 Error，继续返回 Something went wrong. 和 isPublic:false；详细原因仍只写服务器日志。
+
+Node 24.22.3 下，锁定、无权限及校验原文断言在修改前 3 条失败，修改后通过。相关批量下线及 HIY-75 还原集成回归共 65 条通过；逐 SQL 写入单次/持续故障注入另外断言响应不含 Failed query、SQL 或注入细节，内部错误及非公开 APIError 均维持通用提示。本轮不提前进行完整后台 E2E、混合锁定浏览器验收或提交 QA；这些由 QA 在差异复审通过后执行。
+
 基于 `origin/main` d0fcd7c（包含 HIY-75 的 6a60f7b），独立分支 `hiy-74-native-bulk-unpublish`。本次只改金句及五个双语集合的 PATCH `/`；保留原生按钮、确认窗口、文案、docs/errors/message 契约，不改 PR #5。
 
 ## 批准方案

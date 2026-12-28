@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, afterEach, expect, it, vi } from 'vitest'
 import type { Payload, Where } from 'payload'
+import { APIError, Forbidden, ValidationError } from 'payload'
 import sharp from 'sharp'
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { GET, PATCH } from '../../../src/app/(payload)/api/[...slug]/route'
@@ -115,7 +116,7 @@ it('leaves another editor lock, record and versions intact while continuing othe
   const result = await down({ id: { in: [blocked, good] } })
   expect(result.status).toBe(400)
   expect(result.json.docs.map((d: { id: number }) => d.id)).toEqual([good])
-  expect(result.json.errors).toMatchObject([{ id: blocked, message: 'Something went wrong.' }])
+  expect(result.json.errors).toEqual([{ id: blocked, message: `Document with ID ${blocked} is currently locked by another user and cannot be updated.`, isPublic: true }])
   expect(await latest(blocked)).toEqual(before.doc)
   expect(await versions()).toEqual(before.versions)
   expect((await cms.findByID({ collection: 'payload-locked-documents', id: lock.id })).id).toBe(lock.id)
@@ -171,6 +172,7 @@ it('does not claim success when native update resolves but the public record sta
   expect(result.status).toBe(400)
   expect(result.json.docs).toEqual([])
   expect(result.json.errors).toHaveLength(1)
+  expect(result.json.errors).toEqual([{ id, message: 'Something went wrong.', isPublic: false }])
 })
 it('checks update access before creating a safety version', async () => {
   const id = await quote()
@@ -178,8 +180,30 @@ it('checks update access before creating a safety version', async () => {
   const create = vi.spyOn(cms.db, 'createVersion')
   const result = await down({ id: { equals: id } })
   expect(result.status).toBe(400)
+  expect(result.json.errors).toEqual([{ id, message: new Forbidden().message, isPublic: true }])
   expect(create).not.toHaveBeenCalled()
   expect((await api('GET', `/quotes/${id}`, undefined, false)).status).toBe(200)
+})
+
+it('returns the original public validation message', async () => {
+  const id = await quote()
+  const error = new ValidationError({ errors: [{ path: 'text', message: 'Invalid quote' }] })
+  vi.spyOn(cms, 'update').mockRejectedValueOnce(error)
+  const result = await down({ id: { equals: id } })
+  expect(result.status).toBe(400)
+  expect(result.json.errors).toEqual([{ id, message: error.message, isPublic: true }])
+})
+
+it.each([
+  new APIError('Failed query: UPDATE quotes SET text = private', 500, null, false),
+  Object.assign(new Error('Storage failure with private details'), { isPublic: true }),
+])('keeps internal update failures generic: $name', async (error) => {
+  const id = await quote()
+  vi.spyOn(cms, 'update').mockRejectedValueOnce(error)
+  const result = await down({ id: { equals: id } })
+  expect(result.status).toBe(400)
+  expect(result.json.errors).toEqual([{ id, message: 'Something went wrong.', isPublic: false }])
+  expect(JSON.stringify(result.json)).not.toContain(error.message)
 })
 
 const bilingual = ['artworks', 'articles', 'exhibitions', 'publications', 'biographyEvents'] as const
@@ -271,6 +295,8 @@ it.each(['quotes', 'articles'] as const)('%s survives every single and persisten
     const result = await down({ id: { equals: record.id } }, slug)
     armed = false
     observedID = undefined
+    expect(JSON.stringify(result.json)).not.toMatch(/Failed query|\b(?:insert into|update .* set|delete from)\b|HIY74 injected/i)
+    for (const error of result.json.errors) expect(error).toMatchObject({ message: 'Something went wrong.', isPublic: false })
     expect(leaked, `visitor after each SQL write ${persistent} ${failAt}`).toBe(false)
     const history = await record.versions()
     // Compare full content, separating publication state and timestamps.
