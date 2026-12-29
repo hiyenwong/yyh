@@ -17,8 +17,8 @@ afterAll(async () => { await cms?.destroy() })
 
 // The edit form submits the Chinese text as the document and the English text as "otherLanguage".
 const richText = (text: string) => ({
-  root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [
-    { type: 'paragraph', version: 1, direction: null, format: '', indent: 0, textFormat: 0, textStyle: '', children: [
+  root: { type: 'root', version: 1, direction: null, format: '' as const, indent: 0, children: [
+    { type: 'paragraph', version: 1, direction: null, format: '' as const, indent: 0, textFormat: 0, textStyle: '', children: [
       { type: 'text', version: 1, detail: 0, format: 0, mode: 'normal', style: '', text },
     ] },
   ] },
