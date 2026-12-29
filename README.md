@@ -116,7 +116,8 @@ Owner: the repository owner (the human operating the production server).
    and confirm the deploy user can `git fetch origin` with the deploy key.
 2. Merge a commit that contains the new deploy chain and push to `main` (or
    trigger **Run workflow** on the commit). The workflow fetches the pushed
-   SHA, extracts its deploy script, and runs `./.deploy-next.sh --ref <SHA>`,
+   SHA, extracts its deploy script to `scripts/.deploy-next.sh` (untracked,
+   next to the real one), and runs `./scripts/.deploy-next.sh --ref <SHA>`,
    which detaches the checkout at that SHA.
 3. Verify: `cat data/deployed-sha` on the server prints the deployed SHA and
    `/api/health` returns 200 with `{"status":"ok","database":"ok"}`.

@@ -97,11 +97,12 @@ jobs:
           # Bootstrap: run the deploy script extracted from the exact SHA under
           # deployment, so a server checkout that still has an older deploy.sh
           # (which does not know --ref) can deploy any newer commit. The
-          # extracted copy is untracked and removed afterwards.
+          # extracted copy lives at scripts/.deploy-next.sh (untracked, so the
+          # clean-tree check passes) and is removed afterwards.
           ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
             "set -e; cd '$DEPLOY_PATH' \
               && git fetch origin \
-              && git show '$DEPLOY_SHA:scripts/deploy.sh' > .deploy-next.sh \
-              && chmod +x .deploy-next.sh \
-              && trap 'rm -f .deploy-next.sh' EXIT \
-              && ./.deploy-next.sh --ref '$DEPLOY_SHA'"
+              && git show '$DEPLOY_SHA:scripts/deploy.sh' > scripts/.deploy-next.sh \
+              && chmod +x scripts/.deploy-next.sh \
+              && trap 'rm -f scripts/.deploy-next.sh' EXIT \
+              && ./scripts/.deploy-next.sh --ref '$DEPLOY_SHA'"
