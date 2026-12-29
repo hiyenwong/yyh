@@ -103,14 +103,16 @@ function sharedBaselineField(name: string): Field {
 export type LanguagePairsOptions = { trackShared?: boolean }
 
 // Replaces each localized text field by a pair: the field in Chinese and a copy for English next to it.
-// Fields inside groups, rows, tabs and collapsibles are paired too. When trackShared is enabled, each
-// stored non-localized field also gets a hidden virtual baseline so stale forms cannot overwrite or leak it.
+// Fields inside groups, rows, tabs and collapsibles are paired too. A retired field (its input replaced
+// by NoField, see fields/retired.ts) is not paired: the form shows nothing of it in either language.
+// When trackShared is enabled, each stored non-localized field also gets a hidden virtual baseline so
+// stale forms cannot overwrite or leak it.
 export function languagePairs(fields: Field[], options?: LanguagePairsOptions): Field[] {
   return fields.flatMap((field): Field[] => {
     if (field.type === 'tabs') return [{ ...field, tabs: field.tabs.map((tab) => ({ ...tab, fields: languagePairs(tab.fields, options) })) }]
     if (field.type === 'group' || field.type === 'collapsible') return [{ ...field, fields: languagePairs(field.fields, options) } as Field]
     if (field.type === 'row' && !String(field.admin?.className ?? '').includes('language-pair')) return [{ ...field, fields: languagePairs(field.fields, options) }]
-    if (!isPaired(field)) return options?.trackShared && isTrackableShared(field) ? [field, sharedBaselineField(field.name)] : [field]
+    if (!isPaired(field) || isRetiredField(field)) return options?.trackShared && isTrackableShared(field) ? [field, sharedBaselineField(field.name)] : [field]
     const left = { ...field, label: suffixed(field.label as Label, field.name, 'Chinese', '中文') } as Field
     const right = {
       ...field, name: pairName(field.name), label: suffixed(field.label as Label, field.name, 'English', '英文'),

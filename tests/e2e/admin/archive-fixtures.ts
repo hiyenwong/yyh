@@ -48,12 +48,12 @@ export const test = base.extend<{ cms: {
           }))
         },
         async publish(collection, data, titleZh, extraZh = {}) {
-          // An article needs text in each language before it can be published.
+          // An article needs a body in each language before it can be published (A16).
           const isArticle = collection === 'articles'
           const isExhibition = collection === 'exhibitions'
-          const id = await create(collection, { ...(isArticle && { summary: 'Excerpt.' }), ...(isExhibition && { body: plainTextBody(['Preface.']) }), ...data }, '?draft=true&locale=en')
+          const id = await create(collection, { ...(isArticle && { body: textBody('Body.') }), ...(isExhibition && { body: plainTextBody(['Preface.']) }), ...data }, '?draft=true&locale=en')
           const path = `/api/${collection}/${id}`
-          await update(`${path}?draft=true&locale=zh`, { title: titleZh, ...(isArticle && { summary: '摘录。' }), ...(isExhibition && { body: plainTextBody(['展览前言。']) }), ...extraZh })
+          await update(`${path}?draft=true&locale=zh`, { title: titleZh, ...(isArticle && { body: textBody('正文。') }), ...(isExhibition && { body: plainTextBody(['展览前言。']) }), ...extraZh })
           await update(`${path}?locale=en&publishAllLocales=true`, { _status: 'published' })
           return id
         },
@@ -61,5 +61,16 @@ export const test = base.extend<{ cms: {
     } finally {
       await request.dispose()
     }
+  },
+})
+
+// A one-paragraph rich text body for API fixtures.
+export const textBody = (text: string) => ({
+  root: {
+    type: 'root', version: 1, direction: null, format: '', indent: 0,
+    children: [{
+      type: 'paragraph', version: 1, direction: null, format: '', indent: 0,
+      children: [{ type: 'text', version: 1, text, detail: 0, format: 0, mode: 'normal', style: '' }],
+    }],
   },
 })
