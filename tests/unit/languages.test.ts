@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import type { Field } from 'payload'
 import { isBlank, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath } from '../../src/lib/content/languages'
 import { pageMetadata } from '../../src/lib/content/metadata'
+import { bilingual } from './mode'
 
 const fields: Field[] = [
   { name: 'title', type: 'text', localized: true },
@@ -27,7 +28,7 @@ it('compares saved and submitted values by meaning and writes without changing t
   expect(original).toEqual({ seo: { title: 'a' } })
 })
 
-it('lists only published languages for search engines', () => {
+it.runIf(bilingual)('lists only published languages for search engines', () => {
   expect(Object.keys(pageMetadata('zh', '/works/a', 'A', undefined, undefined, ['zh']).alternates?.languages ?? {})).toEqual(['zh-Hans'])
   expect(Object.keys(pageMetadata('en', '/works', 'A').alternates?.languages ?? {})).toEqual(['en', 'zh-Hans'])
 })

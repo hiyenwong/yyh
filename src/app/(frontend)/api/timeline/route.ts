@@ -1,11 +1,12 @@
 import { getArchive } from '../../../../lib/content/archive'
 import { paramsFromUrl, timelineEntries } from '../../../../lib/content/queries'
+import { isPublicLocale } from '../../../../i18n/public-locales'
 import { entryHref } from '../../../../lib/content/types'
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const locale = url.searchParams.get('locale') ?? 'en'
-  if (locale !== 'en' && locale !== 'zh') {
+  if ((locale !== 'en' && locale !== 'zh') || !isPublicLocale(locale)) {
     return Response.json({ error: 'Invalid locale' }, { status: 400 })
   }
   const { entries } = await getArchive(locale)

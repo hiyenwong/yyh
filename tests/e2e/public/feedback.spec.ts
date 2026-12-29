@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { bilingual, pageLocales } from './mode'
 
 test('expands full exhibition body and rotates a single gallery without thumbnails', async ({ page }) => {
   await page.goto('/en/exhibitions/test-overflow-exhibition')
@@ -18,7 +19,7 @@ test('expands full exhibition body and rotates a single gallery without thumbnai
 
 test('keeps the changed public layouts inside desktop and mobile viewports', async ({ page }) => {
   test.setTimeout(90_000)
-  for (const locale of ['en', 'zh']) {
+  for (const locale of pageLocales) {
     for (const route of ['/works', '/works/landscape-study', '/timeline', '/timeline?types=artwork', '/about', '/exhibitions/early-experience-and-last-style', '/articles/yu-youhan-and-his-mountains', '/publications/exhibition-catalogue']) {
       await page.goto(`/${locale}${route}`)
       for (const width of [320, 375, 768, 1024, 1440, 1920]) {
@@ -34,7 +35,9 @@ test('pins navigation and pagination, applies filters immediately and zooms artw
   await page.goto('/en/works')
   const header = page.getByRole('banner')
   const wordmark = header.getByRole('link', { name: 'YU YOUHAN ARCHIVE', exact: true })
-  const language = header.getByRole('link', { name: '中', exact: true })
+  // The right edge of the header tools lines up with the wordmark: the language link, or the search icon once it is the last tool.
+  const language = header.getByRole('link', { name: bilingual ? '中' : 'Search', exact: true })
+  if (!bilingual) await expect(header.getByRole('link', { name: '中', exact: true })).toHaveCount(0)
   const mark = await wordmark.boundingBox()
   const lang = await language.boundingBox()
   expect(Math.abs((mark!.x + mark!.width) - (lang!.x + lang!.width))).toBeLessThan(2)

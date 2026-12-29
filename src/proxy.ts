@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import { NextResponse, type NextRequest } from 'next/server'
 import { MinuteBudget, publicCsp } from './lib/http/traffic'
+import { isPublicLocale } from './i18n/public-locales'
 import { renderErrorDocument } from './lib/http/error-document'
 import { READINESS_HEADER, createReadinessGuard, readinessToken } from './lib/http/readiness'
 
@@ -45,7 +46,7 @@ export async function proxy(request: NextRequest) {
       // Answered here rather than rewritten to another route: nothing from the request but the path is used, the
       // reference is the one the server logged, and no internal rewrite header reaches the visitor.
       const html = renderErrorDocument({
-        locale: pathname.startsWith('/zh') ? 'zh' : 'en', basePath: request.nextUrl.basePath,
+        locale: pathname.startsWith('/zh') && isPublicLocale('zh') ? 'zh' : 'en', basePath: request.nextUrl.basePath,
         retryPath: pathname + request.nextUrl.search, reference: status.reference,
       })
       return new NextResponse(request.method === 'HEAD' ? null : html, { status: 500, headers: {

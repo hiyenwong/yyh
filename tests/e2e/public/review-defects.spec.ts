@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { bilingual, pageLocales } from './mode'
 
-for (const locale of ['en', 'zh'] as const) {
+for (const locale of pageLocales) {
   test(`timeline filter box lines up with the header on desktop in ${locale}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(`/${locale}/timeline`)
@@ -102,7 +103,7 @@ for (const locale of ['en', 'zh'] as const) {
 test('every public page declares its own icon so browsers never request the root favicon', async ({ page, request }) => {
   const rootRequests: string[] = []
   page.on('request', (item) => { if (new URL(item.url()).pathname === '/favicon.ico') rootRequests.push(item.url()) })
-  for (const path of ['/en', '/zh/works', '/en/works/unpublished-example']) {
+  for (const path of ['/en', ...(bilingual ? ['/zh/works'] : []), '/en/works/unpublished-example']) {
     await page.goto(path)
     const href = await page.locator('link[rel~=icon]').first().getAttribute('href')
     expect(href, path).toBeTruthy()
@@ -117,9 +118,11 @@ test('every public page declares its own icon so browsers never request the root
 test('matches MoDao wording across header, timeline, about and details while preserving DC-001 #606060 (PROD-07)', async ({ page }) => {
   await page.goto('/en/timeline')
   const header = page.getByRole('banner')
-  const langEn = header.getByRole('link', { name: '中', exact: true })
-  await expect(langEn).toBeVisible()
-  await expect(langEn).toHaveCSS('color', 'rgb(96, 96, 96)')
+  if (bilingual) {
+    const langEn = header.getByRole('link', { name: '中', exact: true })
+    await expect(langEn).toBeVisible()
+    await expect(langEn).toHaveCSS('color', 'rgb(96, 96, 96)')
+  }
   await expect(header.getByRole('link', { name: 'Works', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
   await expect(header.getByRole('link', { name: 'Search', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
 
@@ -139,13 +142,15 @@ test('matches MoDao wording across header, timeline, about and details while pre
   await expect(page.getByRole('heading', { name: 'exhibition', exact: true }).first()).toBeAttached()
   await expect(page.getByRole('heading', { name: 'publication', exact: true }).first()).toBeAttached()
 
-  await langEn.click()
-  await expect(page).toHaveURL(/\/zh\/timeline/)
-  const langZh = header.getByRole('link', { name: 'EN', exact: true })
-  await expect(langZh).toBeVisible()
-  await expect(langZh).toHaveCSS('color', 'rgb(96, 96, 96)')
-  await expect(header.getByRole('link', { name: '作品', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
-  await expect(header.getByRole('link', { name: '搜索', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
+  if (bilingual) {
+    await header.getByRole('link', { name: '中', exact: true }).click()
+    await expect(page).toHaveURL(/\/zh\/timeline/)
+    const langZh = header.getByRole('link', { name: 'EN', exact: true })
+    await expect(langZh).toBeVisible()
+    await expect(langZh).toHaveCSS('color', 'rgb(96, 96, 96)')
+    await expect(header.getByRole('link', { name: '作品', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
+    await expect(header.getByRole('link', { name: '搜索', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
+  }
 
   await page.goto('/en/about')
   await expect(page.locator('main figure figcaption').first()).toHaveText('photograph')
@@ -153,6 +158,8 @@ test('matches MoDao wording across header, timeline, about and details while pre
 
   await page.goto('/en/articles/yu-youhan-and-his-mountains')
   await expect(page.locator('[class*=detailByline]')).toHaveText('Author: Zhao Chuan, 2004')
-  await page.goto('/zh/articles/yu-youhan-and-his-mountains')
-  await expect(page.locator('[class*=detailByline]')).toHaveText('作者: 赵川, 2004')
+  if (bilingual) {
+    await page.goto('/zh/articles/yu-youhan-and-his-mountains')
+    await expect(page.locator('[class*=detailByline]')).toHaveText('作者: 赵川, 2004')
+  }
 })

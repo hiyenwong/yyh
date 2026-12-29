@@ -15,6 +15,6 @@ export default defineConfig({
   webServer: {
     command: `pnpm dev --hostname 127.0.0.1 --port ${port}`,
     url: `http://127.0.0.1:${port}/api/health`,
-    env: { APP_ENV: 'test', CONTENT_SOURCE: 'fixture' },
+    env: { APP_ENV: 'test', CONTENT_SOURCE: 'fixture', PUBLIC_LOCALES: process.env.PUBLIC_LOCALES ?? '' },
   },
 })

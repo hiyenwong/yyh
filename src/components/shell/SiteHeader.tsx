@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef } from 'react'
 import type { Locale } from '../../i18n/locale'
 import styles from './shell.module.css'
 
-export function SiteHeader({ locale }: { locale: Locale }) {
+export function SiteHeader({ locale, languageSwitch }: { locale: Locale; languageSwitch: boolean }) {
   const header = useRef<HTMLElement>(null)
   // Pages that sit beside the header (the timeline filters) size themselves to it.
   useEffect(() => {
@@ -25,19 +25,19 @@ export function SiteHeader({ locale }: { locale: Locale }) {
     return () => observer.disconnect()
   }, [])
   return <header ref={header} className={styles.header}>
-    <Suspense fallback={<HeaderContent locale={locale} pathname="" query="" />}>
-      <CurrentHeader locale={locale} />
+    <Suspense fallback={<HeaderContent locale={locale} languageSwitch={languageSwitch} pathname="" query="" />}>
+      <CurrentHeader locale={locale} languageSwitch={languageSwitch} />
     </Suspense>
   </header>
 }
 
-function CurrentHeader({ locale }: { locale: Locale }) {
+function CurrentHeader({ locale, languageSwitch }: { locale: Locale; languageSwitch: boolean }) {
   const pathname = usePathname()
   const query = useSearchParams().toString()
-  return <HeaderContent locale={locale} pathname={pathname} query={query} />
+  return <HeaderContent locale={locale} languageSwitch={languageSwitch} pathname={pathname} query={query} />
 }
 
-function HeaderContent({ locale, pathname, query }: { locale: Locale; pathname: string; query: string }) {
+function HeaderContent({ locale, languageSwitch, pathname, query }: { locale: Locale; languageSwitch: boolean; pathname: string; query: string }) {
   const params = new URLSearchParams(query)
   const chinese = locale === 'zh'
   const root = `/${locale}`
@@ -66,7 +66,7 @@ function HeaderContent({ locale, pathname, query }: { locale: Locale; pathname: 
         </nav>
         <div className={styles.tools}>
           <Link className={styles.searchIcon} href={`${root}/search`} aria-label={chinese ? '搜索' : 'Search'} />
-          <Link className={styles.langSwitch} href={translated} lang={chinese ? 'en' : 'zh-Hans'}>{chinese ? 'EN' : '中'}</Link>
+          {languageSwitch && <Link className={styles.langSwitch} href={translated} lang={chinese ? 'en' : 'zh-Hans'}>{chinese ? 'EN' : '中'}</Link>}
         </div>
     </div>
   </>

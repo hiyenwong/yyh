@@ -8,6 +8,7 @@ import {
 } from '../../src/lib/content/queries'
 import { entryHref, type ArchiveEntry } from '../../src/lib/content/types'
 import { pageMetadata, typeLabel } from '../../src/lib/content/metadata'
+import { bilingual } from './mode'
 
 const works: ArchiveEntry[] = [
   { type: 'artwork', slug: 'arabesque', title: 'Zinc', date: '1989', genre: ['figure'], medium: ['oil'], support: ['canvas'], size: 's', area: 2, images: [] },
@@ -197,10 +198,20 @@ it('aggregates the selected timeline types and produces locale-specific canonica
   expect(entryHref('zh', exhibition)).toBe('/zh/exhibitions/survey')
   expect(typeLabel('zh', 'Works', '作品')).toBe('作品')
   expect(typeLabel('en', 'Works', '作品')).toBe('Works')
-  expect(pageMetadata('en', '/works', 'Works')).toMatchObject({ alternates: { languages: { en: expect.stringMatching(/\/en\/works$/) } } })
+  expect(pageMetadata('en', '/works', 'Works')).toMatchObject({ alternates: { canonical: expect.stringMatching(/\/en\/works$/) } })
   expect(pageMetadata('zh', '/works', '作品', '档案', {
     ...works[0], images: [{ url: '/art.webp', width: 80, height: 120, alt: '画' }],
   })).toMatchObject({ description: '档案', openGraph: { images: [{ alt: '画' }] } })
+})
+
+it.runIf(bilingual)('lists every published language as an alternate when both are public', () => {
+  expect(pageMetadata('en', '/works', 'Works')).toMatchObject({ alternates: { languages: { en: expect.stringMatching(/\/en\/works$/), 'zh-Hans': expect.stringMatching(/\/zh\/works$/) } } })
+})
+
+it.runIf(!bilingual)('writes no hreflang group and no og:locale while only English is public', () => {
+  const metadata = pageMetadata('en', '/works', 'Works', undefined, undefined, ['en', 'zh'])
+  expect(metadata.alternates).toEqual({ canonical: expect.stringMatching(/\/en\/works$/) })
+  expect(JSON.stringify(metadata)).not.toMatch(/zh|locale/)
 })
 
 describe('timelineReturnQuery', () => {

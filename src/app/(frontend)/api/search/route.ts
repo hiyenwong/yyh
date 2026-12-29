@@ -1,5 +1,6 @@
 import { searchArchive } from '../../../../lib/content/search'
 import { paramsFromUrl, positivePage, searchText, validSearchText } from '../../../../lib/content/queries'
+import { isPublicLocale } from '../../../../i18n/public-locales'
 import { entryHref } from '../../../../lib/content/types'
 
 export async function GET(request: Request): Promise<Response> {
@@ -8,7 +9,7 @@ export async function GET(request: Request): Promise<Response> {
   const params = paramsFromUrl(url)
   const query = searchText(params)
   const page = positivePage(params)
-  if ((locale !== 'en' && locale !== 'zh') || !validSearchText(query) || !page) {
+  if ((locale !== 'en' && locale !== 'zh') || !isPublicLocale(locale) || !validSearchText(query) || !page) {
     return Response.json({ error: 'Invalid search parameters' }, { status: 400 })
   }
   const results = await searchArchive(locale, query, page)

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pageLocales } from './mode'
 
 test('loads prototype artwork, filters works, and preserves filters in the viewer', async ({ page }) => {
   await page.goto('/en')
@@ -285,7 +286,7 @@ test('invalidates in-flight optimistic filter when clicking header Works link du
 })
 
 test('exposes mobile Go to Page confirm button and enterkeyhint without horizontal overflow (QA-03)', async ({ page }) => {
-  for (const [locale, goLabel] of [['en', 'Go'], ['zh', '前往']] as const) {
+  for (const [locale, goLabel] of ([['en', 'Go'], ['zh', '前往']] as const).filter(([locale]) => pageLocales.some((shown) => shown === locale))) {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto(`/${locale}/works`)
     const pagination = page.getByRole('navigation', { name: locale === 'zh' ? '分页' : 'Pagination' })

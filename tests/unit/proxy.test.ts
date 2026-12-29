@@ -6,6 +6,7 @@ beforeEach(() => {
   vi.stubEnv('PAYLOAD_SECRET', 'unit-test-secret-0123456789abcdef0123')
 })
 afterEach(() => {
+  vi.doUnmock('../../src/i18n/public-locales')
   vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
@@ -63,6 +64,8 @@ it('enforces separate production API and search quotas with a minute reset', asy
 })
 
 it('answers pages with the server-rendered 500 document while the catalogue cannot be read', async () => {
+  // This case is about the bilingual document; production cannot switch languages by environment, so the languages are set here.
+  vi.doMock('../../src/i18n/public-locales', async (original) => ({ ...await original<object>(), publicLocales: ['en', 'zh'], isPublicLocale: () => true }))
   vi.stubEnv('APP_ENV', 'production')
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const probe = stubCatalogue(503)
@@ -83,6 +86,21 @@ it('answers pages with the server-rendered 500 document while the catalogue cann
   expect(url).toMatch(/\/api\/ready$/)
   expect((init.headers as Record<string, string>)['x-readiness-token']).toMatch(/^[0-9a-f]{64}$/)
   expect(await (await visit('/en', {}, 'HEAD')).text()).toBe('')
+})
+
+it('answers a 500 in English only while Chinese is not public', async () => {
+  vi.stubEnv('APP_ENV', 'production')
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  stubCatalogue(503)
+  const visit = await load()
+  for (const path of ['/en/works', '/zh/preview/home']) {
+    const response = await visit(path)
+    const html = await response.text()
+    expect(response.status).toBe(500)
+    expect(html).toContain('<html lang="en">')
+    expect(html).toMatch(/<span lang="en">Reference<\/span>: [0-9a-f]{8}</)
+    expect(html).not.toMatch(/\p{Script=Han}/u)
+  }
 })
 
 it('gives up on a hung probe after three seconds', async () => {
