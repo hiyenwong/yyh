@@ -61,5 +61,6 @@
   :global(.doc-controls__value) {
     white-space: normal;
     overflow-wrap: anywhere;
+    line-height: 1.3;
   }
 }

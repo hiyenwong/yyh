@@ -8,6 +8,11 @@ form:has([data-language-switching]) {
   visibility: hidden;
 }
 
+/* React Select sets visibility inline on its input, overriding the inherited form visibility. */
+form:has([data-language-switching]) .rs__input {
+  visibility: hidden !important;
+}
+
 /* 768 to 1024px: a page with no status row still gets the height the sticky offset assumes. */
 @media (min-width: 768px) and (max-width: 1024px) {
   .doc-controls__content {

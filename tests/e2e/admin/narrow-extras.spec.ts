@@ -42,13 +42,22 @@ for (const ui of ['en', 'zh'] as const) {
       const revert = document.querySelector<HTMLElement>('#action-revert-to-published')
       const row = revert?.closest<HTMLElement>('.doc-controls__status, .status, [class*="status"]')
       const box = revert?.getBoundingClientRect()
+      const dates = [...document.querySelectorAll<HTMLElement>('.doc-controls__value')].map((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        const lines = [...range.getClientRects()].filter((rect) => rect.width > 0)
+        return lines.every((line, index) => index === 0 || line.top >= lines[index - 1].bottom - 0.5)
+      })
       return {
+        dates,
         cut, clipped, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         revertRight: box?.right ?? null, revertLeft: box?.left ?? null,
         rowOverflow: row ? row.scrollWidth - row.clientWidth : null,
       }
     })
     expect(found.cut).toEqual([])
+    expect(found.dates.length).toBeGreaterThan(0)
+    expect(found.dates.every(Boolean)).toBe(true)
     expect(found.clipped).toEqual([])
     expect(found.overflow).toBeLessThanOrEqual(0)
     expect(found.revertLeft).toBeGreaterThanOrEqual(-0.5)
