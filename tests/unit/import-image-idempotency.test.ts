@@ -212,6 +212,44 @@ describe('importImageWithOps 幂等导入（HIY-70 B3）', () => {
     await expect(importImageWithOps(down, intents, en, zh, onFailure)).rejects.toThrow('find failed')
     expect(failures[0]).toMatchObject({ filename, stage: 'lookup', message: 'find failed' })
   })
+
+  it('意图日志落盘失败（pending-create，ENOSPC）：记入汇总、抛错、不调用 create', async () => {
+    const broken = new IntentLog(join(root, 'intents.jsonl'))
+    let createCalled = 0
+    broken.record = () => { throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' }) }
+    const ops: MediaOps = {
+      ...fakeOps(store).ops,
+      create: async (input) => { createCalled += 1; return fakeOps(store).ops.create(input) },
+    }
+    await expect(importImageWithOps(ops, broken, en, zh, onFailure)).rejects.toThrow('ENOSPC')
+    expect(createCalled).toBe(0)
+    expect(failures[0]).toMatchObject({ filename, stage: 'intent-log', code: 'ENOSPC' })
+  })
+
+  it('意图日志落盘失败（后续阶段 verified 记录）：不返回成功 ID', async () => {
+    const flakyLog = new IntentLog(join(root, 'intents.jsonl'))
+    const realRecord = flakyLog.record.bind(flakyLog)
+    let blocked = false
+    flakyLog.record = ((filename: string, stage: string, id?: number) => {
+      if (blocked) throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' })
+      return realRecord(filename, stage as never, id)
+    }) as typeof flakyLog.record
+    const ops: MediaOps = {
+      findExisting: async () => ({ id: 31, credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT }),
+      create: async () => { throw new Error('not used') },
+      update: async () => {},
+      readAlt: async () => '已有',
+    }
+    blocked = true
+    let id: number | undefined
+    try {
+      id = await importImageWithOps(ops, flakyLog, en, zh, onFailure)
+    } catch {
+      // 预期抛错
+    }
+    expect(id).toBeUndefined()
+    expect(failures.some((f) => f.stage === 'intent-log' && f.code === 'ENOSPC')).toBe(true)
+  })
 })
 
 describe('recoverUnverifiedImages 重启恢复（HIY-70 B3）', () => {

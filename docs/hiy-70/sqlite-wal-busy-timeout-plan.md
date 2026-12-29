@@ -99,7 +99,8 @@ db: sqliteAdapter({
   - `payload.db.beginTransaction()`：默认实现返回 `null`（即 Payload 无操作级事务，见 B3 前提）。
   - adapter 底层 `client.transaction()` / Drizzle 事务入口：经上述懒新建机制产生无 timeout 新连接，**单列验证**。
 - **第三行行动项（流程同 v4）**：先判定本期 Payload 调用范围是否可达该路径（列真实调用链：哪些操作经 Drizzle 事务入口、哪些只走裸语句）；不可达 → 调用链依据留档；可达 → 影响面 + 缓解后复测；实测无法复现 timeout=0 → 接受，但必须有复现尝试的完整记录（操作序列、两个连接的参数读回），不接受「跑了一次没失败」。
-- **行动项处置记录（实施期补，2026-12-29）**：已按两步复现并留证（`acceptance/d2b-sequence.mjs`、`acceptance/d2b-supplement.txt`）——① 可达性：`client.transaction()` 被调用即触发 `#db=null` 换连接，直接用 libsql client 复现成功；② 影响面：事务句柄连接读回 busy_timeout=**5000**（connect 时设置的值，原生 BEGIN 不换连接），事务后懒新建连接读回=**0**（已知路径确证）；③ 缓解：本期 Payload 正常写走 connect 连接已设 5000，该路径若被触发则退化为立即 BUSY、错误上抛并由 B3 失败汇总结构化记录（含 code）报人工，不静默；迁移/事务脚本沿用自建 busy_timeout 的 `atomically()` 模式；libsql 或适配器升级时按 c8 矩阵复验本行。
+- **行动项处置记录（实施期补，2026-12-29；复审后附源码级调用链依据）**：已按两步复现并留证（`acceptance/d2b-sequence.mjs`、`acceptance/d2b-supplement.txt`）——① 路径确证：`client.transaction()` 被调用即触发 `#db=null` 换连接，直接用 libsql client 复现成功；② 两段读回：事务句柄连接 busy_timeout=**5000**（connect 时设置的值，原生 BEGIN 不换连接），事务后懒新建连接=**0**（已知 timeout=0 路径确证）。
+  **本期 Payload 真实调用链（源码依据，2026-12-29 复审补）**：`@payloadcms/db-sqlite@3.94.2` `dist/index.js:103`——`beginTransaction: args.transactionOptions ? beginTransaction : defaultBeginTransaction()`；本配置**未设 `transactionOptions`** → adapter 的 `beginTransaction` 为 `defaultBeginTransaction()`（返回 null，见 `payload/dist/database/defaultBeginTransaction.js`）→ Payload 的 `initTransaction` 不会发起 Drizzle 事务 → drizzle-orm libsql `session.transaction()`（`drizzle-orm@0.45.2/libsql/session.js:60-62`，内部调 `client.transaction()`）**在本期配置下不会被正常操作触发**。结论：该 timeout=0 路径**本期未证实可达（经正常 Payload 操作）**，列为**后续观察项**——若未来设置 `transactionOptions`（本方案明确禁止，见 B4 红线）或升级 libsql/适配器改变了该接线，按 c8 矩阵第三行复验；此前任何经 `client.transaction()` 的手写脚本须自带 busy_timeout（沿用 `atomically()` 模式）。
 - **atomically() 定位（v5 更正）**：`20261226_162208` 的 `atomically()` 用原生 BEGIN、在原连接（已设 timeout）上执行，**不是** `client.transaction()` 路径的示范；该迁移保留不改即可，无需任何调整。
 - `file:` URL 前缀约束（`index.js:33`）**只作用于 `wal` 选项**，**不约束 busyTimeout**——两件事分开记录。
 - 回滚：删配置项即恢复默认 0，纯代码回滚，无数据影响。
@@ -423,9 +424,16 @@ HIY-70 先于 HIY-68 第二步，门槛 = d1 修复证据 + c 节隔离实测全
 
 ## 修订记录
 
+### 复审（2026-12-29，PR #17 独立复审：P1 阻断 + R3/R4 残留）
+
+1. **P1（阻断，R2 修复引入的回归）**：`recordIntent` 原先吞掉意图日志落盘异常（只记 failures 不抛错），pending-create 落盘失败（ENOSPC/EACCES）后仍继续 create 并最终返回成功 ID，违反「意图落盘后才 create」与「任何阶段失败不返回成功 ID」。修复：记入失败汇总后**重新抛错**（保留原 code）；补两例正式故障注入测试（pending 落盘失败不调用 create；后续阶段日志失败不返回成功 ID）。
+2. **R3 追加**：上述两例日志故障注入并入 B3 故障注入矩阵（单测 17 例）。
+3. **R4/D2b 残留**：「直接调用 client.transaction 可达」不是 Payload 真实调用链——补源码依据（db-sqlite `dist/index.js:103`：未设 `transactionOptions` 时 `beginTransaction` 为返回 null 的默认值 → Drizzle 事务入口不接线 → 本期正常操作未证实可达该路径，列为后续观察项，触发条件与复验口径写明）。
+4. **证据/文档**：d3-hot-wal-rerun 补逐格目录权限/ACL 与扩展码记录；实施期修订清单改为准确清单（含 B2 行动项处置与 R1–R4，不再称「差异仅 help」）；历史修订条目中 `--help` 标注为历史留痕。
+
 ### v9 → 实施修正（2026-12-29，PR #17 独立评审 R1–R4 驱动；非评审轮次修订）
 
-> **与 v9 定稿副本的一致性声明**：本提交副本相对评审定稿副本有**一处实施性改动**——c1 第 8 条与 c7 正控探针的 `--help` 改为裸词 `help`（payload run 只透传位置参数，实测 `--help` 走 usage 分支 exit 1）。**两副本不逐字节一致**，差异仅此一处及本条记录；其余内容与 v9 定稿一致。
+> **实施期修订清单（相对 v9 定稿副本）**：本提交副本相对评审定稿副本有以下实施性改动，两副本不逐字节一致——① c1 第 8 条与 c7 正控探针的 `--help` 改为裸词 `help`（payload run 只透传位置参数，实测 `--help` 走 usage 分支 exit 1）；② B2 第三行行动项补处置记录（见 B2 节，含源码级调用链依据）；③ 文末新增本节及 R1–R4 修订说明（复审轮）；④ 个别行号/措辞随上述改动同步。其余内容与 v9 定稿一致。
 
 1. **R1**：恢复扫描对 `pending-create` 不再无条件跳过——先按 filename+双标记查库核归属：无记录保留待建、有归属记录按正常恢复补齐/verified、无归属或来源未知明确报告入失败汇总。
 2. **R2**：B3 全阶段统一异常捕获——`findExisting`/`readAlt` reject、意图日志落盘异常均记入失败汇总；`ImportFailure` 扩展 `id`/`locale`/`code` 字段并去重（`collectFailures`）；「任何阶段都有记录」成立。
@@ -437,7 +445,7 @@ HIY-70 先于 HIY-68 第二步，门槛 = d1 修复证据 + c 节隔离实测全
 1. **撤闸门变量传递（修订点 1）**：单引号内层脚本拿不到外层 `ORIG_*`（sudo 清理环境，实跑空值）——改显式位置参数：`sudo -n -u <账号> -- sh -c SCRIPT gate-check "$ORIG_SCRIPT_MODE" "$ORIG_HAS_ENTRY" "$ORIG_SCRIPT_READABLE"`，内层从 `$1/$2/$3` 取值，并**先验证格式**（MODE 八进制 3-4 位、ENTRY/READABLE 只接受 0/1，不合法即 exit 1——防两分支都不进误通过）。
 2. **stat 兜底（修订点 2）**：GNU（`stat -c`）/ BSD（`stat -f`）都失败必须显式 `exit 1`，不只靠与变量比较；脚本与 package.json 路径绝对化（`ROOT=<项目根绝对路径>`）。
 3. **可读性按原状态（修订点 3）**：前置约定写入 runbook——正常原状态脚本必须可读（`ORIG_SCRIPT_READABLE=1`）；记录到 0 说明设闸门前状态异常，本次部署不得继续；撤闸比较按记录执行，不强制「必须可读」的单一形态。
-4. **正控探针与 env（修订点 4）**：`--help` 尚非已实现接口——明确实施时 verify 脚本须支持无副作用 `--help`（已写入 c1 第 8 条实施要求），未就绪前用实际只读探针；`PATH=$PATH` 不等于部署 PATH——runbook 固定**绝对工具路径 + 明确隔离 env**（含 `APP_ENV`/`CONTENT_SOURCE`），正负控用相同账号/工具链/隔离 fixture，仅入口不同。
+4. **正控探针与 env（修订点 4，历史记录）**：此处 `--help` 为 v9 当时的写法——实施期已改为裸词 `help`（见 c7 第 215 行与实施期修订清单），本节保留原文仅作历史留痕；`PATH=$PATH` 不等于部署 PATH——runbook 固定**绝对工具路径 + 明确隔离 env**（含 `APP_ENV`/`CONTENT_SOURCE`），正负控用相同账号/工具链/隔离 fixture，仅入口不同。
 
 ### v7 → v8（按 v7 终审：仅「导入闸门」部分关闭，修订此节）
 

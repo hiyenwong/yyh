@@ -32,7 +32,8 @@ function errorCode(error: unknown): string | undefined {
     : undefined
 }
 
-// 意图落盘：任何写库之前先记录；落盘失败本身也记入失败汇总（承诺「任何阶段都有记录」）
+// 意图落盘：任何写库之前先记录；落盘失败记入失败汇总后**必须重新抛错**（保留原 code）——
+// 不满足「意图落盘后才 create」时不得继续写库，更不得返回成功 ID（HIY-70 复审 P1）。
 function recordIntent(
   intents: IntentLog, failures: (failure: ImportFailure) => void,
   filename: string, stage: Parameters<IntentLog['record']>[1], id?: number,
@@ -40,7 +41,8 @@ function recordIntent(
   try {
     intents.record(filename, stage, id)
   } catch (error) {
-    failures({ filename, stage: 'intent-log', id, message: message(error) })
+    failures({ filename, stage: 'intent-log', id, code: errorCode(error), message: message(error) })
+    throw error
   }
 }
 

@@ -19,13 +19,13 @@
 |---|---|---|
 | B1/B2 | `src/payload.config.ts:65-73` | `wal: true`（不传 journal_size_limit，synchronous 默认 FULL）+ `busyTimeout: 5_000` |
 | verify 入口 | `scripts/archive-backup-verify.ts` | `verifyBackup` 入口；`help` 裸词无副作用（payload run 只透传位置参数）；失败非零退出 |
-| B3 | `scripts/lib/import-local-design.ts`、`scripts/lib/import-intents.ts` | 幂等导入：三标记归属判定、只补缺失 zh alt（新建路径保留 gallerySection 原行为）、pending→created→zh-written→verified 意图状态机（append+fdatasync 先于写库）、**全阶段统一异常捕获（含 lookup/意图落盘，失败含 id/locale/code 且去重）**、失败记录不传播成功 ID、**含 pending-create 的恢复扫描** |
-| 测试 | `tests/unit/import-image-idempotency.test.ts`（15 例）、`tests/integration/cms/backup-wal.test.ts`（4 例，热 WAL 前提=真 0444+SIGKILL） | 逐格间隙注入矩阵 + 异常路径 + WAL 备份/等锁/热 WAL 四组合 |
+| B3 | `scripts/lib/import-local-design.ts`、`scripts/lib/import-intents.ts` | 幂等导入：三标记归属判定、只补缺失 zh alt（新建路径保留 gallerySection 原行为）、pending→created→zh-written→verified 意图状态机（append+fdatasync 先于写库；**落盘失败记汇总后必须抛错，不满足「意图落盘后才 create」不得继续**）、**全阶段统一异常捕获（含 lookup/意图落盘，失败含 id/locale/code 且去重）**、失败记录不传播成功 ID、**含 pending-create 的恢复扫描** |
+| 测试 | `tests/unit/import-image-idempotency.test.ts`（17 例）、`tests/integration/cms/backup-wal.test.ts`（4 例，热 WAL 前提=真 0444+SIGKILL） | 逐格间隙注入矩阵 + 异常路径 + WAL 备份/等锁/热 WAL 四组合 |
 
 ## 质量门（R1–R4 修复后重跑）
 
 - `pnpm lint` ✅、`pnpm typecheck` ✅
-- `pnpm test:unit`：105+ passed（B3 故障注入 15 例：三格间隙逐格真实注入、create 已提交响应丢失、readAlt/findExisting 异常、失败不传播断言）✅
+- `pnpm test:unit`：105+ passed（B3 故障注入 17 例：三格间隙逐格真实注入、create 已提交响应丢失、readAlt/findExisting 异常、失败不传播断言）✅
 - `pnpm test:int`：254 passed（含 backup-wal 4 例——热 WAL 用例已按真前提 0444 db+侧文件 + SIGKILL；`archive.test.ts` 真实 Payload 引用恢复通过）✅
 
 ## 隔离 drills 证据索引
@@ -35,7 +35,7 @@
 | D1 DELETE 基线真实入口（create/restore/拒绝路径/verify 脚本 help/篡改拒绝/integrity+foreign_key） | `d1-backup-baseline.txt`；**负控重采 `d1-negative-control-rerun.txt`** | 全部符合预期。**更正**：篡改 restore 真实退出码 = **1**（重采确认）；早前记录 exit=0 是采集缺陷（grep 管道后引用 PIPESTATUS 的复合结构），**非 CLI 丢码** |
 | D2 两进程等锁三态（node:sqlite 持锁子进程自持释放 + libsql 等待方，单调时钟） | `d2-lock-wait.txt` | 态1 timeout0 → 1ms BUSY；态2 预算内释放 → 885ms 成功；态3 超预算 → 约预算后 BUSY |
 | D2b B2 矩阵第三行 | `d2-lock-wait.txt`；**补采 `d2b-supplement.txt` + `d2b-sequence.mjs`** | 操作序列留证；**事务句柄连接读回 5000**（connect 设置值，BEGIN 不换连接）、**事务后懒新建连接读回 0**（已知 timeout=0 路径确证）；方案 101 行行动项处置记录已写入文档 B2 节 |
-| D3 热 WAL 四组合 | `d3-hot-wal.txt`；**重采 `d3-hot-wal-rerun.txt`（真 0444 db+侧文件 + SIGKILL）** | 重采（destination 预建修正后）：仅 缺-shm+只读 → BACKUP-FAIL（ERR_SQLITE_ERROR unable to open）；其余三组合 BACKUP-OK row=hot，权限位 `-r--r--r--` 实证。注：初版重采四组合全 FAIL 是 drill 脚本 destination 未建目录的采集缺陷，非产品行为；变量隔离（`d3-isolation.txt`，存 /tmp/hiy70-acceptance2/）佐证 |
+| D3 热 WAL 四组合 | `d3-hot-wal.txt`；**重采 `d3-hot-wal-rerun.txt`（真 0444 db+侧文件 + SIGKILL）** | 重采（destination 预建修正后）：仅 缺-shm+只读 → BACKUP-FAIL（errcode=14 CANTOPEN）；其余三组合 BACKUP-OK row=hot。**d3r3（终版）**：逐格目录权限（drwxr-xr-x / dr-xr-x）、文件 `-r--r--r--`、ACL 无附加项（ls -le）、扩展码 errcode=14 逐格记录，逐项满足 c5 前提。注：初版重采四组合全 FAIL 是 drill 脚本 destination 未建目录的采集缺陷，非产品行为；变量隔离（`d3-isolation.txt`，存 /tmp/hiy70-acceptance2/）佐证 |
 | D4 引用验证（manifest 逐条 sha256 对账 + 多余文件单列） | `d4-reference-verify.txt` | 全部 MATCH、多余文件 (none)、integrity/foreign_key ok |
 | D5 四项演练矩阵 | `d5-drill-matrix.txt` | ① DELETE 首切：Enabling WAL 日志、journal_mode=wal、synchronous=2(FULL)；同连接 size limit 67108864（日志）、重连读回 **-1**；② 已 WAL 重启未再打 Enabling、持久 wal、侧文件消失；③ 备份还原真实入口全 exit 0；④ 显式切回 DELETE、基线重跑通过 |
 | D6 c8 采证全段 | `d6-c8-evidence.txt` | node 24.22.3 / payload 3.94.2 / node:sqlite 3.54.1 / native sha256=8b8eccb0… / libsql SQL 3.45.1（source_id 含 alt1）/ strings 整行匹配 0 行 |
@@ -50,6 +50,15 @@
 | R2 异常绕过失败汇总 | 全部 await 按阶段包捕获：`lookup`（findExisting/readAlt reject）、`intent-log`（落盘异常）、update/read-back 原有路径；`ImportFailure` 增 `id`/`locale`/`code`，`collectFailures` 去重 |
 | R3 验收材料与宣称不符 | 间隙矩阵逐格真实注入（create 写库成功再抛错=响应丢失）；失败不传播断言（缓存/entry.images 不含失败 ID）；热 WAL 测试前提改真 0444（db+侧文件）+ SIGKILL 并重采 CLI 记录（d3-hot-wal-rerun.txt，权限位实证） |
 | R4 runbook 校正 | c7 正控改裸词 `help`（附 flag/裸词实测对照）；方案文档修订记录声明与 v9 定稿副本的差异（--help→help，不逐字节一致）；D1 负控重采 exit=1（采集缺陷已查明）；D7 计数更正 11/11 |
+
+## 复审修复（PR #17 独立复审，同日晚）
+
+| 复审项 | 修复 |
+|---|---|
+| P1 阻断：recordIntent 吞落盘失败 | 记汇总后重新抛错（保留 code）；补测试：pending 落盘失败不调用 create、后续阶段日志失败不返回成功 ID（单测 17 例） |
+| R3 追加 | 两例日志故障注入并入矩阵 |
+| R4/D2b：调用链未证 | 源码依据：db-sqlite `dist/index.js:103` 未设 transactionOptions 时 beginTransaction 返回 null → Drizzle 事务入口不接线 → **本期正常操作未证实可达 client.transaction 路径**，列后续观察项（触发条件与复验口径写入方案 B2 节） |
+| 证据/文档 | d3-hot-wal-rerun 终版补逐格权限/ACL/errcode=14；方案实施期修订清单改准确清单；历史 --help 标注为历史留痕 |
 
 ## 实测发现（已记录、不阻塞）
 
