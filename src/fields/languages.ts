@@ -18,38 +18,6 @@ function publicationOf(req: PayloadRequest): Publication | undefined {
   return req.context.publication as Publication | undefined
 }
 
-// The list's bulk take-down selects entries whose status in its own language is not a draft. An entry public in the
-// other language only has to be selected too, so that condition becomes "public in either language".
-const publishedInEither = (): Where => ({ or: languages.map((language) => ({ [`_status.${language}`]: { equals: 'published' } })) })
-const isNotDraft = (value: unknown) => {
-  const status = value as Record<string, unknown> | undefined
-  return typeof status === 'object' && status !== null && Object.keys(status).length === 1 && status.not_equals === 'draft'
-}
-// A status filter the editor set in the list means "published in the language of the list"; an empty status does not count.
-function listStatusFilter(where: unknown, language: Language): unknown {
-  if (Array.isArray(where)) return where.map((item) => listStatusFilter(item, language))
-  if (typeof where !== 'object' || where === null) return where
-  return Object.fromEntries(Object.entries(where as Record<string, unknown>).flatMap(([key, value]) =>
-    key === '_status' && isNotDraft(value) ? [[`_status.${language}`, { equals: 'published' }]] : [[key, listStatusFilter(value, language)]]))
-}
-// Only the condition the take-down button adds itself is widened: the first item of the outer "and", or the
-// top-level status when it stands alone. Whatever the editor filtered by is left to mean what the list showed.
-function widenStatusCondition(where: unknown, language: Language): unknown {
-  if (typeof where !== 'object' || where === null || Array.isArray(where)) return where
-  const node = where as Record<string, unknown>
-  const { and, ...rest } = node
-  if (Array.isArray(and) && and.length && typeof and[0] === 'object' && and[0] !== null && Object.keys(and[0]).length === 1 && isNotDraft((and[0] as Record<string, unknown>)._status)) {
-    return { ...(listStatusFilter(rest, language) as object), and: [publishedInEither(), ...and.slice(1).map((item) => listStatusFilter(item, language))] }
-  }
-  if (isNotDraft(node._status)) {
-    const { _status, ...others } = node
-    void _status
-    const kept = listStatusFilter(others, language) as Record<string, unknown>
-    return Object.keys(kept).length ? { and: [kept, publishedInEither()] } : publishedInEither()
-  }
-  return listStatusFilter(where, language)
-}
-
 // Hooks do not receive these options, but which languages a save publishes depends on them.
 export const rememberPublication: CollectionBeforeOperationHook = ({ args, operation, req }) => {
   if (operation === 'restoreVersion') {
@@ -57,19 +25,16 @@ export const rememberPublication: CollectionBeforeOperationHook = ({ args, opera
   }
   if (operation !== 'create' && operation !== 'update') return args
   const isDraft = Boolean(readPath(args, 'draft'))
-  // The list's bulk take-down names one language and no ID. The list has no language to choose from, so it means both.
-  const isBulkTakeDown = operation === 'update' && !isDraft && readPath(args, 'id') === undefined && readPath(args, 'data._status') === 'draft'
   const publication: Publication = {
     isDraft, hasStatus: readPath(args, 'data._status') !== undefined,
     // Payload ignores this option for drafts.
     publishAll: !isDraft && Boolean(readPath(args, 'publishAllLocales')),
-    unpublishAll: isBulkTakeDown || Boolean(readPath(args, 'unpublishAllLocales')), changes: new Map(),
+    unpublishAll: Boolean(readPath(args, 'unpublishAllLocales')), changes: new Map(),
   }
   req.context.publication = publication
   // "Copy to locale" saves a draft but copies the status as well, which would publish the copy.
   // Bulk publishing also sends both, without an ID, and does mean to publish.
   const isCopy = operation === 'update' && isDraft && readPath(args, 'id') !== undefined && readPath(args, 'data._status') === 'published'
-  if (isBulkTakeDown) return { ...args, unpublishAllLocales: true, where: widenStatusCondition(readPath(args, 'where'), asLanguage(readPath(args, 'locale') ?? req.locale)) }
   return isCopy ? { ...args, data: { ...readPath(args, 'data') as Doc, _status: 'draft' } } : args
 }
 

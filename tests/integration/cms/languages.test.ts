@@ -232,7 +232,7 @@ it('publishes several works in the language of the list, and a bulk take-down co
   const removed = await api('PATCH', `/artworks?${query}`, { body: { _status: 'draft' } })
   expect(removed.json.errors).toEqual([])
   for (const id of ids) {
-    // The list has no language to choose, so the take-down covers both; the drafts stay.
+    expect(await cms.findByID({ collection: 'artworks', id, locale: 'en', draft: false })).toMatchObject({ _status: 'draft' })
     expect((await api('GET', `/artworks/${id}?locale=en`, { signedIn: false })).status).toBe(404)
     expect(await cms.findByID({ collection: 'artworks', id, locale: 'en', draft: true })).toMatchObject({ catalogueNumber: `D-${id}` })
   }

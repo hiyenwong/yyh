@@ -12,6 +12,7 @@ import { editorialFields, setSlug, slugField } from '../fields/publishing'
 import { adminLabel } from '../i18n/admin'
 import { asLanguage } from '../lib/content/languages'
 import { previewLink, type PreviewCollection } from '../lib/content/preview'
+import { bulkUnpublish } from '../lib/payload/bulk-unpublish'
 
 // Payload's own suffix, " - Copy", is not a valid address.
 const copiedSlugField = {
@@ -60,7 +61,7 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
       beforeDelete: hooks?.beforeDelete,
       afterDelete: [forgetReview],
     },
-    endpoints: languageEndpoints(slug, requirements),
+    endpoints: [bulkUnpublish(slug), ...languageEndpoints(slug, requirements)],
     fields: [
       ...(isPaired ? languagePairs(content) : content),
       { type: 'collapsible', label: adminLabel('Advanced', '高级'), admin: { initCollapsed: true }, fields: [copiedSlugField] },
