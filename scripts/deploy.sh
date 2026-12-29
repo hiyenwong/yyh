@@ -12,6 +12,9 @@ PULL=false
 RUN_CHECKS=false
 SKIP_BACKUP=false
 SKIP_RESTART=false
+SKIP_PRUNE=false
+DEPLOY_REF=""
+DEPLOYED_SHA=""
 
 usage() {
   cat <<'EOF'
@@ -19,9 +22,13 @@ Usage: scripts/deploy.sh [options]
 
 Options:
   --pull          Pull latest code with git (fast-forward only) before deploying
+  --ref <SHA>     Fetch origin and check out the given 40-character commit SHA
+                  (detached HEAD; mutually exclusive with --pull; the SHA is
+                  recorded to data/deployed-sha once the health gate passes)
   --checks        Run lint and typecheck before building
   --skip-backup   Skip the pre-deploy SQLite + media snapshot
-  --skip-restart  Install, backup, migrate and build without restarting the app
+  --skip-restart  Install, build, backup and migrate without restarting the app
+  --skip-prune    Skip pruning of old pre-deploy backups after a healthy deploy
   -h, --help      Show this help
 
 Environment (loaded from ENV_FILE, or .env.production / .env):
@@ -36,6 +43,7 @@ Environment (loaded from ENV_FILE, or .env.production / .env):
 Optional deploy settings:
   ENV_FILE                    # dotenv file to load (default: .env.production, then .env)
   BACKUP_ROOT=./data/backups  # parent dir for pre-deploy snapshots
+  BACKUP_KEEP=7               # pre-deploy snapshots to keep when pruning
   SERVICE_MANAGER=auto        # auto | systemd | pm2 | none
   SERVICE_NAME=yyh            # systemd unit or pm2 process name
   PORT=3000                   # local listener port used by pm2 and health check
@@ -46,14 +54,26 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --pull) PULL=true ;;
+    --ref)
+      [[ $# -ge 2 ]] || die "--ref requires a 40-character commit SHA"
+      DEPLOY_REF="$2"
+      shift
+      ;;
     --checks) RUN_CHECKS=true ;;
     --skip-backup) SKIP_BACKUP=true ;;
     --skip-restart) SKIP_RESTART=true ;;
+    --skip-prune) SKIP_PRUNE=true ;;
     -h|--help) usage; exit 0 ;;
     *) die "Unknown option: $1 (use --help)" ;;
   esac
   shift
 done
+
+if [[ -n "$DEPLOY_REF" ]]; then
+  [[ "$DEPLOY_REF" =~ ^[0-9a-fA-F]{40}$ ]] || die "--ref must be a full 40-character hex SHA, got: $DEPLOY_REF"
+  [[ "$PULL" == false ]] || die "--ref and --pull are mutually exclusive"
+  DEPLOY_REF="$(printf '%s' "$DEPLOY_REF" | tr 'A-F' 'a-f')"
+fi
 
 resolve_env_file() {
   if [[ -n "${ENV_FILE:-}" ]]; then
@@ -124,12 +144,25 @@ fi
 MEDIA_PATH="$MEDIA_DIR"
 [[ "$MEDIA_PATH" == /* ]] || MEDIA_PATH="$ROOT_DIR/$MEDIA_PATH"
 
-if [[ "$PULL" == true ]]; then
+if [[ -n "$DEPLOY_REF" ]]; then
+  command -v git >/dev/null 2>&1 || die "git is required for --ref"
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "Not a git repository"
+  [[ -z "$(git status --porcelain --untracked-files=no)" ]] || die "Working tree has uncommitted changes; commit or stash them first"
+  log "Fetching origin and checking out $DEPLOY_REF (detached HEAD)"
+  git fetch origin
+  git checkout --detach "$DEPLOY_REF" >/dev/null
+  DEPLOYED_SHA="$DEPLOY_REF"
+elif [[ "$PULL" == true ]]; then
   command -v git >/dev/null 2>&1 || die "git is required for --pull"
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "Not a git repository"
   [[ -z "$(git status --porcelain --untracked-files=no)" ]] || die "Working tree has uncommitted changes; commit or stash them first"
+  if [[ -z "$(git symbolic-ref --short -q HEAD || true)" ]]; then
+    log "Currently on a detached HEAD; switching back to main before pulling"
+    git checkout main
+  fi
   log "Pulling latest code (fast-forward only)"
   git pull --ff-only
+  DEPLOYED_SHA="$(git rev-parse HEAD)"
 fi
 
 log "Preparing persistent directories"
@@ -137,6 +170,15 @@ mkdir -p "$MEDIA_PATH" "$(dirname "$DB_PATH")"
 
 log "Installing dependencies (pnpm install --frozen-lockfile)"
 pnpm install --frozen-lockfile
+
+if [[ "$RUN_CHECKS" == true ]]; then
+  log "Running lint and typecheck"
+  pnpm lint
+  pnpm typecheck
+fi
+
+log "Building Next.js production bundle"
+pnpm build
 
 if [[ -f "$DB_PATH" && "$SKIP_BACKUP" == false ]]; then
   log "Creating pre-deploy backup"
@@ -150,15 +192,6 @@ fi
 
 log "Applying database migrations (payload migrate)"
 pnpm payload migrate
-
-if [[ "$RUN_CHECKS" == true ]]; then
-  log "Running lint and typecheck"
-  pnpm lint
-  pnpm typecheck
-fi
-
-log "Building Next.js production bundle"
-pnpm build
 
 if [[ "$SKIP_RESTART" == true ]]; then
   log "Done (restart skipped). Start with: pnpm start --hostname 127.0.0.1 --port $PORT"
@@ -210,16 +243,60 @@ case "$SERVICE_MANAGER" in
   *) die "Invalid SERVICE_MANAGER: $SERVICE_MANAGER (expected auto, systemd, pm2 or none)" ;;
 esac
 
+HEALTH_CONFIRMED=false
 if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
-  log "Waiting for health check at $HEALTH_URL"
+  log "Waiting for health check at $HEALTH_URL (requires HTTP 200 with top-level \"status\":\"ok\" JSON)"
+  HEALTH_OK=false
+  HEALTH_CODE=""
+  HEALTH_BODY=""
+  CURL_STATUS=""
+  # Probes fail by design while the app warms up, so silence the ERR trap for
+  # the retry loop (curl failing inside its own command substitution would
+  # otherwise print a trap line on every attempt); re-arm it afterwards.
+  trap - ERR
   for _ in {1..30}; do
-    if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then
-      log "Health check passed. Deployment complete."
-      exit 0
+    # Probe in a subshell that reports curl's own exit status: a transport
+    # failure (e.g. exit 18 with a partial body) must be rejected, never
+    # parsed as a success.
+    probe="$(
+      response="$(curl -sS -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null)" && status=0 || status=$?
+      printf '%s\n__curl_exit__=%s\n' "${response:-}" "$status"
+    )"
+    CURL_STATUS="${probe##*$'\n__curl_exit__='}"
+    HEALTH_BODY="${probe%$'\n'__curl_exit__=*}"
+    HEALTH_CODE="${HEALTH_BODY##*$'\n'}"
+    HEALTH_BODY="${HEALTH_BODY%"$HEALTH_CODE"}"
+    HEALTH_BODY="${HEALTH_BODY%$'\n'}"
+    if [[ "$CURL_STATUS" == "0" && "$HEALTH_CODE" == "200" ]] \
+      && printf '%s' "$HEALTH_BODY" | pnpm exec node -e 'const b = JSON.parse(require("fs").readFileSync(0)); process.exit(b && b.status === "ok" ? 0 : 1)' 2>/dev/null; then
+      HEALTH_OK=true
+      break
     fi
     sleep 1
   done
-  die "Health check failed after 30s: $HEALTH_URL"
+  trap 'printf "[deploy] Failed at line %d\n" "$LINENO" >&2' ERR
+  if [[ "$HEALTH_OK" != true ]]; then
+    die "Health check failed after 30s: $HEALTH_URL (last HTTP ${HEALTH_CODE:-<no response>}, curl exit ${CURL_STATUS:-<none>}, body: ${HEALTH_BODY:-<empty>})"
+  fi
+  HEALTH_CONFIRMED=true
+  log "Health check passed."
+else
+  log "Health gate skipped (SERVICE_MANAGER=$SERVICE_MANAGER, HEALTH_URL=${HEALTH_URL:-<empty>})"
+  log "Prepare-only deploy: backup pruning and data/deployed-sha recording are skipped."
+fi
+
+if [[ "$HEALTH_CONFIRMED" == true && "$SKIP_PRUNE" == false ]]; then
+  log "Pruning pre-deploy backups in $BACKUP_ROOT (keep ${BACKUP_KEEP:-7})"
+  # payload's CLI parser drops unknown flags, so the separator keeps --keep intact
+  if ! pnpm archive:backup prune "$BACKUP_ROOT" -- --keep "${BACKUP_KEEP:-7}"; then
+    printf '[deploy] WARN: backup pruning failed (non-fatal, continuing)\n' >&2
+  fi
+fi
+
+if [[ "$HEALTH_CONFIRMED" == true && -n "$DEPLOYED_SHA" ]]; then
+  mkdir -p "$ROOT_DIR/data"
+  printf '%s\n' "$DEPLOYED_SHA" > "$ROOT_DIR/data/deployed-sha"
+  log "Recorded deployed SHA to data/deployed-sha: $DEPLOYED_SHA"
 fi
 
 log "Deployment complete."

@@ -33,11 +33,22 @@ live volume and retain seven daily and four weekly copies.
 ```sh
 pnpm archive:backup create /path/to/backups/2026-12-09
 pnpm archive:backup restore /path/to/backups/2026-12-09 /path/to/a-new-restore-directory
+pnpm archive:backup prune /path/to/backups -- --keep 7 --dry-run
 ```
 
 The parent directory must exist. Both commands require a new destination.
 Check the restored application with `DATABASE_URL` and `MEDIA_DIR` pointing to
 the restored files before switching the live service to them.
+
+`prune` rotates `pre-deploy-YYYYMMDDTHHMMSSZ` snapshots in place: it keeps the
+`--keep N` newest (default 7), verifies each candidate against its manifest
+before deleting, protects the newest snapshot unconditionally, and never
+removes a snapshot that fails verification. Pass `--dry-run` to only print
+what would be deleted. When invoking it through `pnpm archive:backup`, put a
+literal `--` before the flags — Payload's CLI parser would otherwise drop
+them (the deploy script does this for you). The deploy script runs prune
+automatically after a healthy release (override the retention with
+`BACKUP_KEEP`, skip with `--skip-prune`).
 
 ## Production traffic
 
@@ -60,18 +71,58 @@ To build and release on the server, put the production variables in
 ```
 
 The script validates the production environment, installs locked
-dependencies, snapshots an existing SQLite database and media directory into
-`BACKUP_ROOT`, runs `payload migrate`, builds the Next.js bundle, restarts
-the `yyh` service (`SERVICE_MANAGER=auto|systemd|pm2|none`), and polls
-`/api/health`. Use `./scripts/deploy.sh --help` for all flags.
+dependencies, builds the Next.js bundle, snapshots an existing SQLite database
+and media directory into `BACKUP_ROOT`, runs `payload migrate`, restarts the
+`yyh` service (`SERVICE_MANAGER=auto|systemd|pm2|none`), and polls
+`/api/health`: the gate requires an explicit HTTP 200 plus a JSON body whose
+top-level `status` is `ok` (the check also opens the database read-only, so a
+missing or damaged file fails the gate). Backup pruning and the
+`data/deployed-sha` record run only after the health gate passes; when the
+gate is skipped (`SERVICE_MANAGER=none` or empty `HEALTH_URL`) the run is
+prepare-only and neither runs.
+Use `./scripts/deploy.sh --help` for all flags.
+
+Pin an exact release instead of pulling the branch tip:
+
+```sh
+./scripts/deploy.sh --ref 0123456789abcdef0123456789abcdef01234567
+```
+
+`--ref` fetches `origin` and checks out the given 40-character commit SHA in
+detached HEAD (mutually exclusive with `--pull`), and `--pull` first returns a
+detached checkout to `main`.
 
 ### Automatic updates from GitHub
 
-`.github/workflows/deploy.yml` runs lint, typecheck and the unit/integration
-coverage suite on every pull request and push to `main`. Once a push to `main`
-passes verification, the workflow connects to the server over SSH and runs
-`./scripts/deploy.sh --pull`. Deployments are serialized so two pushes never
-migrate or restart the service at the same time.
+`.github/workflows/deploy.yml` runs lint, typecheck, the unit/integration
+coverage suite and a production `pnpm build` on every pull request and push to
+`main`. Once a push to `main` passes verification, the workflow connects to
+the server over SSH and deploys the exact commit that passed verification
+(fixed-SHA mechanism): it fetches `origin`, extracts `scripts/deploy.sh` from
+the pushed SHA itself (`git show "$DEPLOY_SHA:scripts/deploy.sh"` into an
+untracked `.deploy-next.sh`), and runs that copy with `--ref`. Because the
+script always comes from the SHA under deployment, a server whose checkout
+still has an older deploy script (one that does not understand `--ref`) can
+bootstrap itself on the very first run — the old script is never invoked.
+Deployments are serialized so two pushes never migrate or restart the service
+at the same time.
+
+#### First-deploy bootstrap runbook
+
+Owner: the repository owner (the human operating the production server).
+
+1. One-time server setup: clone the repository into the deploy path (for
+   example `/srv/yyh`), add `.env.production` with the production variables,
+   and confirm the deploy user can `git fetch origin` with the deploy key.
+2. Merge a commit that contains the new deploy chain and push to `main` (or
+   trigger **Run workflow** on the commit). The workflow fetches the pushed
+   SHA, extracts its deploy script to `scripts/.deploy-next.sh` (untracked,
+   next to the real one), and runs `./scripts/.deploy-next.sh --ref <SHA>`,
+   which detaches the checkout at that SHA.
+3. Verify: `cat data/deployed-sha` on the server prints the deployed SHA and
+   `/api/health` returns 200 with `{"status":"ok","database":"ok"}`.
+4. Rollback: run the workflow against an older SHA, or check out the previous
+   SHA on the server and restart the service manually.
 
 One-time setup:
 
