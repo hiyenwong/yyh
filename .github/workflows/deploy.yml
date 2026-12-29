@@ -42,6 +42,17 @@ jobs:
       - name: Unit and integration tests
         run: pnpm test:coverage
 
+      - name: Build
+        env:
+          APP_ENV: production
+          CONTENT_SOURCE: payload
+          DATABASE_URL: file:./data/ci-build.db
+          MEDIA_DIR: ./data/media
+          SITE_URL: https://ci.example.com
+          PAYLOAD_SECRET: ci-dummy-payload-secret-0123456789abcdef
+          PREVIEW_SECRET: ci-dummy-preview-secret-0123456789abcdef
+        run: pnpm build
+
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
@@ -81,6 +92,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || vars.DEPLOY_PORT || '22' }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_SHA: ${{ github.sha }}
         run: |
           ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_PATH' && git pull --ff-only && ./scripts/deploy.sh --pull"
+            "cd '$DEPLOY_PATH' && ./scripts/deploy.sh --ref '$DEPLOY_SHA'"

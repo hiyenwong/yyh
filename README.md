@@ -33,11 +33,20 @@ live volume and retain seven daily and four weekly copies.
 ```sh
 pnpm archive:backup create /path/to/backups/2026-12-09
 pnpm archive:backup restore /path/to/backups/2026-12-09 /path/to/a-new-restore-directory
+pnpm archive:backup prune /path/to/backups --keep 7
 ```
 
 The parent directory must exist. Both commands require a new destination.
 Check the restored application with `DATABASE_URL` and `MEDIA_DIR` pointing to
 the restored files before switching the live service to them.
+
+`prune` rotates `pre-deploy-YYYYMMDDTHHMMSSZ` snapshots in place: it keeps the
+`--keep N` newest (default 7), verifies each candidate against its manifest
+before deleting, protects the newest snapshot unconditionally, and never
+removes a snapshot that fails verification. Pass `--dry-run` to only print
+what would be deleted. The deploy script runs it automatically after a
+healthy release (override the retention with `BACKUP_KEEP`, skip with
+`--skip-prune`).
 
 ## Production traffic
 
@@ -60,18 +69,34 @@ To build and release on the server, put the production variables in
 ```
 
 The script validates the production environment, installs locked
-dependencies, snapshots an existing SQLite database and media directory into
-`BACKUP_ROOT`, runs `payload migrate`, builds the Next.js bundle, restarts
-the `yyh` service (`SERVICE_MANAGER=auto|systemd|pm2|none`), and polls
-`/api/health`. Use `./scripts/deploy.sh --help` for all flags.
+dependencies, builds the Next.js bundle, snapshots an existing SQLite database
+and media directory into `BACKUP_ROOT`, runs `payload migrate`, restarts the
+`yyh` service (`SERVICE_MANAGER=auto|systemd|pm2|none`), and polls
+`/api/health` for an HTTP 200 whose body reports `"status":"ok"` (the check
+also opens the database read-only, so a missing or damaged file fails the
+gate). After a healthy release it prunes old pre-deploy snapshots and, when a
+specific commit was deployed, records it in `data/deployed-sha`.
+Use `./scripts/deploy.sh --help` for all flags.
+
+Pin an exact release instead of pulling the branch tip:
+
+```sh
+./scripts/deploy.sh --ref 0123456789abcdef0123456789abcdef01234567
+```
+
+`--ref` fetches `origin` and checks out the given 40-character commit SHA in
+detached HEAD (mutually exclusive with `--pull`), and `--pull` first returns a
+detached checkout to `main`.
 
 ### Automatic updates from GitHub
 
-`.github/workflows/deploy.yml` runs lint, typecheck and the unit/integration
-coverage suite on every pull request and push to `main`. Once a push to `main`
-passes verification, the workflow connects to the server over SSH and runs
-`./scripts/deploy.sh --pull`. Deployments are serialized so two pushes never
-migrate or restart the service at the same time.
+`.github/workflows/deploy.yml` runs lint, typecheck, the unit/integration
+coverage suite and a production `pnpm build` on every pull request and push to
+`main`. Once a push to `main` passes verification, the workflow connects to
+the server over SSH and runs `./scripts/deploy.sh --ref <commit SHA>` so the
+server checks out the exact commit that passed verification. Deployments are
+serialized so two pushes never migrate or restart the service at the same
+time.
 
 One-time setup:
 
