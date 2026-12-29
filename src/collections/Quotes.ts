@@ -1,5 +1,6 @@
 import type { CollectionBeforeChangeHook, CollectionConfig, CollectionSlug, PayloadRequest, TextFieldSingleValidation } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
+import { readPublishedForReaders } from '../access/drafts'
 import { limitVisitorQueries } from '../access/visitorQueries'
 import { checkPairedLanguage, languagePairs, pairName, rememberPair, refusePairedPublication, savePairedLanguage } from '../fields/language-pair'
 import { failField, findSavedLocales, readPublished } from '../fields/publishing'
@@ -78,7 +79,7 @@ export const Quotes: CollectionConfig = {
   },
   endpoints: [bulkUnpublish('quotes'), discardCollectionDraft('quotes'), restoreCollectionVersionAsDraft('quotes')],
   hooks: {
-    beforeOperation: [limitVisitorQueries, blockNativeRestore, rememberPair, oneLanguage.beforeOperation],
+    beforeOperation: [readPublishedForReaders, limitVisitorQueries, blockNativeRestore, rememberPair, oneLanguage.beforeOperation],
     beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), requireQuoteText],
     // The public record is put right first, so a later failure cannot leave the other language's draft public.
     afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status')],

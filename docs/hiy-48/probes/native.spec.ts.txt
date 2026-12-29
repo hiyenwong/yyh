@@ -1,0 +1,72 @@
+import { expect } from '@playwright/test'
+import { test } from '../../tests/e2e/admin/archive-fixtures'
+
+test.beforeEach(async ({ cms, page }) => {
+  test.setTimeout(120_000)
+  expect((await cms.request.post('/api/users/login', { data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })).ok()).toBeTruthy()
+  expect((await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })).ok()).toBeTruthy()
+  await page.setViewportSize({ width: 1600, height: 1000 })
+})
+
+test('3: published plus newer draft is readable as published', async ({ cms, page }) => {
+  const id = await cms.publish('articles', { title: 'Published English' }, '公开中文')
+  await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: 'SECRET unpublished Chinese' })
+  await page.goto(`/admin/collections/articles/${id}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  await page.screenshot({ path: 'test-results/probe-output/item3.png', fullPage: true })
+  console.log('ITEM3', { title: await page.locator('#field-title').count() ? await page.locator('#field-title').inputValue() : null, text: (await page.locator('body').innerText()).slice(-700) })
+  await expect(page.locator('#field-title')).toHaveValue('公开中文')
+  await expect(page.getByText('SECRET unpublished Chinese', { exact: true })).toHaveCount(0)
+})
+
+test('4,7,8: native read-only collection controls', async ({ cms, page }) => {
+  const id = await cms.publish('articles', { title: 'Published controls' }, '只读检查')
+  await page.goto(`/admin/collections/articles/${id}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  console.log('ITEM4', { versions: await page.getByRole('link', { name: /Versions/ }).count(), buttons: await page.getByRole('button').allTextContents() })
+  await expect(page.getByRole('link', { name: /Versions/ })).toHaveCount(0)
+  await page.goto('/admin/collections/articles?locale=zh')
+  await page.waitForLoadState('networkidle')
+  console.log('ITEM7', { nav: await page.locator('nav').allTextContents() })
+  await page.getByRole('checkbox').first().check()
+  await expect(page.getByRole('button', { name: /^(Delete|Edit|Unpublish)/ })).toHaveCount(0)
+  console.log('ITEM8', { checkboxes: await page.getByRole('checkbox').count(), buttons: await page.getByRole('button').allTextContents() })
+  await page.screenshot({ path: 'test-results/probe-output/items4-7-8.png', fullPage: true })
+})
+
+test('5: native read-only global menu and scoped hiding', async ({ page }) => {
+  await page.goto('/admin/globals/siteSettings?locale=zh')
+  await page.waitForLoadState('networkidle')
+  console.log('ITEM5', { menu: await page.locator('.doc-controls__dots').count() })
+  await page.addStyleTag({ content: '.doc-controls__dots { display: none; }' })
+  await expect(page.locator('.doc-controls__dots')).toBeHidden()
+  await page.screenshot({ path: 'test-results/probe-output/item5.png', fullPage: true })
+})
+
+test('1: media native controls and scoped hiding', async ({ cms, page }) => {
+  const id = await cms.upload('probe-controls.webp', 'Probe controls')
+  await page.goto(`/admin/collections/media/${id}?locale=zh`)
+  await page.waitForLoadState('networkidle')
+  console.log('ITEM1', { buttons: await page.getByRole('button').allTextContents(), classes: await page.locator('[class*="__edit"], [class*="__remove"]').evaluateAll((nodes) => nodes.map((n) => n.className)) })
+  await page.screenshot({ path: 'test-results/probe-output/item1-before.png', fullPage: true })
+  await page.addStyleTag({ content: '.file-details__remove, .file-field__remove, .file-field__edit { display: none; }' })
+  await expect(page.locator('.file-details__remove')).toBeHidden()
+  console.log('ITEM1 hidden', { edits: await page.locator('.file-field__edit:visible').count(), removes: await page.locator('.file-field__remove:visible').count() })
+  await page.screenshot({ path: 'test-results/probe-output/item1-after.png', fullPage: true })
+})
+
+test('2: unreadable selected relationship keeps id without title', async ({ cms, page }) => {
+  const image = await cms.upload('probe-relation.webp', 'Probe relation')
+  const id = await cms.publish('artworks', { title: 'SECRET artwork title', images: [image], dateValue: '2000', datePrecision: 'year' }, 'SECRET 作品标题')
+  expect((await cms.request.post('/api/globals/homePage?locale=zh', { headers: cms.headers, data: { featuredArtwork: id, _status: 'published' } })).ok()).toBeTruthy()
+  await cms.update(`/api/artworks/${id}?locale=zh&unpublishAllLocales=true`, { _status: 'draft' })
+  const response = await page.request.get('/api/globals/homePage?locale=zh&draft=true&depth=1')
+  console.log('ITEM2 response', JSON.stringify((await response.json()).featuredArtwork))
+  await page.goto('/admin/globals/homePage?locale=zh')
+  await page.waitForLoadState('networkidle')
+  const field = page.locator('#field-featuredArtwork')
+  console.log('ITEM2 UI', await field.locator('..').innerText())
+  await page.screenshot({ path: 'test-results/probe-output/item2.png', fullPage: true })
+  await expect(field.locator('..')).not.toContainText('SECRET')
+  await expect(field.locator('..')).toContainText(String(id))
+})

@@ -4,6 +4,7 @@ import type {
 } from 'payload'
 import { APIError, Forbidden, isolateObjectProperty, NotFound } from 'payload'
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
+import { mayReadDrafts } from '../access/drafts'
 import {
   asLanguage, isBlank, labelWithGroup, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
   type Language, type LanguageStatus,
@@ -78,8 +79,8 @@ export function requireForPublication(required: Requirement[]): CollectionBefore
 
 // Visitors may only receive the languages that are published. Text in the other language is
 // removed here, before Payload could use it to fill an empty field.
-export const hideUnpublishedLanguages: CollectionBeforeReadHook = ({ collection, doc, overrideAccess, req }) => {
-  if (overrideAccess || req.user) return doc
+export const hideUnpublishedLanguages: CollectionBeforeReadHook = async ({ collection, doc, overrideAccess, req }) => {
+  if (overrideAccess || await mayReadDrafts(req, { collection })) return doc
   const requested = req.locale === 'all' ? languages : [asLanguage(req.locale)]
   const visible = publishedLanguages(doc._status).filter((language) => requested.includes(language))
   return ['_status', ...textPaths(collection.fields)].reduce<Doc>((result, path) => {

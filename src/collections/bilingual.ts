@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { CollectionConfig, Field } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
+import { readPublishedForReaders } from '../access/drafts'
 import { limitVisitorQueries } from '../access/visitorQueries'
 import {
   baseLocaleField, finishLanguageChange, forgetReview, hideUnpublishedLanguages, languageEndpoints, lockPublishedSlug,
@@ -55,7 +56,7 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
       create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
     },
     hooks: {
-      beforeOperation: [limitVisitorQueries, rememberPublication, ...(isPaired ? [rememberPair] : [])],
+      beforeOperation: [readPublishedForReaders, limitVisitorQueries, rememberPublication, ...(isPaired ? [rememberPair] : [])],
       beforeValidate: [...(isPaired ? [setPairedSlug] : []), setSlug, setBaseLocale, ...(hooks?.beforeValidate ?? [])],
       beforeChange: [...(isPaired ? [refusePairedPublication('language-drafts')] : []), ...(hooks?.beforeChange ?? []), requireForPublication(requirements), lockPublishedSlug, prepareLanguageChange],
       afterChange: [finishLanguageChange, ...(isPaired ? [savePairedLanguage('language-drafts')] : [])],

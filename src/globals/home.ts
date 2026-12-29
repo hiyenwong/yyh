@@ -1,5 +1,6 @@
 import type { Field, GlobalConfig } from 'payload'
 import { isAuthenticated } from '../access/isAuthenticated'
+import { readPublishedGlobalForReaders } from '../access/drafts'
 import { homeWorkLabels, publishedEntries, publishedQuotes, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
 import { readPublished } from '../fields/publishing'
 import { adminLabel } from '../i18n/admin'
@@ -42,6 +43,7 @@ export const HomePage: GlobalConfig = {
   access: { read: readPublished, readVersions: isAuthenticated, update: isAuthenticated },
   versions: { drafts: { validate: true }, max: 50 },
   hooks: {
+    beforeRead: [readPublishedGlobalForReaders],
     beforeOperation: [blockDirectRestore, rememberPair, oneLanguage.beforeOperation],
     beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), keepHomePublished],
     afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status')],
