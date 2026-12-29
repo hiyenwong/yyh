@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './archive-fixtures'
+import { test, textBody } from './archive-fixtures'
 
 for (const filter of ['search', 'status'] as const) {
   test(`native bulk unpublish across all pages with ${filter}, reopen editor and refresh visitor`, async ({ cms, page, baseURL, request }) => {
@@ -69,15 +69,15 @@ for (const selection of ['multiple', 'all-pages'] as const) {
     const marker = `D1-${selection}`
     const ids: number[] = []
     for (let n = 0; n < 22; n++) {
-      const id = await cms.create('articles', { title: `${marker} English ${n}`, summary: 'Excerpt', type: 'literature' }, '?locale=en&draft=true')
-      await cms.update(`/api/articles/${id}?locale=zh&draft=true`, { title: `${marker} 中文 ${n}`, summary: '摘要' })
+      const id = await cms.create('articles', { title: `${marker} English ${n}`, body: textBody('Body'), type: 'literature' }, '?locale=en&draft=true')
+      await cms.update(`/api/articles/${id}?locale=zh&draft=true`, { title: `${marker} 中文 ${n}`, body: textBody('正文') })
       await cms.update(`/api/articles/${id}?locale=${n % 3 === 0 ? 'en' : 'zh'}${n % 3 === 2 ? '&publishAllLocales=true' : ''}`, { _status: 'published' })
       await cms.update(`/api/articles/${id}?locale=zh&draft=true`, { title: `${marker} 最新 ${n}` })
       ids.push(id)
     }
     // Same search match, different latest-draft status: this record must stay public.
-    const excluded = await cms.create('articles', { title: `${marker} excluded`, summary: 'Excerpt', type: 'literature' }, '?locale=en&draft=true')
-    await cms.update(`/api/articles/${excluded}?locale=zh&draft=true`, { title: `${marker} 筛选外`, summary: '摘要' })
+    const excluded = await cms.create('articles', { title: `${marker} excluded`, body: textBody('Body'), type: 'literature' }, '?locale=en&draft=true')
+    await cms.update(`/api/articles/${excluded}?locale=zh&draft=true`, { title: `${marker} 筛选外`, body: textBody('正文') })
     await cms.update(`/api/articles/${excluded}?locale=zh&publishAllLocales=true`, { _status: 'published' })
     const excludedDraft = await (await cms.request.get(`/api/articles/${excluded}?locale=all&draft=true&fallback-locale=null`)).json()
     await page.context().addCookies((await cms.request.storageState()).cookies)

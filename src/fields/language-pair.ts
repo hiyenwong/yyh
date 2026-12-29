@@ -73,13 +73,20 @@ const loadOther = (name: string): FieldHook => async ({ collection, data, global
 }
 
 // Replaces each localized text field by a pair: the field in Chinese and a copy for English next to it.
-// Fields inside groups, rows, tabs and collapsibles are paired too.
+// Fields inside groups, rows, tabs and collapsibles are paired too. A retired field (its input replaced
+// by NoField, see fields/retired.ts) is not paired: the form shows nothing of it in either language.
 export function languagePairs(fields: Field[]): Field[] {
+  const retired = (field: Field): boolean => {
+    const component = field.admin?.components?.Field
+    return (typeof component === 'string' && component.includes('/NoField#NoField'))
+      || (typeof component === 'object' && component !== null && 'path' in component
+        && typeof (component as { path?: unknown }).path === 'string' && (component as { path: string }).path.includes('/NoField#NoField'))
+  }
   return fields.flatMap((field): Field[] => {
     if (field.type === 'tabs') return [{ ...field, tabs: field.tabs.map((tab) => ({ ...tab, fields: languagePairs(tab.fields) })) }]
     if (field.type === 'group' || field.type === 'collapsible') return [{ ...field, fields: languagePairs(field.fields) } as Field]
     if (field.type === 'row' && !String(field.admin?.className ?? '').includes('language-pair')) return [{ ...field, fields: languagePairs(field.fields) }]
-    if (!isPaired(field)) return [field]
+    if (!isPaired(field) || retired(field)) return [field]
     const left = { ...field, label: suffixed(field.label as Label, field.name, 'Chinese', '中文') } as Field
     const right = {
       ...field, name: pairName(field.name), label: suffixed(field.label as Label, field.name, 'English', '英文'),
