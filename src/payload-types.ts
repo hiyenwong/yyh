@@ -982,6 +982,16 @@ export interface Article {
       | null;
     image?: (number | null) | Media;
   };
+  searchText?: string | null;
+  bodyBackup?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Use lowercase letters, numbers and hyphens.
    */
@@ -1810,6 +1820,8 @@ export interface ArticlesSelect<T extends boolean = true> {
         _orig_description?: T;
         image?: T;
       };
+  searchText?: T;
+  bodyBackup?: T;
   slug?: T;
   updatedAt?: T;
   createdAt?: T;
