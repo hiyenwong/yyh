@@ -4,15 +4,15 @@ import { runScheduledBackup } from '../src/lib/payload/scheduled-backup'
 import { getEnv } from '../src/lib/env'
 import { createBackup, pruneBackups, restoreBackup } from '../src/lib/payload/backup'
 
-const [operation, target, destination, ...rest] = process.argv.slice(2)
-if ((operation === 'create' || operation === 'scheduled') && target && !destination) {
+const [operation, target, ...rest] = process.argv.slice(2)
+if ((operation === 'create' || operation === 'scheduled') && target && rest.length === 0) {
   const env = getEnv()
   const database = env.DATABASE_URL.startsWith('file://')
     ? fileURLToPath(env.DATABASE_URL) : resolve(env.DATABASE_URL.slice('file:'.length))
   const save = operation === 'scheduled' ? runScheduledBackup : createBackup
   await save({ database, media: resolve(env.MEDIA_DIR), destination: resolve(target) })
-} else if (operation === 'restore' && target && destination) {
-  await restoreBackup(resolve(target), resolve(destination))
+} else if (operation === 'restore' && target && rest.length === 1) {
+  await restoreBackup(resolve(target), resolve(rest[0]))
 } else if (operation === 'prune' && target) {
   let keep = 7
   let dryRun = false
