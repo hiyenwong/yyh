@@ -26,7 +26,7 @@ const checkPeriod: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => 
 }
 
 export const Exhibitions = bilingualCollection({
-  slug: 'exhibitions',
+  slug: 'exhibitions', isPaired: true,
   labels: { singular: adminLabel('Exhibition', '展览'), plural: adminLabel('Exhibitions', '展览') },
   defaultColumns: ['poster', 'title', 'venue', 'period', 'exhibitionStatus'],
   hooks: {
@@ -47,7 +47,7 @@ export const Exhibitions = bilingualCollection({
 }, [{ path: 'poster', label: adminLabel('poster', '海报') }, { path: 'startDate', label: adminLabel('start date', '开始日期') }])
 
 export const Articles = bilingualCollection({
-  slug: 'articles',
+  slug: 'articles', isPaired: true,
   labels: { singular: adminLabel('Article', '文章'), plural: adminLabel('Articles', '文章') },
   defaultColumns: ['title', 'type', 'author', 'source', 'publishedAt', '_status'],
   hooks: { beforeDelete: [protectReferences([{ collection: 'quotes', fields: ['sourceArticle'] }])] },
@@ -62,7 +62,7 @@ export const Articles = bilingualCollection({
 }, [{ path: 'body', label: adminLabel('body or summary', '正文或摘要'), alternative: 'summary' }])
 
 export const Publications = bilingualCollection({
-  slug: 'publications',
+  slug: 'publications', isPaired: true,
   labels: { singular: adminLabel('Publication', '出版物'), plural: adminLabel('Publications', '出版物') },
   defaultColumns: ['cover', 'title', 'publisher', 'authors', 'publishedAt', 'isbn', '_status'],
   hooks: {
@@ -83,7 +83,7 @@ export const Publications = bilingualCollection({
 })
 
 export const BiographyEvents = bilingualCollection({
-  slug: 'biographyEvents',
+  slug: 'biographyEvents', isPaired: true,
   labels: { singular: adminLabel('Biography Event', '生平事件'), plural: adminLabel('Biography Events', '生平事件') },
   defaultColumns: ['title', 'year', '_status'],
   hooks: { beforeChange: [checkDate] },

@@ -220,7 +220,7 @@ it('locks the address after the first publication in any language', async () => 
   await expect(draft(id, 'zh', { slug: 'address-two', title: '仍可保存' })).resolves.toBeTruthy()
 })
 
-it('publishes several works in the list language and bulk takes down every language', async () => {
+it('publishes several works in the language of the list, and a bulk take-down covers both languages', async () => {
   const ids = [await chineseWork('bulk-a'), await chineseWork('bulk-b')]
   const query = `locale=zh&where[and][0][id][in]=${ids.join(',')}`
   const published = await api('PATCH', `/artworks?${query}&where[and][1][_status][not_equals]=published&draft=true`, { body: { _status: 'published' } })
@@ -233,10 +233,10 @@ it('publishes several works in the list language and bulk takes down every langu
   expect(removed.json.errors).toEqual([])
   for (const id of ids) {
     expect(await cms.findByID({ collection: 'artworks', id, locale: 'en', draft: false })).toMatchObject({ _status: 'draft' })
+    expect((await api('GET', `/artworks/${id}?locale=en`, { signedIn: false })).status).toBe(404)
     expect(await cms.findByID({ collection: 'artworks', id, locale: 'en', draft: true })).toMatchObject({ catalogueNumber: `D-${id}` })
   }
-  expect((await shown('bulk-b')).zh).toBeUndefined()
-  expect((await shown('bulk-b')).en).toBeUndefined()
+  expect(await shown('bulk-b')).toEqual({ en: undefined, zh: undefined })
 })
 
 it('lets the home page use a work published in one language and shows it only there', async () => {
@@ -349,4 +349,76 @@ it('keeps the address locked after old versions are deleted', async () => {
   for (let index = 0; index < 26; index++) await draft(id, 'zh', { catalogueNumber: String(index) })
   await expect(draft(id, 'zh', { slug: 'moved' })).rejects.toThrow()
   expect(await visit('/artworks?locale=zh')).not.toContain('publishedOnce')
+})
+
+// The list's bulk "Unpublish" sends one language and no ID, and means to take the entries down.
+it('takes both languages down in a bulk take-down from the list, and keeps both drafts', async () => {
+  const work = await chineseWork('bulk-down', { summary: '批量摘要' })
+  await publish(work, 'zh')
+  await publish(work, 'en', { title: 'Bulk down' })
+  const article = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Bulk article', summary: 'Excerpt', type: 'literature' } })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', draft: true, data: { title: '批量文章', summary: '摘录' } })
+  await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
+
+  for (const [collection, id, title] of [['artworks', work, 'Bulk down'], ['articles', article.id, 'Bulk article']] as const) {
+    for (const locale of ['en', 'zh']) expect((await api('GET', `/${collection}/${id}?locale=${locale}`, { signedIn: false })).status, `${collection} ${locale} before`).toBe(200)
+    const down = await api('PATCH', `/${collection}?locale=zh&where[id][in]=${id}`, { body: { _status: 'draft' } })
+    expect(down.status, JSON.stringify(down.json)).toBe(200)
+    for (const locale of ['en', 'zh']) expect((await api('GET', `/${collection}/${id}?locale=${locale}`, { signedIn: false })).status, `${collection} ${locale} after`).toBe(404)
+    const saved = await cms.findByID({ collection, id, locale: 'all', draft: true }) as unknown as { title: Record<string, string> }
+    expect(saved.title.en).toBe(title)
+    expect(saved.title.zh).toBeTruthy()
+  }
+})
+
+// The list asks for entries whose status in its own language is not a draft, which leaves out entries public in the other language only.
+it('takes down entries that are public in English only, Chinese only, or both, in one bulk take-down', async () => {
+  const made = async (label: string) => {
+    const created = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: `Mixed ${label}`, summary: 'Excerpt', type: 'literature' } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: `混合${label}`, summary: '摘录' } })
+    return created.id
+  }
+  const [onlyEn, onlyZh, both, afterZhDown] = [await made('en'), await made('zh'), await made('both'), await made('later')]
+  await cms.update({ collection: 'articles', id: onlyEn, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: onlyZh, locale: 'zh', data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: both, publishAllLocales: true, data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: afterZhDown, publishAllLocales: true, data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: afterZhDown, locale: 'zh', data: { _status: 'draft' } })
+  const ids = [onlyEn, onlyZh, both, afterZhDown]
+  const down = await api('PATCH', `/articles?locale=zh&where[and][0][_status][not_equals]=draft&where[and][1][id][in]=${ids.join(',')}`, { body: { _status: 'draft' } })
+  expect(down.status, JSON.stringify(down.json)).toBe(200)
+  expect(down.json.docs, JSON.stringify(down.json)).toHaveLength(4)
+  expect(down.json.errors).toEqual([])
+  for (const id of ids) {
+    for (const locale of ['en', 'zh']) expect((await api('GET', `/articles/${id}?locale=${locale}`, { signedIn: false })).status, `${id} ${locale}`).toBe(404)
+    const saved = await cms.findByID({ collection: 'articles', id, locale: 'all', draft: true }) as unknown as { title: Record<string, string> }
+    expect(saved.title.en).toBeTruthy()
+    expect(saved.title.zh).toBeTruthy()
+  }
+})
+
+// A filter set in the list keeps its own meaning: "status is not draft" there is about the language of the list.
+it('takes down only what the list shows when the list has its own status filter', async () => {
+  const made = async (label: string) => {
+    const created = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: `Filtered ${label}`, summary: 'Excerpt', type: 'literature' } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: `筛选${label}`, summary: '摘录' } })
+    return created.id
+  }
+  const [shownZh, onlyEn, zhDownEnPublic] = [await made('zh'), await made('en'), await made('later')]
+  await cms.update({ collection: 'articles', id: shownZh, locale: 'zh', data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: onlyEn, locale: 'en', data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: zhDownEnPublic, publishAllLocales: true, data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: zhDownEnPublic, locale: 'zh', data: { _status: 'draft' } })
+  const ids = [shownZh, onlyEn, zhDownEnPublic].join(',')
+  const query = `where[and][0][_status][not_equals]=draft&where[and][1][and][0][_status][not_equals]=draft&where[and][2][id][in]=${ids}`
+  const down = await api('PATCH', `/articles?locale=zh&${query}`, { body: { _status: 'draft' } })
+  expect(down.status, JSON.stringify(down.json)).toBe(200)
+  expect(down.json.docs.map((doc: { id: number }) => doc.id), JSON.stringify(down.json)).toEqual([shownZh])
+  expect((await api('GET', `/articles/${shownZh}?locale=zh`, { signedIn: false })).status).toBe(404)
+  expect((await api('GET', `/articles/${onlyEn}?locale=en`, { signedIn: false })).status).toBe(200)
+  expect((await api('GET', `/articles/${zhDownEnPublic}?locale=en`, { signedIn: false })).status).toBe(200)
+  // Selecting entries by hand, with no filter, still takes down entries public in the other language only.
+  const all = await api('PATCH', `/articles?locale=zh&where[and][0][_status][not_equals]=draft&where[and][1][id][in]=${onlyEn},${zhDownEnPublic}`, { body: { _status: 'draft' } })
+  expect(all.json.docs).toHaveLength(2)
+  for (const id of [onlyEn, zhDownEnPublic]) expect((await api('GET', `/articles/${id}?locale=en`, { signedIn: false })).status).toBe(404)
 })

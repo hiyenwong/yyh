@@ -1,0 +1,113 @@
+
+> yyh@1.1.1 test:e2e:admin /Users/hiyenwong/orca/workspaces/yyh/hiy-15-bilingual
+> playwright test --config playwright.admin.config.ts tests/e2e/admin/bulk-unpublish.spec.ts --headed --trace on
+
+[WebServer] (node:93207) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:93228) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:93251) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[14:30:00] [33mWARN[39m: [36mNo email adapter provided. Email will be written to console. More info at https://payloadcms.com/docs/email/overview.[39m
+[14:30:00] [32mINFO[39m: [36mReading migration files from /Users/hiyenwong/orca/workspaces/yyh/hiy-15-bilingual/src/migrations[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261208_163358_initial[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261208_163358_initial (17ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261208_163654_media_taxonomy[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261208_163654_media_taxonomy (7ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261208_163945_artworks[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261208_163945_artworks (14ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261208_164102_editorial[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261208_164102_editorial (62ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261209_000034_connect_archive_design[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261209_000034_connect_archive_design (4ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261209_122801_curate_home_page[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261209_122801_curate_home_page (2ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261222_083545_quotes_and_home_drafts[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261222_083545_quotes_and_home_drafts (18ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261222_095534_home_sections[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261222_095534_home_sections (8ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261222_105424_artwork_languages[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261222_105424_artwork_languages (13ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261222_150846_editorial_languages[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261222_150846_editorial_languages (41ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261224_084632_hiy40_feedback_fields[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261224_084632_hiy40_feedback_fields (6ms)[39m
+[14:30:00] [32mINFO[39m: [36mMigrating: 20261226_162208_media_rights_optional[39m
+[14:30:00] [32mINFO[39m: [36mMigrated:  20261226_162208_media_rights_optional (9ms)[39m
+
+Running 4 tests using 1 worker
+
+(node:93364) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:93366) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:93402) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:93414) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:93428) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94107) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94108) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94188) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94210) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94231) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94243) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/e2e/admin/bulk-unpublish.spec.ts:5:3 › native bulk unpublish across all pages with search, reopen editor and refresh visitor (9.0s)
+[WebServer] (node:94261) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94283) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94302) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94344) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94383) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94393) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94399) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 tests/e2e/admin/bulk-unpublish.spec.ts:5:3 › native bulk unpublish across all pages with status, reopen editor and refresh visitor (5.8s)
+[WebServer] (node:94422) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94483) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94502) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94524) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94533) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94534) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94569) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94570) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 tests/e2e/admin/bulk-unpublish.spec.ts:67:3 › D1 bilingual articles retain the user status filter during multiple unpublish (5.7s)
+[WebServer] (node:94614) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94622) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94624) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94635) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94658) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94662) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94684) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:94685) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  4 tests/e2e/admin/bulk-unpublish.spec.ts:67:3 › D1 bilingual articles retain the user status filter during all-pages unpublish (6.6s)
+
+  4 passed (30.4s)

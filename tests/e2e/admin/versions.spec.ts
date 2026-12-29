@@ -67,3 +67,28 @@ test('bulk publishes selected content while leaving other records in draft', asy
     totalDocs: 2, docs: [{ title: 'Bulk Proof First' }, { title: 'Bulk Proof Second' }],
   })
 })
+
+// The compare page names a field by its plain name, with the language in front, and shows none of the form's helper copies.
+for (const ui of ['en', 'zh'] as const) {
+  test(`the compare page names an English change "en ${ui === 'en' ? 'Title' : '标题'}" with no helper rows (${ui})`, async ({ cms, page, baseURL }) => {
+    page.setDefaultTimeout(10_000)
+    await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
+    await page.context().addCookies([{ name: 'payload-lng', value: ui, url: String(baseURL) }])
+    await page.setViewportSize({ width: 1440, height: 1400 })
+    const id = await cms.create('articles', { title: `Compare ${ui} one`, summary: 'Excerpt.', type: 'news' }, '?draft=true&locale=en')
+    await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '比较一' })
+    await cms.update(`/api/articles/${id}?draft=true&locale=en`, { title: `Compare ${ui} two` })
+    const { docs } = await (await cms.request.get(`/api/articles/versions?where[parent][equals]=${id}&sort=-updatedAt&limit=1&locale=en`)).json()
+    await page.goto(`/admin/collections/articles/${id}/versions/${docs[0].id}?locale=zh`)
+    await page.waitForLoadState('networkidle')
+    const view = page.locator('.view-version, main').first()
+    const title = ui === 'en' ? 'Title' : '标题'
+    await expect(view).toContainText(new RegExp(`en\\s*${title}(?!\\s*—)`))
+    await view.getByText(/Modified only|仅显示修改/).first().click().catch(() => undefined)
+    await page.waitForTimeout(500)
+    const text = await view.innerText()
+    expect(text).not.toMatch(/— (Chinese|English|中文|英文)/)
+    expect(text).not.toMatch(/_base_|_other_/)
+    await page.screenshot({ path: `/tmp/yyh-shots/5-compare-${ui}.png`, fullPage: true })
+  })
+}

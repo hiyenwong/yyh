@@ -154,16 +154,19 @@ it('forwards the unread original body when the narrow request shape does not mat
 })
 it('keeps unrelated field validation out of quote unpublish and prunes only after completion', async () => {
   const id = await quote()
-  for (let n = 0; n < 27; n++) await cms.update({ collection: 'quotes', id, draft: true, data: { text: `Latest ${n}`, sourceUrl: 'not a URL' } })
+  const config = cms.collections.quotes.config.versions
+  if (!config) throw new Error('Quotes must retain versions')
+  const maximum = config.maxPerDoc!
+  for (let n = 0; n < maximum + 2; n++) await cms.update({ collection: 'quotes', id, draft: true, data: { text: `Latest ${n}`, sourceUrl: 'not a URL' } })
   const create = vi.spyOn(cms.db, 'createVersion')
   const result = await down({ id: { equals: id } })
   expect(result.status).toBe(200)
   // A status-only change needs the safety version, without an extra content put-back.
   expect(create).toHaveBeenCalledTimes(1)
-  expect((await latest(id)).text).toMatchObject({ en: 'Latest 26', zh: '未完成' })
+  expect((await latest(id)).text).toMatchObject({ en: `Latest ${maximum + 1}`, zh: '未完成' })
   const versions = await cms.db.findVersions({ collection: 'quotes', locale: 'all', limit: 0, pagination: false, where: { parent: { equals: id } } })
-  expect(versions.docs.length).toBeLessThanOrEqual(25)
-  expect(versions.docs.some((v) => v.version.text?.en === 'Latest 26' && v.version.text?.zh === '未完成')).toBe(true)
+  expect(versions.docs.length).toBeLessThanOrEqual(maximum)
+  expect(versions.docs.some((v) => v.version.text?.en === `Latest ${maximum + 1}` && v.version.text?.zh === '未完成')).toBe(true)
 })
 it('does not claim success when native update resolves but the public record stays published', async () => {
   const id = await quote()

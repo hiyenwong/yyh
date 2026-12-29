@@ -42,7 +42,7 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     components: {
-      actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage'],
+      actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage', '/components/admin/NarrowBar#NarrowBar'],
       afterDashboard: ['/components/admin/SiteVersion#SiteVersion'],
       beforeLogin: ['/components/admin/AdminLanguage#AdminLanguage'],
     },
@@ -61,7 +61,8 @@ export default buildConfig({
   collections: [Artworks, TaxonomyTerms, Exhibitions, Articles, Publications, BiographyEvents, mediaCollection(env.MEDIA_DIR), Quotes, Users, TranslationReviews],
   globals: [HomePage, AboutPage, SiteSettings],
   sharp,
-  upload: { limits: { fileSize: maxUploadBytes }, abortOnLimit: true },
+  // The form sends each text four times, so a long bilingual body is far above the default size of one field (1 MiB).
+  upload: { limits: { fileSize: maxUploadBytes, fieldSize: 8 * 1024 * 1024 }, abortOnLimit: true },
   db: sqliteAdapter({
     client: { url: env.DATABASE_URL },
     migrationDir: resolve('src/migrations'),

@@ -146,13 +146,15 @@ it('changes nothing public when moving the update time fails, stays changed, and
   expect(await publicRecord('quotes', id)).toBe(before)
 })
 
-it('keeps the version limit and the last draft when 25 versions already exist', async () => {
+// The limit is the one the quotes are configured with: 50 here, since a save of both languages writes two versions.
+it('keeps the version limit and the last draft when the limit of versions already exists', async () => {
+  const limit = Number((cms.collections.quotes.config.versions as { maxPerDoc: number }).maxPerDoc)
   const id = await publishedQuote('Public English', '公开中文')
-  for (let n = 0; n < 30; n += 1) await saveDraft(id, 'en', `Draft ${n}`)
-  expect(await versionCount('quotes', id)).toBe(25)
+  for (let n = 0; n < limit + 5; n += 1) await saveDraft(id, 'en', `Draft ${n}`)
+  expect(await versionCount('quotes', id)).toBe(limit)
   expect((await discard(id, 'zh')).status).toBe(200)
-  expect(await versionCount('quotes', id)).toBe(25)
-  expect(await versionTexts('quotes', id)).toContain('Draft 29')
+  expect(await versionCount('quotes', id)).toBe(limit)
+  expect(await versionTexts('quotes', id)).toContain(`Draft ${limit + 4}`)
 })
 
 // ---- the home page, with its selections ----

@@ -5,7 +5,7 @@ import type {
 import { APIError, Forbidden, isolateObjectProperty, NotFound } from 'payload'
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import {
-  asLanguage, isBlank, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
+  asLanguage, isBlank, labelWithGroup, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
   type Language, type LanguageStatus,
 } from '../lib/content/languages'
 import { failField, findSavedLocales, nestedRequest } from './publishing'
@@ -225,7 +225,18 @@ async function isAwaitingReview(req: PayloadRequest, collection: string, id: num
   return totalDocs > 0
 }
 
-export const finishLanguageChange: CollectionAfterChangeHook = async ({ collection, data, doc, operation, req }) => {
+// A publication or take-down writes the record again after the main save, so the answer would carry an
+// older time than the draft has. A page that records the time of its own request needs the later one.
+export const finishLanguageChange: CollectionAfterChangeHook = async (args) => {
+  const isPublicationChange = args.operation === 'update' && Boolean(publicationOf(args.req)?.changes.has(args.doc.id))
+  const doc = await finishChange(args)
+  if (!isPublicationChange) return doc
+  const latest = await findSavedLocales(args.req, args.collection.slug as CollectionSlug, args.doc.id)
+  const updatedAt = readPath(latest, 'updatedAt')
+  return typeof updatedAt === 'string' ? { ...doc, updatedAt } : doc
+}
+
+const finishChange: CollectionAfterChangeHook = async ({ collection, data, doc, operation, req }) => {
   const change = operation === 'update' ? publicationOf(req)?.changes.get(doc.id) : undefined
   if (!change) return doc
   publicationOf(req)?.changes.delete(doc.id)
@@ -286,7 +297,12 @@ async function readLanguageStatus(req: PayloadRequest, collection: CollectionSlu
     hasChanges: (published.includes(language) && hasSharedChanges) || texts.some((path) => !sameValue(readPath(live, `${path}.${language}`), readPath(latest, `${path}.${language}`))),
     missing: missingFrom(required, (path) => readPath(latest, texts.includes(path) ? `${path}.${language}` : path)),
   })
+  const sharedChanges = published.length
+    ? sharedFields(fields).filter(({ path, isReadOnly }) => !isReadOnly && !sameValue(readPath(live, path), readPath(latest, path)))
+      .map((field) => ({ path: field.path, label: labelWithGroup(field), kind: field.kind, ...(field.options && { options: field.options }) }))
+    : []
   return {
+    updatedAt: String(readPath(latest, 'updatedAt') ?? ''), sharedChanges,
     baseLocale, needsReview: needsReview && published.length === languages.length,
     shared: published.length ? Object.fromEntries(sharedFields(fields).map(({ path }) => [path, readPath(live, path) ?? null])) : {},
     draft: Object.fromEntries(sharedFields(fields).map(({ path }) => [path, readPath(latest, path) ?? null])),

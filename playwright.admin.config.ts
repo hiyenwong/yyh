@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { defineConfig } from '@playwright/test'
 
-// The port can be moved when another run is using it.
+// 3101 unless E2E_ADMIN_PORT says otherwise, for a machine where that port is taken.
 const port = process.env.E2E_ADMIN_PORT ?? '3101'
 const siteUrl = `http://127.0.0.1:${port}`
 
