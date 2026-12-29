@@ -245,26 +245,37 @@ esac
 
 HEALTH_CONFIRMED=false
 if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
-  log "Waiting for health check at $HEALTH_URL (requires HTTP 200 with a \"status\":\"ok\" body)"
+  log "Waiting for health check at $HEALTH_URL (requires HTTP 200 with top-level \"status\":\"ok\" JSON)"
   HEALTH_OK=false
   HEALTH_CODE=""
   HEALTH_BODY=""
+  CURL_STATUS=""
   for _ in {1..30}; do
-    response="$(curl -sS -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null || true)"
-    if [[ -n "$response" ]]; then
-      HEALTH_CODE="${response##*$'\n'}"
-      HEALTH_BODY="${response%"$HEALTH_CODE"}"
-      HEALTH_BODY="${HEALTH_BODY%$'\n'}"
-      if [[ "$HEALTH_CODE" == "200" ]] \
-        && printf '%s' "$HEALTH_BODY" | grep -q '"status":"ok"'; then
-        HEALTH_OK=true
-        break
+    # Probe in a subshell that reports curl's own exit status: a transport
+    # failure (e.g. exit 18 with a partial body) must be rejected, never
+    # parsed as a success.
+    probe="$(
+      if response="$(curl -sS -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null)"; then
+        status=0
+      else
+        status=$?
       fi
+      printf '%s\n__curl_exit__=%s\n' "$response" "$status"
+    )"
+    CURL_STATUS="${probe##*$'\n__curl_exit__='}"
+    HEALTH_BODY="${probe%$'\n'__curl_exit__=*}"
+    HEALTH_CODE="${HEALTH_BODY##*$'\n'}"
+    HEALTH_BODY="${HEALTH_BODY%"$HEALTH_CODE"}"
+    HEALTH_BODY="${HEALTH_BODY%$'\n'}"
+    if [[ "$CURL_STATUS" == "0" && "$HEALTH_CODE" == "200" ]] \
+      && printf '%s' "$HEALTH_BODY" | pnpm exec node -e 'const b = JSON.parse(require("fs").readFileSync(0)); process.exit(b && b.status === "ok" ? 0 : 1)' 2>/dev/null; then
+      HEALTH_OK=true
+      break
     fi
     sleep 1
   done
   if [[ "$HEALTH_OK" != true ]]; then
-    die "Health check failed after 30s: $HEALTH_URL (last HTTP ${HEALTH_CODE:-<no response>}, body: ${HEALTH_BODY:-<empty>})"
+    die "Health check failed after 30s: $HEALTH_URL (last HTTP ${HEALTH_CODE:-<no response>}, curl exit ${CURL_STATUS:-<none>}, body: ${HEALTH_BODY:-<empty>})"
   fi
   HEALTH_CONFIRMED=true
   log "Health check passed."
