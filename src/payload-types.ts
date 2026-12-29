@@ -820,25 +820,6 @@ export interface Article {
     | boolean
     | null;
   summary?: string | null;
-  _other_summary?: string | null;
-  _base_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
   body?: {
     root: {
       type: string;
@@ -1757,9 +1738,6 @@ export interface ArticlesSelect<T extends boolean = true> {
   _base_title?: T;
   _orig_title?: T;
   summary?: T;
-  _other_summary?: T;
-  _base_summary?: T;
-  _orig_summary?: T;
   body?: T;
   _other_body?: T;
   _base_body?: T;
