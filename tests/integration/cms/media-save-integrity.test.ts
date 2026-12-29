@@ -73,10 +73,12 @@ const cases = [
   { name: 'crop-success', query: edits, data: { alt: 'new alt' }, status: 200 },
   { name: 'focal-empty-alt', query: 'uploadEdits[focalPoint][x]=25&uploadEdits[focalPoint][y]=75&uploadEdits[heightInPixels]=1600&uploadEdits[widthInPixels]=2400', data: { alt: '' }, status: 400 },
   { name: 'metadata-empty-alt', data: { alt: '' }, status: 400 },
+  { name: 'metadata-locked', lock: true, data: { alt: 'valid' }, status: 423 },
+  { name: 'focal-locked', lock: true, query: 'uploadEdits[focalPoint][x]=25&uploadEdits[focalPoint][y]=75&uploadEdits[heightInPixels]=1600&uploadEdits[widthInPixels]=2400', data: { alt: 'valid' }, status: 423 },
   { name: 'crop-invalid-geometry', query: edits.replace('widthInPixels]=1200', 'widthInPixels]=9000'), data: { alt: 'valid' }, status: 400 },
   { name: 'replacement-no-locale-empty-alt', locale: '', file: true, data: { alt: '' }, status: 400 },
-  { name: 'replacement-stale-baseline', stale: true, file: true, data: { alt: 'My stale edit', _orig_alt: 'Original alt' }, status: 200 },
-  { name: 'crop-stale-baseline', stale: true, query: edits, data: { alt: 'My stale edit', _orig_alt: 'Original alt' }, status: 200 },
+  { name: 'replacement-stale-baseline', stale: true, file: true, data: { alt: 'My stale edit', _orig_alt: 'Original alt' }, status: 409 },
+  { name: 'crop-stale-baseline', stale: true, query: edits, data: { alt: 'My stale edit', _orig_alt: 'Original alt' }, status: 409 },
 ]
 it.each(cases)('$name', async c => {
   const created = await cms.create({ collection: 'media', locale: 'en', file: await plate(`${c.name}.png`), data: { alt: 'Original alt', credit: 'local synthetic' } })

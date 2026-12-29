@@ -1,6 +1,5 @@
-import { Locked, ValidationError } from 'payload'
+import { Locked } from 'payload'
 import type { CollectionBeforeOperationHook, CollectionSlug, PayloadRequest } from 'payload'
-import { asLanguage, isBlank, readPath } from '../content/languages'
 
 // Payload replaces the file of an image before its own field validation and document-lock check run
 // (generateFileData deletes the old file and derived sizes first). A save that is refused there leaves
@@ -41,26 +40,8 @@ async function refuseLockedDocument(slug: CollectionSlug, id: number, args: Upda
   }
 }
 
-// The required alternative text, checked the way Payload's own validation checks it on an update, so a
-// refusal here is never a save Payload would have accepted: for one language the resulting text must be
-// there (sent, or saved when the request leaves it out); for locale=all only a language the request names.
-function blankAltErrors(data: Record<string, unknown>, saved: Record<string, unknown>, locale: string, t: PayloadRequest['t']): { path: string; label: string; message: string }[] {
-  const required = t('validation:required')
-  const sent = data.alt
-  if (locale === 'all') {
-    if (sent === undefined) return []
-    if (sent === null || typeof sent !== 'object') {
-      return isBlank(sent) ? [{ path: 'alt', label: 'Alternative Text', message: required }] : []
-    }
-    return Object.entries(sent as Record<string, unknown>)
-      .filter(([, value]) => isBlank(value))
-      .map(([language]) => ({ path: 'alt', label: `Alternative Text (${language})`, message: required }))
-  }
-  const language = asLanguage(locale)
-  const resulting = sent === undefined ? readPath(saved, `alt.${language}`) : sent
-  return isBlank(resulting) ? [{ path: 'alt', label: 'Alternative Text', message: required }] : []
-}
-
+// Required alternative text is checked by refusePairedSaveBeforeUpload, which runs first
+// and accounts for text kept from a newer language-pair save. Only the lock check remains here.
 export const refuseMediaSaveBeforeUpload: CollectionBeforeOperationHook = async ({ args, collection, operation, req }) => {
   if (operation !== 'update' && operation !== 'updateByID') return args
   const rawId = (args as UpdateArgs).id
@@ -76,9 +57,5 @@ export const refuseMediaSaveBeforeUpload: CollectionBeforeOperationHook = async 
   }) as Record<string, unknown> | null
   if (!saved) return args
   await refuseLockedDocument(collection.slug, id, args as UpdateArgs, req)
-  const localization = req.payload.config.localization
-  const locale = typeof req.locale === 'string' && req.locale ? req.locale : localization ? localization.defaultLocale : 'en'
-  const errors = blankAltErrors((args as UpdateArgs).data ?? {}, saved, locale, req.t)
-  if (errors.length) throw new ValidationError({ errors }, req.t)
   return args
 }
