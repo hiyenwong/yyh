@@ -218,6 +218,14 @@ form:has([data-language-switching]) .rs__input {
     margin-top: 4px;
   }
 
+  /* The mobile nav is 100vw wide inside a zero-width grid column, so with a classic scrollbar its
+     box sticks out past the layout by the scrollbar width and the page scrolls sideways into empty
+     space. Clipping the template horizontally contains it. overflow-x: clip (unlike hidden) creates
+     no scroll container, so position: sticky in the page keeps the viewport as its scrollport. */
+  .template-default {
+    overflow-x: clip;
+  }
+
   /* D2: the header on two lines. The controls come first, the breadcrumbs under them. */
   .app-header {
     height: auto;
