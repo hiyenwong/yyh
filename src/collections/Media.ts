@@ -4,6 +4,7 @@ import { mediaReferences, protectReferences } from '../lib/content/references'
 import { isAuthenticated } from '../access/isAuthenticated'
 import { imageMimes, validateUpload } from '../lib/media/validate-upload'
 import { checkPairedLanguage, languagePairs, refusePairedPublication, refusePairedSaveBeforeUpload, rememberPair, savePairedLanguage } from '../fields/language-pair'
+import { refuseMediaSaveBeforeUpload } from '../lib/media/refuse-save-before-upload'
 
 export function mediaCollection(directory: string): CollectionConfig {
   return {
@@ -36,7 +37,7 @@ export function mediaCollection(directory: string): CollectionConfig {
           args.req.file = await validateUpload(args.req.file, args.req)
         }
         return args
-      }, refusePairedSaveBeforeUpload('immediate')],
+      }, refusePairedSaveBeforeUpload('immediate'), refuseMediaSaveBeforeUpload],
     },
     fields: languagePairs([
       { name: 'alt', label: adminLabel('Alternative Text', '替代文字'), type: 'text', localized: true, required: true },
