@@ -46,6 +46,48 @@ function writeRecord(req: PayloadRequest, target: Target, id: number | null, dat
     : req.payload.db.updateGlobal({ slug: target.global, data, req, returning: false })
 }
 
+// The drizzle adapters keep these internals at runtime; anything else (or a future adapter without them)
+// leaves the sweep a no-op, as does a Payload version that no longer mis-marks the rows.
+type AdapterInternals = {
+  drizzle?: unknown
+  sessions?: Record<string, { db?: unknown } | undefined>
+  execute?: (args: { drizzle?: unknown; raw?: string }) => Promise<unknown>
+  tableNameMap?: Map<string, string>
+  versionsSuffix?: string
+}
+
+const snakeCase = (value: string): string => value.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase()
+
+function versionsTable(db: AdapterInternals, slug: string): string | undefined {
+  const key = `_${snakeCase(slug)}${db.versionsSuffix ?? '_v'}`
+  return db.tableNameMap ? db.tableNameMap.get(key) : key
+}
+
+async function sweepConnection(req: PayloadRequest, db: AdapterInternals): Promise<unknown> {
+  const transactionID = (req as PayloadRequest & { transactionID?: Promise<string> }).transactionID
+  const session = transactionID ? await transactionID : undefined
+  return (session && db.sessions?.[session]?.db) || db.drizzle
+}
+
+// "Publish only this language" writes the new published version and the snapshot of the draft it replaced
+// within the same millisecond. Payload clears `latest` on older rows only when their timestamp is strictly
+// older, so on a tie the published version stays `latest` alongside the snapshot. Draft reads filter on
+// `latest` alone and then return the published row: the other language's draft looks like its public text.
+// Keep `latest` only on the newest snapshot row — the true draft carrier, chosen by version id, never by
+// timestamp comparison. Idempotent: no row changes when Payload already leaves a single latest row, and a
+// no-op by construction on adapters without these internals or once an upgraded Payload fixes the sweep.
+async function sweepStaleLatest(req: PayloadRequest, target: Target, id: number | null): Promise<void> {
+  const db = req.payload.db as unknown as AdapterInternals
+  if (typeof db.execute !== 'function' || !db.drizzle) return
+  const table = versionsTable(db, targetOf(target).slug)
+  if (!table) return
+  const scope = 'collection' in target && id !== null ? ` AND parent_id = ${id}` : ''
+  await db.execute({
+    drizzle: await sweepConnection(req, db),
+    raw: `UPDATE "${table}" SET latest = 0 WHERE latest = 1 AND id != (SELECT id FROM "${table}" WHERE snapshot = 1${scope} ORDER BY id DESC LIMIT 1)${scope}`,
+  })
+}
+
 export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
   beforeOperation: CollectionBeforeOperationHook & GlobalBeforeOperationHook
   afterChange: CollectionAfterChangeHook & GlobalAfterChangeHook
@@ -84,6 +126,7 @@ export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
           writePath(result, path, { ...((readPath(now, path) ?? {}) as Doc), [kept]: keptPublicValue(before, path) }), {})
         await writeRecord(req, target, id, data, kept)
         await fixLatestPublishedVersion(req, target, id, data, kept)
+        await sweepStaleLatest(req, target, id)
       }
       try {
         try { await correct() } catch { await correct() }
