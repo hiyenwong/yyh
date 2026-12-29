@@ -94,22 +94,47 @@ test('keeps what the page knows when the English of an image fails, so the fixed
 test('a new image with only an English caption is refused whole, and saving again makes one image', async ({ page }) => {
   const filename = `caption-only-${Date.now()}.png`
   const count = async () => (await (await page.request.get(`/api/media?where[filename][equals]=${filename}&depth=0&limit=5`)).json()).totalDocs
-  await page.goto('/admin/collections/media/create?locale=zh')
-  await page.waitForLoadState('networkidle')
-  const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#556' } }).png().toBuffer()
-  await page.locator('input[type=file]').first().setInputFiles({ name: filename, mimeType: 'image/png', buffer: png })
-  await page.locator('#field-alt').fill('只有中文说明')
-  await page.locator('#field-_other_caption').fill('Only an English caption')
-  await page.locator('#field-credit').fill('Studio')
-  await page.locator('#field-copyright').fill('Studio')
-  const save = page.getByRole('button', { name: /^(Save and make public|保存并公开|Save|保存)$/ })
-  await save.click()
-  await expect(page.getByText(/English: |英文：/).first()).toBeVisible()
-  // The refusal names the field as the form does, not by its internal name.
-  await expect(page.getByText(/field is invalid: Alternative Text — English/).first()).toBeVisible()
-  await expect(page.getByText('_other_alt')).toHaveCount(0)
-  expect(await count()).toBe(0)
-  await page.locator('#field-_other_alt').fill('English alt text')
-  await save.click()
-  await expect.poll(count).toBe(1)
+  // An unrelated image must not hold the form regression behind window.load or
+  // networkidle. Keep it pending until every upload/refusal/retry assertion ran.
+  let releaseAsset!: () => void
+  const pendingAsset = new Promise<void>((resolve) => { releaseAsset = resolve })
+  await page.route('**/hiy48-delayed-asset.svg', async (route) => {
+    await pendingAsset
+    await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" />' })
+  })
+  await page.addInitScript(() => {
+    window.addEventListener('DOMContentLoaded', () => {
+      const image = document.createElement('img')
+      image.src = '/hiy48-delayed-asset.svg'
+      image.hidden = true
+      document.body.append(image)
+    }, { once: true })
+  })
+  try {
+    const assetRequested = page.waitForRequest('**/hiy48-delayed-asset.svg')
+    await page.goto('/admin/collections/media/create?locale=zh', { waitUntil: 'domcontentloaded' })
+    await assetRequested
+    const save = page.getByRole('button', { name: /^(Save and make public|保存并公开|Save|保存)$/ })
+    await expect(page.locator('#field-alt')).toBeVisible()
+    await expect(page.locator('#field-_other_caption')).toBeVisible()
+    await expect(save).toBeEnabled()
+    const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#556' } }).png().toBuffer()
+    await page.locator('input[type=file]').first().setInputFiles({ name: filename, mimeType: 'image/png', buffer: png })
+    await page.locator('#field-alt').fill('只有中文说明')
+    await page.locator('#field-_other_caption').fill('Only an English caption')
+    await page.locator('#field-credit').fill('Studio')
+    await page.locator('#field-copyright').fill('Studio')
+    await save.click()
+    await expect(page.getByText(/English: |英文：/).first()).toBeVisible()
+    // The refusal names the field as the form does, not by its internal name.
+    await expect(page.getByText(/field is invalid: Alternative Text — English/).first()).toBeVisible()
+    await expect(page.getByText('_other_alt')).toHaveCount(0)
+    expect(await count()).toBe(0)
+    await page.locator('#field-_other_alt').fill('English alt text')
+    await save.click()
+    await expect.poll(count).toBe(1)
+  } finally {
+    releaseAsset()
+    await page.unrouteAll({ behavior: 'wait' })
+  }
 })
