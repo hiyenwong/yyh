@@ -10,6 +10,7 @@ import {
 import { editorialFields, setSlug, slugField } from '../fields/publishing'
 import { adminLabel } from '../i18n/admin'
 import { previewLink, type PreviewCollection } from '../lib/content/preview'
+import { bulkUnpublish } from '../lib/payload/bulk-unpublish'
 
 // Payload's own suffix, " - Copy", is not a valid address.
 const copiedSlugField = {
@@ -51,7 +52,7 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
       beforeDelete: hooks?.beforeDelete,
       afterDelete: [forgetReview],
     },
-    endpoints: languageEndpoints(slug, requirements),
+    endpoints: [bulkUnpublish(slug), ...languageEndpoints(slug, requirements)],
     fields: [
       ...editorialFields.filter((field) => field !== slugField),
       baseLocaleField, statusField, publishedOnceField,

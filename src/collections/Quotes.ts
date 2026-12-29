@@ -6,6 +6,7 @@ import { adminLabel, adminMessage } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
 import { keptPublicValue, publicBeforeOf, publishOneLanguage } from '../lib/payload/publish-one-language'
 import { blockNativeRestore, discardCollectionDraft, restoreCollectionVersionAsDraft } from '../lib/payload/discard-draft'
+import { bulkUnpublish } from '../lib/payload/bulk-unpublish'
 
 const validateSourceUrl: TextFieldSingleValidation = (value, { req }) => {
   if (!value) return true
@@ -65,7 +66,7 @@ export const Quotes: CollectionConfig = {
     read: readPublished, readVersions: isAuthenticated,
     create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
   },
-  endpoints: [discardCollectionDraft('quotes'), restoreCollectionVersionAsDraft('quotes')],
+  endpoints: [bulkUnpublish('quotes'), discardCollectionDraft('quotes'), restoreCollectionVersionAsDraft('quotes')],
   hooks: {
     beforeOperation: [limitVisitorQueries, blockNativeRestore, oneLanguage.beforeOperation],
     beforeChange: [requireQuoteText],
