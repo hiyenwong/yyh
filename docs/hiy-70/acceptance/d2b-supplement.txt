@@ -1,0 +1,10 @@
+=== D2b 补采：操作序列 + 两连接分别读回 2026-12-29T13:00:48Z ===
+--- 操作序列源码见 d2b-sequence.mjs ---
+step1 connect连接设 timeout=5000
+step2 transaction() 已取得事务句柄
+step3 事务句柄连接读回 busy_timeout = 5000
+step4 commit 完成
+step5/6 事务后懒新建连接读回 busy_timeout = 0
+exit=0
+判定：事务句柄连接读回 5000（connect 时设置的值，BEGIN 不换连接）；懒新建连接读回 0（已知 timeout=0 路径复现）。
+方案 101 行行动项处置：可达性=client.transaction() 被调用即可达（本 drill 直接复现）；本期 Payload 调用面经 Drizzle，正常写走 connect 连接已设 5000；该路径若被触发退化为立即 BUSY、错误上抛由 B3 失败汇总记录并报人工（不静默）；缓解=保持迁移/事务脚本沿用自建 busy_timeout 的 atomically 模式 + libsql 升级时按 c8 复验。

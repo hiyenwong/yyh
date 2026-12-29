@@ -1,0 +1,8 @@
+=== D2 两进程等锁三态（持锁子进程自持自动释放）2026-12-29T12:27:07Z ===
+态1-timeout0: timeout=0 release=3000ms -> busy 1ms (SQLITE_BUSY: database is locked) t0=1798547227774 retry-after-fail=BUSY [holder: HOLDER-COMMITTED t=1798547230773]
+态2-budget内释放: timeout=5000 release=800ms -> success 885ms [holder: HOLDER-COMMITTED t=1798547231617]
+态3-超预算: timeout=500 release=3000ms -> busy 1073ms (SQLITE_BUSY: database is locked) t0=1798547231757 retry-after-fail=BUSY [holder: HOLDER-COMMITTED t=1798547234752]
+d2-exit=0
+=== D2b client.transaction() 后懒新建连接 busy_timeout 读回 ===
+事务后懒新建连接 busy_timeout 读回: 0
+d2b-exit=0

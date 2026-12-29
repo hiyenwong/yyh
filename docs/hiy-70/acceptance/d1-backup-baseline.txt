@@ -1,0 +1,45 @@
+=== D1.1 archive:backup create (DELETE baseline) 2026-12-29T12:14:34Z ===
+
+> yyh@1.1.2 archive:backup /Users/hiyenwong/orca/workspaces/yyh/thresher
+> payload run scripts/archive-backup.ts create /tmp/hiy70-acc/snapshot
+
+exit=0
+=== D1.2 create again -> expect reject ===
+}
+ ELIFECYCLE  Command failed with exit code 1.
+exit=1
+=== D1.3 restore ===
+> payload run scripts/archive-backup.ts restore /tmp/hiy70-acc/snapshot /tmp/hiy70-acc/restored
+
+exit=0
+=== D1.4 restore again -> expect reject ===
+}
+ ELIFECYCLE  Command failed with exit code 1.
+exit=1
+=== D1.5 verify script --help ===
+ ELIFECYCLE  Command failed with exit code 1.
+exit=1
+=== D1.6 verify valid snapshot ===
+[{"path":"yyh.db","sha256":"069a9597ff2b99b915e243fc2b57c7e692ca2bb2c304197f172f9ba7a9cc30f4"},{"path":"media/work.webp","sha256":"2c8461f31d3218f87e3cff742eb7a5d56235d9205528cd7c67f0567c41ebf56b"}]
+
+exit=0
+=== D1.7 tamper media then restore -> expect reject ===
+Error running script: /Users/hiyenwong/orca/workspaces/yyh/thresher/scripts/archive-backup.ts
+exit=0
+=== D1.8 regenerate clean snapshot + restore ===
+
+exit=0
+=== D1.9 integrity/foreign_key/readback on restored ===
+ok
+2
+=== D1.10 manifest sha256 entry-by-entry vs recomputed ===
+069a9597ff2b99b915e243fc2b57c7e692ca2bb2c304197f172f9ba7a9cc30f4  yyh.db
+2c8461f31d3218f87e3cff742eb7a5d56235d9205528cd7c67f0567c41ebf56b  media/work.webp
+ ERR_PNPM_RECURSIVE_EXEC_NO_PACKAGE  No package found in this workspace
+=== D1.5b verify script help (positional, payload run 只透传位置参数) ===
+Usage: pnpm payload run scripts/archive-backup-verify.ts <snapshot-dir>
+exit=0
+=== D1.5c verify bad snapshot -> 非零 ===
+0
+grep-exit=1 (1=无Error行? 见下行)
+verify-bad exit=1

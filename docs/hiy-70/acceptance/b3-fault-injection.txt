@@ -1,0 +1,7 @@
+=== B3 故障注入测试证据 ===
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  20:29:53
+   Duration  181ms (tests 89%, import 5%, transform 4%, worker 1%)
+

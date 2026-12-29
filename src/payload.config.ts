@@ -67,6 +67,11 @@ export default buildConfig({
     client: { url: env.DATABASE_URL },
     migrationDir: resolve('src/migrations'),
     push: false,
+    // HIY-70: WAL 让读写互不阻塞（部署迁移期间前台读不被卡）；busy_timeout 是连接级等锁
+    // 初值 5000ms，隔离验证通过后定为生产值。journal_size_limit 不传：适配器仅首次切换时
+    // 设置该 PRAGMA，重连后失效，增长由 checkpoint 时机与监控兜底（见 docs/hiy-70 方案）。
+    busyTimeout: 5_000,
+    wal: true,
   }),
   typescript: { outputFile: resolve('src/payload-types.ts') },
 })
