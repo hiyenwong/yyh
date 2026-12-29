@@ -3,11 +3,13 @@ import { protectReferences } from '../lib/content/references'
 import type { CollectionBeforeChangeHook, Field } from 'payload'
 import { checkDate, dateFields } from '../fields/date'
 import { exhibitionPeriodColumn, exhibitionPublicationColumn, exhibitionStatusColumn, exhibitionVenueColumn } from '../fields/list-columns'
-import { editorialFields, failField } from '../fields/publishing'
+import { editorialFields, failField, findSavedLocales } from '../fields/publishing'
 import { retiredAdmin, retiredImageAdmin } from '../fields/retired'
 import { seoField } from '../fields/seo'
 import { prefaceText } from '../lib/content/exhibition-preface'
 import { bilingualCollection } from './bilingual'
+import { plainTextOfRichText } from '../lib/content/body-merge'
+import { asLanguage, languages, readPath, type Language } from '../lib/content/languages'
 
 const localizedText = (name: string, en: string, zh: string): Field => ({ name, label: adminLabel(en, zh), type: 'text', localized: true })
 // The paired virtual copy uses its own Field component. A display condition also hides that
@@ -27,6 +29,26 @@ const checkPeriod: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => 
     failField(req, 'endDate', adminMessage(req.i18n.language, 'An exhibition cannot end before it starts.', '展览结束日期不能早于开始日期。'))
   }
   return data
+}
+
+// 搜索文字列（Stitch 正式稿口径 2：系统从正文自动取纯文字写进一个新列供搜索）。正文改了它就跟着改：
+// 本语言的值取本次提交的，另一种语言取本次随并排表单一起提交的值，都没提交才取已存草稿。
+const maintainArticleSearchText: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
+  if (!data) return data
+  const saved = originalDoc?.id !== undefined ? await findSavedLocales(req, 'articles', originalDoc.id) : undefined
+  const valueOf = (language: Language): unknown => {
+    if (req.locale === 'all') {
+      const submitted = readPath(data, 'body')
+      return submitted && typeof submitted === 'object' && language in (submitted as object)
+        ? (submitted as Record<string, unknown>)[language] : readPath(saved, `body.${language}`)
+    }
+    const submitted = language === asLanguage(req.locale)
+      ? readPath(data, 'body')
+      : (req.context.pairSubmitted as Record<string, unknown> | undefined)?.body
+    return submitted === undefined ? readPath(saved, `body.${language}`) : submitted
+  }
+  const text = languages.map((language) => plainTextOfRichText(valueOf(language)).trim()).filter(Boolean).join('\n')
+  return { ...data, searchText: text }
 }
 
 export const Exhibitions = bilingualCollection({
@@ -67,16 +89,22 @@ export const Articles = bilingualCollection({
   slug: 'articles', isPaired: true,
   labels: { singular: adminLabel('Article', '文章'), plural: adminLabel('Articles', '文章') },
   defaultColumns: ['title', 'type', 'author', 'source', 'publishedAt', '_status'],
-  hooks: { beforeDelete: [protectReferences([{ collection: 'quotes', fields: ['sourceArticle'] }])] },
+  // 摘要已并入正文（A16）：后台不再编辑摘要列，数据保留作备份；发布只要求正文。
+  retire: ['summary'],
+  hooks: {
+    beforeChange: [maintainArticleSearchText],
+    beforeDelete: [protectReferences([{ collection: 'quotes', fields: ['sourceArticle'] }])],
+  },
   fields: [
     { name: 'type', label: adminLabel('Type', '文章类型'), type: 'select', options: [adminOption('literature', 'Literature', '文献'), adminOption('news', 'News', '新闻')], defaultValue: 'literature', required: true },
     localizedText('author', 'Author', '作者'), localizedText('source', 'Source', '来源'),
     { name: 'publishedAt', label: adminLabel('Published At', '发布日期'), type: 'date', index: true },
     media('image', 'Image', '图片'), relatedArtworks('relatedArtworks'),
     { name: 'relatedExhibitions', label: adminLabel('Related Exhibitions', '相关展览'), type: 'relationship', relationTo: 'exhibitions', hasMany: true }, seoField,
+    { name: 'searchText', label: adminLabel('Search Text', '搜索文字'), type: 'text', admin: retiredAdmin },
+    { name: 'bodyBackup', label: adminLabel('Body Backup', '正文备份'), type: 'json', admin: retiredAdmin },
   ],
-  // An excerpt has only a summary, which the page then shows in place of the body.
-}, [{ path: 'body', label: adminLabel('body or summary', '正文或摘要'), alternative: 'summary' }])
+}, [{ path: 'body', label: adminLabel('body', '正文') }])
 
 export const Publications = bilingualCollection({
   slug: 'publications', isPaired: true,
