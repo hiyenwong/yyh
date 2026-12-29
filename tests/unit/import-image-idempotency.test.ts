@@ -78,7 +78,8 @@ describe('importImageWithOps 幂等导入（HIY-70 B3）', () => {
     const first = fakeOps(store, { failFirstUpdate: true })
     await expect(importImageWithOps(first.ops, intents, en, zh, onFailure)).rejects.toThrow('update failed')
     expect(store.get(filename)?.altZh).toBeNull()
-    expect(failures).toEqual([{ filename, stage: 'created', message: 'update failed' }])
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toMatchObject({ filename, stage: 'created', locale: 'zh', message: 'update failed' })
     expect(intents.lastStage(filename)).toBe('created')
 
     const second = fakeOps(store)
@@ -119,7 +120,8 @@ describe('importImageWithOps 幂等导入（HIY-70 B3）', () => {
     const first = fakeOps(store, { failCreate: true })
     await expect(importImageWithOps(first.ops, intents, en, zh, onFailure)).rejects.toThrow('create failed')
     expect(intents.lastStage(filename)).toBe('pending-create')
-    expect(failures).toEqual([{ filename, stage: 'pending-create', message: 'create failed' }])
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toMatchObject({ filename, stage: 'pending-create', message: 'create failed' })
     expect(store.size).toBe(0)
 
     const second = fakeOps(store)
@@ -134,16 +136,81 @@ describe('importImageWithOps 幂等导入（HIY-70 B3）', () => {
     expect(intents.lastStage(filename)).toBe('zh-written')
   })
 
-  it('失败不传播成功 ID：调用方拿不到 id，异常上抛', async () => {
+  it('失败不传播成功 ID：调用方拿不到 id，异常上抛，缓存不被写入', async () => {
     const { ops } = fakeOps(store, { failFirstUpdate: true })
+    const cache = new Map<string, number>()
     let caught: unknown
     try {
-      await importImageWithOps(ops, intents, en, zh, onFailure)
+      // 模拟 saveImage 的传播路径：失败不得进入 mediaIds 缓存
+      cache.set('circle', await importImageWithOps(ops, intents, en, zh, onFailure))
     } catch (error) {
       caught = error
     }
     expect(caught).toBeTruthy()
+    expect(cache.size).toBe(0)
     expect(failures).toHaveLength(1)
+  })
+
+  it('间隙矩阵·pending→created：create 已提交但响应丢失（库有记录、意图停 pending-create）→ 恢复扫描补齐 verified', async () => {
+    // 真实注入：create 先把文档写入库再抛错（响应丢失），意图只剩 pending-create
+    const flaky: MediaOps = {
+      ...fakeOps(store).ops,
+      create: async (input) => {
+        const doc: Stored = { id: 17, altEn: input.data.alt, altZh: null, credit: input.data.credit, copyright: input.data.copyright }
+        store.set(input.file.name, doc)
+        throw new Error('response lost after commit')
+      },
+    }
+    await expect(importImageWithOps(flaky, intents, en, zh, onFailure)).rejects.toThrow('response lost')
+    expect(intents.lastStage(filename)).toBe('pending-create')
+    expect(store.size).toBe(1)
+
+    const recovered = await recoverUnverifiedImages(fakeOps(store).ops, intents, new Map([[filename, '圆 zh']]), onFailure)
+    expect(recovered).toEqual([{ filename, action: 'filled' }])
+    expect(store.get(filename)?.altZh).toBe('圆 zh')
+    expect(intents.lastStage(filename)).toBe('verified')
+  })
+
+  it('间隙矩阵·created→zh：意图停 created、归属素材 alt 缺失 → 重跑补写到 verified', async () => {
+    store.set(filename, { id: 5, altEn: 'en', altZh: null, credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
+    intents.record(filename, 'created', 5)
+    const id = await importImageWithOps(fakeOps(store).ops, intents, en, zh, onFailure)
+    expect(id).toBe(5)
+    expect(store.get(filename)?.altZh).toBe('圆 zh')
+    expect(intents.lastStage(filename)).toBe('verified')
+  })
+
+  it('间隙矩阵·zh→verify：意图停 zh-written 但 alt 已落库 → 重跑直接 verified 不重复写', async () => {
+    store.set(filename, { id: 6, altEn: 'en', altZh: '圆 zh', credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
+    intents.record(filename, 'zh-written', 6)
+    const { ops, calls } = fakeOps(store)
+    const id = await importImageWithOps(ops, intents, en, zh, onFailure)
+    expect(id).toBe(6)
+    expect(calls.update).toBe(0)
+    expect(intents.lastStage(filename)).toBe('verified')
+  })
+
+  it('readAlt 抛错（如 BUSY）记入失败汇总，含 id/locale/code', async () => {
+    const busy: MediaOps = {
+      findExisting: async () => undefined,
+      create: async () => ({ id: 21 }),
+      update: async () => {},
+      readAlt: async () => { throw Object.assign(new Error('read BUSY'), { code: 'SQLITE_BUSY' }) },
+    }
+    await expect(importImageWithOps(busy, intents, en, zh, onFailure)).rejects.toThrow('read BUSY')
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toMatchObject({ filename, stage: 'zh-written', id: 21, locale: 'zh', code: 'SQLITE_BUSY' })
+  })
+
+  it('findExisting 抛错记入失败汇总（stage=lookup）', async () => {
+    const down: MediaOps = {
+      findExisting: async () => { throw new Error('find failed') },
+      create: async () => { throw new Error('not used') },
+      update: async () => {},
+      readAlt: async () => null,
+    }
+    await expect(importImageWithOps(down, intents, en, zh, onFailure)).rejects.toThrow('find failed')
+    expect(failures[0]).toMatchObject({ filename, stage: 'lookup', message: 'find failed' })
   })
 })
 
@@ -178,7 +245,10 @@ describe('recoverUnverifiedImages 重启恢复（HIY-70 B3）', () => {
     store.set('modao-local-foreign.webp', { id: 4, altEn: 'en', altZh: null })
     intents.record('modao-local-foreign.webp', 'created', 4)
 
-    const results = await recoverUnverifiedImages(ops, intents, new Map([[filename, '圆 zh']]), (f) => failures.push(f))
+    const results = await recoverUnverifiedImages(ops, intents, new Map([
+      [filename, '圆 zh'],
+      ['modao-local-blue.webp', '蓝色'],
+    ]), (f) => failures.push(f))
     expect(results).toEqual([
       { filename, action: 'filled' },
       { filename: 'modao-local-blue.webp', action: 'verified' },
@@ -190,5 +260,22 @@ describe('recoverUnverifiedImages 重启恢复（HIY-70 B3）', () => {
     expect(intents.lastStage('modao-local-blue.webp')).toBe('verified')
     expect(failures).toHaveLength(1)
     expect(failures[0]?.filename).toBe('modao-local-foreign.webp')
+  })
+
+  it('pending-create 意图恢复：库无记录保留待建；库有归属记录但来源未知则报告', async () => {
+    const { ops } = fakeOps(store)
+    // 库无记录：left-pending（正常导入流程会重建）
+    intents.record('modao-local-absent.webp', 'pending-create')
+    // 库有归属记录但来源表里没有它的 zh alt：reported 并入失败汇总
+    store.set('modao-local-unknown.webp', { id: 8, altEn: 'en', altZh: null, credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
+    intents.record('modao-local-unknown.webp', 'pending-create', 8)
+
+    const results = await recoverUnverifiedImages(ops, intents, new Map(), (f) => failures.push(f))
+    expect(results).toEqual([
+      { filename: 'modao-local-absent.webp', action: 'left-pending' },
+      { filename: 'modao-local-unknown.webp', action: 'reported' },
+    ])
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toMatchObject({ filename: 'modao-local-unknown.webp', stage: 'pending-create', id: 8 })
   })
 })

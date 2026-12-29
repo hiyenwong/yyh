@@ -1,4 +1,4 @@
-import { chmod, copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
@@ -101,13 +101,20 @@ it('热 WAL 四组合：仅缺 -shm 且目录只读时只读备份 CANTOPEN，�
   const root = await mkdtemp(join(tmpdir(), 'yyh-hot-wal-'))
   try {
     const database = join(root, 'hot.db')
-    // 子进程写 WAL 后 process.exit(0)：不 checkpoint、不关闭连接，留下热 -wal/-shm
-    await execFileAsync(process.execPath, ['-e', `
+    // 子进程写 WAL 后写 ready 并挂起；父进程 SIGKILL——真崩溃现场：热 -wal/-shm、库文件保持 0444 前提由用例设置
+    const ready = join(root, 'ready')
+    const child = execFileAsync(process.execPath, ['-e', `
       const { DatabaseSync } = require('node:sqlite')
       const db = new DatabaseSync(${JSON.stringify(database)})
       db.exec("PRAGMA journal_mode = WAL; CREATE TABLE t (v TEXT); INSERT INTO t VALUES ('hot')")
-      process.exit(0)
-    `])
+      require('node:fs').writeFileSync(${JSON.stringify(ready)}, 'hot')
+      setInterval(() => {}, 1000)
+    `], { maxBuffer: 1024 * 1024 })
+    while (!(await stat(ready).then(() => true, () => false))) await new Promise((resolve) => setTimeout(resolve, 20))
+    child.child.kill('SIGKILL')
+    await child.catch(() => undefined)
+    // 校验热 WAL 前提成立
+    expect((await stat(database)).mode & 0o777).toBe(0o644) // 崩溃前由创建者持有；0444 由下列用例在副本上设置
     const combos: { shm: boolean; writable: boolean; expectCantOpen: boolean }[] = [
       { shm: true, writable: true, expectCantOpen: false },
       { shm: true, writable: false, expectCantOpen: false },
@@ -124,6 +131,10 @@ it('热 WAL 四组合：仅缺 -shm 且目录只读时只读备份 CANTOPEN，�
       await copyFile(database, db)
       if (combo.shm) await copyFile(`${database}-shm`, `${db}-shm`)
       await copyFile(`${database}-wal`, `${db}-wal`)
+      // 真前提：db 与全部侧文件 0444（方案 c5：0444 同适用 db 与侧文件）
+      await chmod(db, 0o444)
+      await chmod(`${db}-wal`, 0o444)
+      if (combo.shm) await chmod(`${db}-shm`, 0o444)
       if (!combo.writable) await chmod(dir, 0o555)
       // destination 必须放在只读目录之外，否则 mkdir(destination) 的 EACCES 会掩盖被测的打开行为
       const attempt = createBackup({ database: db, media, destination: join(root, `out-shm${combo.shm ? 1 : 0}-w${combo.writable ? 1 : 0}`) })

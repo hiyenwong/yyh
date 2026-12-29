@@ -5,7 +5,7 @@ import type { Payload } from 'payload'
 import { prototypeArchive } from '../../src/lib/content/prototype'
 import { homeWorkFields } from '../../src/lib/content/home'
 import { entryCollections, type ArchiveEntry, type ArchiveImage } from '../../src/lib/content/types'
-import { IntentLog, type ImportFailure } from './import-intents'
+import { IntentLog, collectFailures, type ImportFailure } from './import-intents'
 
 export const IMPORT_CREDIT = 'MoDao design export'
 export const IMPORT_COPYRIGHT = 'Local demonstration only'
@@ -26,24 +26,48 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+function errorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code: unknown }).code)
+    : undefined
+}
+
+// 意图落盘：任何写库之前先记录；落盘失败本身也记入失败汇总（承诺「任何阶段都有记录」）
+function recordIntent(
+  intents: IntentLog, failures: (failure: ImportFailure) => void,
+  filename: string, stage: Parameters<IntentLog['record']>[1], id?: number,
+): void {
+  try {
+    intents.record(filename, stage, id)
+  } catch (error) {
+    failures({ filename, stage: 'intent-log', id, message: message(error) })
+  }
+}
+
 async function fillZhAlt(
-  ops: MediaOps, intents: IntentLog, filename: string, id: number, zhAlt: string,
-  onFailure: (failure: ImportFailure) => void, zhSection?: string,
+  ops: MediaOps, intents: IntentLog, failures: (failure: ImportFailure) => void,
+  filename: string, id: number, zhAlt: string, zhSection?: string,
 ): Promise<void> {
   try {
     await ops.update(id, zhSection == null ? { alt: zhAlt } : { alt: zhAlt, gallerySection: zhSection })
   } catch (error) {
-    onFailure({ filename, stage: 'created', message: message(error) })
+    failures({ filename, stage: 'created', id, locale: 'zh', code: errorCode(error), message: message(error) })
     throw error
   }
-  intents.record(filename, 'zh-written', id)
-  const alt = await ops.readAlt(id)
+  recordIntent(intents, failures, filename, 'zh-written', id)
+  let alt: string | null | undefined
+  try {
+    alt = await ops.readAlt(id)
+  } catch (error) {
+    failures({ filename, stage: 'zh-written', id, locale: 'zh', code: errorCode(error), message: message(error) })
+    throw error
+  }
   if (alt == null || alt === '') {
     const error = new Error(`zh alt read-back empty for ${filename}`)
-    onFailure({ filename, stage: 'zh-written', message: error.message })
+    failures({ filename, stage: 'zh-written', id, locale: 'zh', message: error.message })
     throw error
   }
-  intents.record(filename, 'verified', id)
+  recordIntent(intents, failures, filename, 'verified', id)
 }
 
 // 单张图片的幂等导入（HIY-70 B3）。状态机 pending-create → created → zh-written → verified，
@@ -54,7 +78,13 @@ export async function importImageWithOps(
   onFailure: (failure: ImportFailure) => void = () => {},
 ): Promise<number> {
   const filename = `modao-local-${imageName(en)}.webp`
-  const existing = await ops.findExisting(filename)
+  let existing: Awaited<ReturnType<MediaOps['findExisting']>>
+  try {
+    existing = await ops.findExisting(filename)
+  } catch (error) {
+    onFailure({ filename, stage: 'lookup', code: errorCode(error), message: message(error) })
+    throw error
+  }
   if (existing) {
     const owned = existing.credit === IMPORT_CREDIT && existing.copyright === IMPORT_COPYRIGHT
     if (!owned) {
@@ -62,21 +92,27 @@ export async function importImageWithOps(
       const error = new Error(ambiguous
         ? `ambiguous ownership markers for ${filename}`
         : `filename conflict: ${filename} exists without import markers`)
-      onFailure({ filename, stage: 'ownership', message: error.message })
+      onFailure({ filename, stage: 'ownership', id: existing.id, message: error.message })
       throw error
     }
     if (intents.lastStage(filename) !== 'verified') {
-      const alt = await ops.readAlt(existing.id)
+      let alt: string | null | undefined
+      try {
+        alt = await ops.readAlt(existing.id)
+      } catch (error) {
+        onFailure({ filename, stage: 'lookup', id: existing.id, locale: 'zh', code: errorCode(error), message: message(error) })
+        throw error
+      }
       if (alt == null || alt === '') {
-        intents.record(filename, 'created', existing.id)
-        await fillZhAlt(ops, intents, filename, existing.id, zh.alt, onFailure)
+        recordIntent(intents, onFailure, filename, 'created', existing.id)
+        await fillZhAlt(ops, intents, onFailure, filename, existing.id, zh.alt)
       } else {
-        intents.record(filename, 'verified', existing.id)
+        recordIntent(intents, onFailure, filename, 'verified', existing.id)
       }
     }
     return existing.id
   }
-  intents.record(filename, 'pending-create')
+  recordIntent(intents, onFailure, filename, 'pending-create')
   let id: number
   try {
     const data = await readFile(join('tests/fixtures/prototype', `${imageName(en)}.webp`))
@@ -86,44 +122,58 @@ export async function importImageWithOps(
     })
     id = doc.id
   } catch (error) {
-    onFailure({ filename, stage: 'pending-create', message: message(error) })
+    onFailure({ filename, stage: 'pending-create', code: errorCode(error), message: message(error) })
     throw error
   }
-  intents.record(filename, 'created', id)
+  recordIntent(intents, onFailure, filename, 'created', id)
   // 新建路径保留原有行为连同 zh gallerySection 一起写；幂等补写路径只补 alt（范围边界见方案 B3）
-  await fillZhAlt(ops, intents, filename, id, zh.alt, onFailure, zh.section)
+  await fillZhAlt(ops, intents, onFailure, filename, id, zh.alt, zh.section)
   return id
 }
 
-// 重启恢复（HIY-70 B3）：扫描所有未达 verified 的意图，核实库中实际记录后补齐或报告。
-// 不自动删除任何媒体；归属不明一律报人工。
+// 重启恢复（HIY-70 B3）：扫描所有未达 verified 的意图，逐一按 filename 核实库中实际记录。
+// pending-create 也先查库（create 可能已提交但响应丢失）：无记录保留待建、有记录按正常
+// 恢复流程补齐或 verified、归属不明或来源未知一律报人工。不自动删除任何媒体。
 export async function recoverUnverifiedImages(
   ops: MediaOps, intents: IntentLog, zhByFilename: Map<string, string>,
   onFailure: (failure: ImportFailure) => void = () => {},
 ): Promise<{ filename: string; action: 'filled' | 'verified' | 'left-pending' | 'reported' }[]> {
   const results: { filename: string; action: 'filled' | 'verified' | 'left-pending' | 'reported' }[] = []
   for (const intent of intents.unverified()) {
-    if (intent.stage === 'pending-create') continue // create 未确认完成：正常导入流程会重建
-    const existing = await ops.findExisting(intent.filename)
-    if (!existing) { results.push({ filename: intent.filename, action: 'left-pending' }); continue }
-    const owned = existing.credit === IMPORT_CREDIT && existing.copyright === IMPORT_COPYRIGHT
-    if (!owned) {
-      onFailure({ filename: intent.filename, stage: 'ownership', message: `unverified intent on unowned doc ${intent.filename}` })
+    let existing: Awaited<ReturnType<MediaOps['findExisting']>>
+    try {
+      existing = await ops.findExisting(intent.filename)
+    } catch (error) {
+      onFailure({ filename: intent.filename, stage: 'lookup', id: intent.id, code: errorCode(error), message: message(error) })
       results.push({ filename: intent.filename, action: 'reported' })
       continue
     }
-    const alt = await ops.readAlt(existing.id)
+    if (!existing) { results.push({ filename: intent.filename, action: 'left-pending' }); continue }
+    const owned = existing.credit === IMPORT_CREDIT && existing.copyright === IMPORT_COPYRIGHT
+    if (!owned) {
+      onFailure({ filename: intent.filename, stage: 'ownership', id: existing.id, message: `unverified intent on unowned doc ${intent.filename}` })
+      results.push({ filename: intent.filename, action: 'reported' })
+      continue
+    }
     const zhAlt = zhByFilename.get(intent.filename)
+    if (zhAlt == null) {
+      onFailure({ filename: intent.filename, stage: intent.stage, id: existing.id, message: `unknown import source for ${intent.filename}` })
+      results.push({ filename: intent.filename, action: 'reported' })
+      continue
+    }
+    let alt: string | null | undefined
+    try {
+      alt = await ops.readAlt(existing.id)
+    } catch (error) {
+      onFailure({ filename: intent.filename, stage: 'lookup', id: existing.id, locale: 'zh', code: errorCode(error), message: message(error) })
+      results.push({ filename: intent.filename, action: 'reported' })
+      continue
+    }
     if (alt == null || alt === '') {
-      if (zhAlt == null) {
-        onFailure({ filename: intent.filename, stage: intent.stage, message: `no zh alt source for ${intent.filename}` })
-        results.push({ filename: intent.filename, action: 'reported' })
-        continue
-      }
-      await fillZhAlt(ops, intents, intent.filename, existing.id, zhAlt, onFailure)
+      await fillZhAlt(ops, intents, onFailure, intent.filename, existing.id, zhAlt)
       results.push({ filename: intent.filename, action: 'filled' })
     } else {
-      intents.record(intent.filename, 'verified', existing.id)
+      recordIntent(intents, onFailure, intent.filename, 'verified', existing.id)
       results.push({ filename: intent.filename, action: 'verified' })
     }
   }
@@ -196,12 +246,13 @@ export async function importLocalDesign(cms: Payload) {
   const zh = prototypeArchive('zh', { includeTestExamples: false })
   const intents = openIntentLog()
   const failures: ImportFailure[] = []
-  const onFailure = (failure: ImportFailure) => {
-    failures.push(failure)
-    console.error(`[import] ${failure.stage} ${failure.filename}: ${failure.message}`)
+  const onFailure = collectFailures(failures)
+  const reportFailure = (failure: ImportFailure) => {
+    onFailure(failure)
+    console.error(`[import] ${failure.stage} ${failure.filename}${failure.id != null ? ` #${failure.id}` : ''}: ${failure.message}`)
   }
   // 重启恢复（HIY-70 B3）：先处理上次未达 verified 的意图，再进入正常导入流程
-  const recovered = await recoverUnverifiedImages(mediaOps(cms), intents, zhAltByFilename(), onFailure)
+  const recovered = await recoverUnverifiedImages(mediaOps(cms), intents, zhAltByFilename(), reportFailure)
   for (const { filename, action } of recovered) console.error(`[import] recovered ${filename}: ${action}`)
   const localizedWorks = new Map(zh.entries.map((entry) => [entry.slug, entry]))
   const mediaIds = new Map<string, number>()

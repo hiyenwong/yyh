@@ -10,8 +10,27 @@ export type IntentStage = 'pending-create' | 'created' | 'zh-written' | 'verifie
 export type ImportIntent = { filename: string; stage: IntentStage; id?: number; at: string }
 
 // 失败记录：stage 为失败时所处状态机的阶段（update 失败 = 'created'，读回失败 = 'zh-written'），
-// 'ownership' 表示归属判定失败。记录含 filename 与阶段，供人工恢复（HIY-70 B3）。
-export type ImportFailure = { filename: string; stage: IntentStage | 'ownership'; message: string }
+// 'ownership' 表示归属判定失败，'lookup' 表示查库失败，'intent-log' 表示意图日志落盘失败。
+// 记录含 filename、阶段、已知媒体 ID、locale 与错误码，供人工恢复（HIY-70 B3）。
+export type ImportFailure = {
+  filename: string
+  stage: IntentStage | 'ownership' | 'lookup' | 'intent-log'
+  id?: number
+  locale?: 'zh'
+  code?: string
+  message: string
+}
+
+// 汇总去重：同一 filename+stage+message 只记一次
+export function collectFailures(list: ImportFailure[]): (failure: ImportFailure) => void {
+  const seen = new Set<string>()
+  return (failure) => {
+    const key = `${failure.filename}|${failure.stage}|${failure.message}`
+    if (seen.has(key)) return
+    seen.add(key)
+    list.push(failure)
+  }
+}
 
 export class IntentLog {
   constructor(readonly path: string) {}

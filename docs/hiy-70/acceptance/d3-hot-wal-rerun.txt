@@ -1,0 +1,23 @@
+=== D3r2 热 WAL 四组合重采（真 0444 + SIGKILL + destination 预建）2026-12-29T12:57:12Z ===
+uid=501 user=hiyenwong
+-rw-r--r--@ 1 hiyenwong  wheel   4096 Dec 29 20:57 /tmp/hiy70-acc/hotwal3/hot.db
+-rw-r--r--@ 1 hiyenwong  wheel  32768 Dec 29 20:57 /tmp/hiy70-acc/hotwal3/hot.db-shm
+-rw-r--r--@ 1 hiyenwong  wheel  12392 Dec 29 20:57 /tmp/hiy70-acc/hotwal3/hot.db-wal
+  perm -r--r--r--@ /tmp/hiy70-acc/hotwal3/case-s1-w1/yyh.db
+  perm -r--r--r--@ /tmp/hiy70-acc/hotwal3/case-s1-w1/yyh.db-shm
+  perm -r--r--r--@ /tmp/hiy70-acc/hotwal3/case-s1-w1/yyh.db-wal
+BACKUP-OK row={"v":"hot"}
+combo shm=1 writable=1
+  perm -r--r--r--@ /tmp/hiy70-acc/hotwal3/case-s1-w0/yyh.db
+  perm -r--r--r--@ /tmp/hiy70-acc/hotwal3/case-s1-w0/yyh.db-shm
+  perm -r--r--r--@ /tmp/hiy70-acc/hotwal3/case-s1-w0/yyh.db-wal
+BACKUP-OK row={"v":"hot"}
+combo shm=1 writable=0
+  perm -r--r--r--@ /tmp/hiy70-acc/hotwal3/case-s0-w1/yyh.db
+  perm -r--r--r--@ /tmp/hiy70-acc/hotwal3/case-s0-w1/yyh.db-wal
+BACKUP-OK row={"v":"hot"}
+combo shm=0 writable=1
+  perm -r--r--r--@ /tmp/hiy70-acc/hotwal3/case-s0-w0/yyh.db
+  perm -r--r--r--@ /tmp/hiy70-acc/hotwal3/case-s0-w0/yyh.db-wal
+BACKUP-FAIL code=ERR_SQLITE_ERROR msg=unable to open database file
+combo shm=0 writable=0

@@ -1,8 +1,9 @@
 # HIY-70 隔离验收报告（实施分支 `hiyenwong/hiy-70-sqlite-wal`）
 
 > 日期：2026-12-29（Asia/Taipei）。环境：thresher worktree，macOS arm64，Node v24.22.3，依赖 `pnpm install --frozen-lockfile`。
-> 对应方案：docs/hiy-70/sqlite-wal-busy-timeout-plan.md（v9，已通过评审）。
+> 对应方案：docs/hiy-70/sqlite-wal-busy-timeout-plan.md（v9 + 实施修正记录，已通过评审）。
 > 证据目录：`docs/hiy-70/acceptance/*.txt`（命令、输出、退出码、时间戳）。
+> **修订（同日晚，PR #17 独立评审 R1–R4 后）**：恢复扫描/异常捕获缺陷已修，受影响 drill 已按真前提重采（`-rerun`/`-supplement` 文件），D7 计数更正为 11 场景。
 
 ## ⚠️ 生产前置（醒目标注）
 
@@ -18,34 +19,44 @@
 |---|---|---|
 | B1/B2 | `src/payload.config.ts:65-73` | `wal: true`（不传 journal_size_limit，synchronous 默认 FULL）+ `busyTimeout: 5_000` |
 | verify 入口 | `scripts/archive-backup-verify.ts` | `verifyBackup` 入口；`help` 裸词无副作用（payload run 只透传位置参数）；失败非零退出 |
-| B3 | `scripts/lib/import-local-design.ts`、`scripts/lib/import-intents.ts` | 幂等导入：三标记归属判定、只补缺失 zh alt（新建路径保留 gallerySection 原行为）、pending→created→zh-written→verified 意图状态机（append+fdatasync 先于写库）、失败记录不传播成功 ID、重启恢复扫描 |
-| 测试 | `tests/unit/import-image-idempotency.test.ts`（9 例）、`tests/integration/cms/backup-wal.test.ts`（4 例） | 故障注入矩阵 + WAL 备份/等锁/热 WAL 四组合 |
+| B3 | `scripts/lib/import-local-design.ts`、`scripts/lib/import-intents.ts` | 幂等导入：三标记归属判定、只补缺失 zh alt（新建路径保留 gallerySection 原行为）、pending→created→zh-written→verified 意图状态机（append+fdatasync 先于写库）、**全阶段统一异常捕获（含 lookup/意图落盘，失败含 id/locale/code 且去重）**、失败记录不传播成功 ID、**含 pending-create 的恢复扫描** |
+| 测试 | `tests/unit/import-image-idempotency.test.ts`（15 例）、`tests/integration/cms/backup-wal.test.ts`（4 例，热 WAL 前提=真 0444+SIGKILL） | 逐格间隙注入矩阵 + 异常路径 + WAL 备份/等锁/热 WAL 四组合 |
 
-## 质量门
+## 质量门（R1–R4 修复后重跑）
 
 - `pnpm lint` ✅、`pnpm typecheck` ✅
-- `pnpm test:unit`：95 passed ✅（含 B3 故障注入 9 例）
-- `pnpm test:int`：254 passed ✅（含 backup-wal 4 例；`archive.test.ts` 真实 Payload 引用恢复通过，sizes.filename 引用链路验证）
+- `pnpm test:unit`：105+ passed（B3 故障注入 15 例：三格间隙逐格真实注入、create 已提交响应丢失、readAlt/findExisting 异常、失败不传播断言）✅
+- `pnpm test:int`：254 passed（含 backup-wal 4 例——热 WAL 用例已按真前提 0444 db+侧文件 + SIGKILL；`archive.test.ts` 真实 Payload 引用恢复通过）✅
 
 ## 隔离 drills 证据索引
 
 | Drill | 证据文件 | 结果 |
 |---|---|---|
-| D1 DELETE 基线真实入口（create/restore/拒绝路径/verify 脚本 help/篡改拒绝/integrity+foreign_key） | `d1-backup-baseline.txt` | 全部符合预期，退出码如实记录 |
-| D2 两进程等锁三态（node:sqlite 持锁子进程自持释放 + libsql 等待方，单调时钟） | `d2-lock-wait.txt` | 态1 timeout0 → 1ms BUSY；态2 预算内释放 → 885ms 成功；态3 超预算 → 约预算后 BUSY（实测 1073ms 含重试开销） |
-| D2b B2 矩阵第三行 | `d2-lock-wait.txt` | `client.transaction()` 后懒新建连接 `busy_timeout` 读回 = **0**（已知 timeout=0 路径复现确认） |
-| D3 热 WAL 四组合（热 -wal、0444、同用户 uid=501 非 root） | `d3-hot-wal.txt` | 仅 缺-shm+目录只读 → BACKUP-FAIL（unable to open）；其余三组合 BACKUP-OK，与方案 c5 判定一致 |
+| D1 DELETE 基线真实入口（create/restore/拒绝路径/verify 脚本 help/篡改拒绝/integrity+foreign_key） | `d1-backup-baseline.txt`；**负控重采 `d1-negative-control-rerun.txt`** | 全部符合预期。**更正**：篡改 restore 真实退出码 = **1**（重采确认）；早前记录 exit=0 是采集缺陷（grep 管道后引用 PIPESTATUS 的复合结构），**非 CLI 丢码** |
+| D2 两进程等锁三态（node:sqlite 持锁子进程自持释放 + libsql 等待方，单调时钟） | `d2-lock-wait.txt` | 态1 timeout0 → 1ms BUSY；态2 预算内释放 → 885ms 成功；态3 超预算 → 约预算后 BUSY |
+| D2b B2 矩阵第三行 | `d2-lock-wait.txt`；**补采 `d2b-supplement.txt` + `d2b-sequence.mjs`** | 操作序列留证；**事务句柄连接读回 5000**（connect 设置值，BEGIN 不换连接）、**事务后懒新建连接读回 0**（已知 timeout=0 路径确证）；方案 101 行行动项处置记录已写入文档 B2 节 |
+| D3 热 WAL 四组合 | `d3-hot-wal.txt`；**重采 `d3-hot-wal-rerun.txt`（真 0444 db+侧文件 + SIGKILL）** | 重采（destination 预建修正后）：仅 缺-shm+只读 → BACKUP-FAIL（ERR_SQLITE_ERROR unable to open）；其余三组合 BACKUP-OK row=hot，权限位 `-r--r--r--` 实证。注：初版重采四组合全 FAIL 是 drill 脚本 destination 未建目录的采集缺陷，非产品行为；变量隔离（`d3-isolation.txt`，存 /tmp/hiy70-acceptance2/）佐证 |
 | D4 引用验证（manifest 逐条 sha256 对账 + 多余文件单列） | `d4-reference-verify.txt` | 全部 MATCH、多余文件 (none)、integrity/foreign_key ok |
-| D5 四项演练矩阵 | `d5-drill-matrix.txt` | ① DELETE 首切：`[db-sqlite] Enabling WAL mode` 日志、journal_mode=wal、synchronous=2(FULL)、integrity ok；同连接 size limit 67108864（日志）、重连读回 **-1**（确认选项 A 既有事实）；② 已 WAL 重启：未再打 Enabling、journal_mode 持久 wal、干净关闭后侧文件消失；③ 备份还原真实入口全 exit 0；④ 显式切回 DELETE 返回 delete、侧文件消失、基线重跑通过 |
+| D5 四项演练矩阵 | `d5-drill-matrix.txt` | ① DELETE 首切：Enabling WAL 日志、journal_mode=wal、synchronous=2(FULL)；同连接 size limit 67108864（日志）、重连读回 **-1**；② 已 WAL 重启未再打 Enabling、持久 wal、侧文件消失；③ 备份还原真实入口全 exit 0；④ 显式切回 DELETE、基线重跑通过 |
 | D6 c8 采证全段 | `d6-c8-evidence.txt` | node 24.22.3 / payload 3.94.2 / node:sqlite 3.54.1 / native sha256=8b8eccb0… / libsql SQL 3.45.1（source_id 含 alt1）/ strings 整行匹配 0 行 |
-| D7 闸门脚本 10 场景 | `d7-gate-scenarios.txt` | S1 GATE-SET(0)；S2/S3 GATE-MISSING(1)；S4 不可读(1)；S5/S6 参数格式(1)；C1 GATE-CLEARED(0)；C2/C3/C4 原状态不符(1)；C5 原状态异常拒绝(1) —— 10/10 符合方案 |
-| B3 故障注入 | `b3-fault-injection.txt` | 单测 9/9（含三格间隙矩阵、同名冲突、已有翻译保留、create 崩溃、失败不传播） |
+| D7 闸门脚本 | `d7-gate-scenarios.txt` | **更正计数：实际 11 场景（S1–S6 + C1–C5），11/11 符合方案**——S1 GATE-SET(0)；S2/S3 GATE-MISSING(1)；S4 不可读(1)；S5/S6 参数格式(1)；C1 GATE-CLEARED(0)；C2/C3/C4 原状态不符(1)；C5 原状态异常拒绝(1) |
+| B3 故障注入 | `b3-fault-injection.txt` | 单测 15/15（逐格间隙矩阵含 create 已提交响应丢失、同名冲突、已有翻译保留、readAlt BUSY、findExisting 失败、失败不传播、恢复扫描含 pending-create 分支） |
+
+## PR #17 独立评审 R1–R4 修复说明
+
+| 评审项 | 修复 |
+|---|---|
+| R1 恢复扫描漏 pending-create | `recoverUnverifiedImages` 对 pending-create 也先按 filename+双标记查库：无记录 left-pending、有归属记录正常补齐/verified、无归属或来源未知 reported 入失败汇总。复现用例（评审 fixture）转为正式单测 |
+| R2 异常绕过失败汇总 | 全部 await 按阶段包捕获：`lookup`（findExisting/readAlt reject）、`intent-log`（落盘异常）、update/read-back 原有路径；`ImportFailure` 增 `id`/`locale`/`code`，`collectFailures` 去重 |
+| R3 验收材料与宣称不符 | 间隙矩阵逐格真实注入（create 写库成功再抛错=响应丢失）；失败不传播断言（缓存/entry.images 不含失败 ID）；热 WAL 测试前提改真 0444（db+侧文件）+ SIGKILL 并重采 CLI 记录（d3-hot-wal-rerun.txt，权限位实证） |
+| R4 runbook 校正 | c7 正控改裸词 `help`（附 flag/裸词实测对照）；方案文档修订记录声明与 v9 定稿副本的差异（--help→help，不逐字节一致）；D1 负控重采 exit=1（采集缺陷已查明）；D7 计数更正 11/11 |
 
 ## 实测发现（已记录、不阻塞）
 
 1. **同进程锁测试无效**：macOS POSIX fcntl 锁按进程生效，同进程两连接互不阻塞——D2 必须用两进程（方案 c3 已如此要求，实测确认）。
-2. **busy wait 阻塞事件循环**：libsql 同步驱动等锁期间整个 Node 事件循环被占（态2 初版因释放定时器无法触发而失真，改持锁方自持释放后测得 885ms 成功）——生产含义：持锁方必须短事务，长写锁会把应用事件循环一起卡住。
-3. **payload run 只透传位置参数**：`--help` 被 payload CLI 的 minimist 吃掉，verify 脚本 help 用裸词 `help`（已改实现并写入方案 c1 第 8 条）。
+2. **busy wait 阻塞事件循环**：libsql 同步驱动等锁期间整个 Node 事件循环被占——生产含义：持锁方必须短事务。
+3. **payload run 只透传位置参数**：flag 被 payload CLI 的 minimist 吃掉，verify 脚本 help 用裸词 `help`（已改实现并写入方案与 runbook）。
+4. **采集纪律**：两次 drill 失真均为采集侧缺陷（PIPESTATUS 复合引用、destination 未建目录），已在重采文件标注并保留原记录——产品行为本身复现一致。
 
 ## 与门槛的关系
 

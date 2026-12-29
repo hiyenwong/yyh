@@ -99,6 +99,7 @@ db: sqliteAdapter({
   - `payload.db.beginTransaction()`：默认实现返回 `null`（即 Payload 无操作级事务，见 B3 前提）。
   - adapter 底层 `client.transaction()` / Drizzle 事务入口：经上述懒新建机制产生无 timeout 新连接，**单列验证**。
 - **第三行行动项（流程同 v4）**：先判定本期 Payload 调用范围是否可达该路径（列真实调用链：哪些操作经 Drizzle 事务入口、哪些只走裸语句）；不可达 → 调用链依据留档；可达 → 影响面 + 缓解后复测；实测无法复现 timeout=0 → 接受，但必须有复现尝试的完整记录（操作序列、两个连接的参数读回），不接受「跑了一次没失败」。
+- **行动项处置记录（实施期补，2026-12-29）**：已按两步复现并留证（`acceptance/d2b-sequence.mjs`、`acceptance/d2b-supplement.txt`）——① 可达性：`client.transaction()` 被调用即触发 `#db=null` 换连接，直接用 libsql client 复现成功；② 影响面：事务句柄连接读回 busy_timeout=**5000**（connect 时设置的值，原生 BEGIN 不换连接），事务后懒新建连接读回=**0**（已知路径确证）；③ 缓解：本期 Payload 正常写走 connect 连接已设 5000，该路径若被触发则退化为立即 BUSY、错误上抛并由 B3 失败汇总结构化记录（含 code）报人工，不静默；迁移/事务脚本沿用自建 busy_timeout 的 `atomically()` 模式；libsql 或适配器升级时按 c8 矩阵复验本行。
 - **atomically() 定位（v5 更正）**：`20261226_162208` 的 `atomically()` 用原生 BEGIN、在原连接（已设 timeout）上执行，**不是** `client.transaction()` 路径的示范；该迁移保留不改即可，无需任何调整。
 - `file:` URL 前缀约束（`index.js:33`）**只作用于 `wal` 选项**，**不约束 busyTimeout**——两件事分开记录。
 - 回滚：删配置项即恢复默认 0，纯代码回滚，无数据影响。
@@ -211,7 +212,7 @@ db: sqliteAdapter({
   1. **先阻止新写入源**：`systemctl stop yyh`（或 pm2 stop）；注释 cron 的 archive:backup scheduled 行；**设导入闸门**——具体实现与检查命令列入实施 runbook（v6 要求可执行，非口头禁止；v7 修订实现方式与失败语义；v8 修订负向验证与 grep 退出码）：
      - 实现：阻断**经测试的运行账号**的全部导入入口——临时收紧 `scripts/import-local-design.ts` 权限并**同时**在部署侧禁止触发（如临时移除 `package.json` 的 `import:local-design` script 行）。`chmod 000` 或删 script 单独使用**不算**物理阻断（root 可读 000、删 script 不阻止 `payload run`/直接 Node 调用、权限可能被 checkout 恢复），两者合并 + 下方两段式负向验证才算——且「算」的标准是下述具体检查通过，不是任意非零退出；
      - **两段式负向启动验证**（均以**指定运行账号**执行，非当前 shell 账号；用 `sudo -n` 避免等待认证；**runbook 固定绝对工具路径与明确隔离 env，不用 `PATH=$PATH`**——正控、负控用**相同账号 / 工具链 / 隔离 fixture**，仅入口不同）：
-       1. **正控**：先验证该账号在同一工具链下能运行等价命令且环境完整——探针用**只读、无副作用**的入口：`pnpm payload run scripts/archive-backup-verify.ts --help`（**前提：实施时的 verify 脚本须支持无副作用的 `--help`**，此项写入 B3/c1 第 8 条的实施要求；verify 脚本未就绪前用其他实际只读探针，如 `pnpm payload run <只读脚本>` 或 `node -e "const {DatabaseSync}=require('node:sqlite');..."` 读 fixture 库）。预期**成功**。失败说明问题与闸门无关（sudo 认证、工具绝对路径错误、cwd/env/依赖错误），修到正控通过再测闸门；
+       1. **正控**：先验证该账号在同一工具链下能运行等价命令且环境完整——探针用**只读、无副作用**的入口：`pnpm payload run scripts/archive-backup-verify.ts help`（**裸词 `help`，不是 `--help`**——实测 `payload run ... --help` 被 payload CLI 的 minimist 吃掉 flag，脚本收到空参数走 usage 分支 exit 1（证据 `help-flag.log` vs `help-positional.log`）；前提：实施时的 verify 脚本须支持无副作用的 `help`，见 c1 第 8 条）。预期**成功**。失败说明问题与闸门无关（sudo 认证、工具绝对路径错误、cwd/env/依赖错误），修到正控通过再测闸门；
        2. **负控**：同一账号 / 工具链 / 隔离 env 下 `pnpm payload run scripts/import-local-design.ts </dev/null` 预期失败，**且失败原因必须明确命中被阻断入口**——可接受：指定文件的 `EACCES`/permission denied、明确的闸门拒绝信息；**不可接受**（判闸门未建立，修后重测）：上述与闸门无关的非零原因；
        3. **负控意外成功**：绝不允许在真实数据上探测——若导入真的启动了，立即停止并按事故处理（真实导入不是无害探针）。预防：负控执行前把 env 指向**隔离 fixture**（`APP_ENV=test`、`CONTENT_SOURCE=payload`、`DATABASE_URL`/`MEDIA_DIR` 指临时目录、独立 secrets），即使闸门失效也不触及真实数据；
      - 设闸门检查（**以指定运行账号执行**，**失败即中断部署**）：
@@ -421,6 +422,15 @@ HIY-70 先于 HIY-68 第二步，门槛 = d1 修复证据 + c 节隔离实测全
 | `tests/integration/cms/backup.test.ts` | 现有备份集成测试 |
 
 ## 修订记录
+
+### v9 → 实施修正（2026-12-29，PR #17 独立评审 R1–R4 驱动；非评审轮次修订）
+
+> **与 v9 定稿副本的一致性声明**：本提交副本相对评审定稿副本有**一处实施性改动**——c1 第 8 条与 c7 正控探针的 `--help` 改为裸词 `help`（payload run 只透传位置参数，实测 `--help` 走 usage 分支 exit 1）。**两副本不逐字节一致**，差异仅此一处及本条记录；其余内容与 v9 定稿一致。
+
+1. **R1**：恢复扫描对 `pending-create` 不再无条件跳过——先按 filename+双标记查库核归属：无记录保留待建、有归属记录按正常恢复补齐/verified、无归属或来源未知明确报告入失败汇总。
+2. **R2**：B3 全阶段统一异常捕获——`findExisting`/`readAlt` reject、意图日志落盘异常均记入失败汇总；`ImportFailure` 扩展 `id`/`locale`/`code` 字段并去重（`collectFailures`）；「任何阶段都有记录」成立。
+3. **R3**：验收材料修正——间隙矩阵改为逐格真实注入（含「create 已提交但响应丢失」场景：写库成功再抛错）+ 失败不传播断言（缓存/entry.images 不含失败 ID）；热 WAL 测试前提修为真 0444（db+侧文件）+ SIGKILL，并重采 CLI 原始记录。
+4. **R4**：runbook 校正——c7 正控探针改裸词 `help`（附实测 flag/裸词对照）；D1 篡改 restore 负控重采（exit=1，原 exit=0 为采集缺陷非 CLI 丢码）；D7 实为 11 场景（计数更正）；D2b 补操作序列 + 两连接分别读回 + 第三行行动项处置记录（见 B2 节）。
 
 ### v8 → v9（按 v8 闸门终审：仅撤闸门检查未关闭，评审 fixture 实跑证实）
 
