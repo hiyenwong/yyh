@@ -1,0 +1,13 @@
+=== D3 热 WAL 四组合诊断（thresher 实施分支，Node 24 type-stripping 直接载 backup.ts）2026-12-29T12:28:04Z ===
+uid=501 user=hiyenwong time=2026-12-29T12:28:04Z
+-rw-r--r--@ 1 hiyenwong  wheel   4096 Dec 29 20:28 /tmp/hiy70-acc/hotwal/hot.db
+-rw-r--r--@ 1 hiyenwong  wheel  32768 Dec 29 20:28 /tmp/hiy70-acc/hotwal/hot.db-shm
+-rw-r--r--@ 1 hiyenwong  wheel  12392 Dec 29 20:28 /tmp/hiy70-acc/hotwal/hot.db-wal
+BACKUP-OK
+combo shm=1 writable=1 -> exit=0
+BACKUP-OK
+combo shm=1 writable=0 -> exit=0
+BACKUP-OK
+combo shm=0 writable=1 -> exit=0
+BACKUP-FAIL ERR_SQLITE_ERROR unable to open database file
+combo shm=0 writable=0 -> exit=1

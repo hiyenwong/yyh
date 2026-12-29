@@ -1,0 +1,20 @@
+=== D6 c8 采证（实施分支）2026-12-29T12:30:30Z ===
+--- 1 node/payload 版本 ---
+v24.22.3
+payload 3.94.2
+exit=0
+--- 2 node:sqlite 引擎 ---
+{"v":"3.54.1","s":"2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76"}
+exit=0
+--- 4a native 定位 + hash ---
+platform target: darwin-arm64
+native: /Users/hiyenwong/orca/workspaces/yyh/thresher/node_modules/.pnpm/@libsql+darwin-arm64@0.4.7/node_modules/@libsql/darwin-arm64/index.node
+8b8eccb0ec75e0ea9166e2862d090d770bca88a80283d651dec38bb240daa8c7  /Users/hiyenwong/orca/workspaces/yyh/thresher/node_modules/.pnpm/@libsql+darwin-arm64@0.4.7/node_modules/@libsql/darwin-arm64/index.node
+exit=0
+--- 4b libsql SQL 采证 ---
+{"v":"3.45.1","s":"2024-01-30 16:01:20 e876e51a0ed5c5b3126f52e532044363a014bc594cfefa87ffb5b82257ccalt1"}
+exit=0
+--- 5 strings 两段式 ---
+strings exit=0
+grep exit=1 (1=无整行匹配)
+    5196
