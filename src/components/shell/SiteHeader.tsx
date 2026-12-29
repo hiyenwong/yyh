@@ -12,7 +12,13 @@ export function SiteHeader({ locale }: { locale: Locale }) {
   useEffect(() => {
     const element = header.current
     if (!element) return
-    const publish = () => document.documentElement.style.setProperty('--site-header-height', `${element.getBoundingClientRect().height}px`)
+    const publish = () => {
+      const height = element.getBoundingClientRect().height
+      // Keep the last measured height while the header is hidden on viewer/detail pages so returning to /works does not jump by one header height.
+      if (height > 0) {
+        document.documentElement.style.setProperty('--site-header-height', `${height}px`)
+      }
+    }
     publish()
     const observer = new ResizeObserver(publish)
     observer.observe(element)
@@ -60,7 +66,7 @@ function HeaderContent({ locale, pathname, query }: { locale: Locale; pathname: 
         </nav>
         <div className={styles.tools}>
           <Link className={styles.searchIcon} href={`${root}/search`} aria-label={chinese ? '搜索' : 'Search'} />
-          <Link href={translated} lang={chinese ? 'en' : 'zh-Hans'}>{chinese ? 'EN' : '中文'}</Link>
+          <Link className={styles.langSwitch} href={translated} lang={chinese ? 'en' : 'zh-Hans'}>{chinese ? 'EN' : '中'}</Link>
         </div>
     </div>
   </>
