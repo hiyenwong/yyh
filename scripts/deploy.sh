@@ -243,27 +243,37 @@ case "$SERVICE_MANAGER" in
   *) die "Invalid SERVICE_MANAGER: $SERVICE_MANAGER (expected auto, systemd, pm2 or none)" ;;
 esac
 
+HEALTH_CONFIRMED=false
 if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
-  log "Waiting for health check at $HEALTH_URL"
+  log "Waiting for health check at $HEALTH_URL (requires HTTP 200 with a \"status\":\"ok\" body)"
   HEALTH_OK=false
+  HEALTH_CODE=""
   HEALTH_BODY=""
   for _ in {1..30}; do
-    HEALTH_BODY="$(curl -fsS "$HEALTH_URL" 2>/dev/null || true)"
-    if printf '%s' "$HEALTH_BODY" | grep -q '"status":"ok"'; then
-      HEALTH_OK=true
-      break
+    response="$(curl -sS -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null)" || response=""
+    if [[ -n "$response" ]]; then
+      HEALTH_CODE="${response##*$'\n'}"
+      HEALTH_BODY="${response%"$HEALTH_CODE"}"
+      HEALTH_BODY="${HEALTH_BODY%$'\n'}"
+      if [[ "$HEALTH_CODE" == "200" ]] \
+        && printf '%s' "$HEALTH_BODY" | grep -q '"status":"ok"'; then
+        HEALTH_OK=true
+        break
+      fi
     fi
     sleep 1
   done
   if [[ "$HEALTH_OK" != true ]]; then
-    die "Health check failed after 30s: $HEALTH_URL (last body: ${HEALTH_BODY:-<empty>})"
+    die "Health check failed after 30s: $HEALTH_URL (last HTTP ${HEALTH_CODE:-<no response>}, body: ${HEALTH_BODY:-<empty>})"
   fi
+  HEALTH_CONFIRMED=true
   log "Health check passed."
 else
-  log "Health gate skipped; verify the app manually at $HEALTH_URL"
+  log "Health gate skipped (SERVICE_MANAGER=$SERVICE_MANAGER, HEALTH_URL=${HEALTH_URL:-<empty>})"
+  log "Prepare-only deploy: backup pruning and data/deployed-sha recording are skipped."
 fi
 
-if [[ "$SKIP_PRUNE" == false ]]; then
+if [[ "$HEALTH_CONFIRMED" == true && "$SKIP_PRUNE" == false ]]; then
   log "Pruning pre-deploy backups in $BACKUP_ROOT (keep ${BACKUP_KEEP:-7})"
   # payload's CLI parser drops unknown flags, so the separator keeps --keep intact
   if ! pnpm archive:backup prune "$BACKUP_ROOT" -- --keep "${BACKUP_KEEP:-7}"; then
@@ -271,7 +281,7 @@ if [[ "$SKIP_PRUNE" == false ]]; then
   fi
 fi
 
-if [[ -n "$DEPLOYED_SHA" ]]; then
+if [[ "$HEALTH_CONFIRMED" == true && -n "$DEPLOYED_SHA" ]]; then
   mkdir -p "$ROOT_DIR/data"
   printf '%s\n' "$DEPLOYED_SHA" > "$ROOT_DIR/data/deployed-sha"
   log "Recorded deployed SHA to data/deployed-sha: $DEPLOYED_SHA"

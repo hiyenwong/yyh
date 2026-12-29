@@ -74,10 +74,12 @@ The script validates the production environment, installs locked
 dependencies, builds the Next.js bundle, snapshots an existing SQLite database
 and media directory into `BACKUP_ROOT`, runs `payload migrate`, restarts the
 `yyh` service (`SERVICE_MANAGER=auto|systemd|pm2|none`), and polls
-`/api/health` for an HTTP 200 whose body reports `"status":"ok"` (the check
-also opens the database read-only, so a missing or damaged file fails the
-gate). After a healthy release it prunes old pre-deploy snapshots and, when a
-specific commit was deployed, records it in `data/deployed-sha`.
+`/api/health`: the gate requires an explicit HTTP 200 plus a JSON body whose
+top-level `status` is `ok` (the check also opens the database read-only, so a
+missing or damaged file fails the gate). Backup pruning and the
+`data/deployed-sha` record run only after the health gate passes; when the
+gate is skipped (`SERVICE_MANAGER=none` or empty `HEALTH_URL`) the run is
+prepare-only and neither runs.
 Use `./scripts/deploy.sh --help` for all flags.
 
 Pin an exact release instead of pulling the branch tip:
@@ -95,10 +97,31 @@ detached checkout to `main`.
 `.github/workflows/deploy.yml` runs lint, typecheck, the unit/integration
 coverage suite and a production `pnpm build` on every pull request and push to
 `main`. Once a push to `main` passes verification, the workflow connects to
-the server over SSH and runs `./scripts/deploy.sh --ref <commit SHA>` so the
-server checks out the exact commit that passed verification. Deployments are
-serialized so two pushes never migrate or restart the service at the same
-time.
+the server over SSH and deploys the exact commit that passed verification
+(fixed-SHA mechanism): it fetches `origin`, extracts `scripts/deploy.sh` from
+the pushed SHA itself (`git show "$DEPLOY_SHA:scripts/deploy.sh"` into an
+untracked `.deploy-next.sh`), and runs that copy with `--ref`. Because the
+script always comes from the SHA under deployment, a server whose checkout
+still has an older deploy script (one that does not understand `--ref`) can
+bootstrap itself on the very first run — the old script is never invoked.
+Deployments are serialized so two pushes never migrate or restart the service
+at the same time.
+
+#### First-deploy bootstrap runbook
+
+Owner: the repository owner (the human operating the production server).
+
+1. One-time server setup: clone the repository into the deploy path (for
+   example `/srv/yyh`), add `.env.production` with the production variables,
+   and confirm the deploy user can `git fetch origin` with the deploy key.
+2. Merge a commit that contains the new deploy chain and push to `main` (or
+   trigger **Run workflow** on the commit). The workflow fetches the pushed
+   SHA, extracts its deploy script, and runs `./.deploy-next.sh --ref <SHA>`,
+   which detaches the checkout at that SHA.
+3. Verify: `cat data/deployed-sha` on the server prints the deployed SHA and
+   `/api/health` returns 200 with `{"status":"ok","database":"ok"}`.
+4. Rollback: run the workflow against an older SHA, or check out the previous
+   SHA on the server and restart the service manually.
 
 One-time setup:
 

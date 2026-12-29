@@ -94,5 +94,14 @@ jobs:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DEPLOY_SHA: ${{ github.sha }}
         run: |
+          # Bootstrap: run the deploy script extracted from the exact SHA under
+          # deployment, so a server checkout that still has an older deploy.sh
+          # (which does not know --ref) can deploy any newer commit. The
+          # extracted copy is untracked and removed afterwards.
           ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_PATH' && ./scripts/deploy.sh --ref '$DEPLOY_SHA'"
+            "set -e; cd '$DEPLOY_PATH' \
+              && git fetch origin \
+              && git show '$DEPLOY_SHA:scripts/deploy.sh' > .deploy-next.sh \
+              && chmod +x .deploy-next.sh \
+              && trap 'rm -f .deploy-next.sh' EXIT \
+              && ./.deploy-next.sh --ref '$DEPLOY_SHA'"
