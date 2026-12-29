@@ -1,4 +1,4 @@
-import type { CollectionBeforeOperationHook, GlobalBeforeReadHook, PayloadRequest } from 'payload'
+import type { CollectionBeforeOperationHook, PayloadRequest } from 'payload'
 
 type Subject = { collection?: { slug: string } | null; global?: { slug: string } | null }
 
@@ -19,11 +19,4 @@ export const readPublishedForReaders: CollectionBeforeOperationHook = async ({ a
     args.draft = false
   }
   return args
-}
-
-// Globals capture draft:true before beforeOperation runs. Replace the raw draft
-// before field localization/population, so the live record receives those hooks once.
-export const readPublishedGlobalForReaders: GlobalBeforeReadHook = async ({ doc, global, overrideAccess, req }) => {
-  if (overrideAccess || await mayReadDrafts(req, { global })) return doc
-  return await req.payload.db.findGlobal({ slug: global.slug, locale: 'all', req }) ?? {}
 }

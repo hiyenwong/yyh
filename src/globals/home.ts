@@ -1,6 +1,6 @@
 import type { Field, GlobalConfig } from 'payload'
-import { isAuthenticated } from '../access/isAuthenticated'
-import { readPublishedGlobalForReaders } from '../access/drafts'
+import { guardManagedOperations, manageAccess } from '../access/collections'
+import { protectLockedHomeItems } from './home-locks'
 import { homeWorkLabels, publishedEntries, publishedQuotes, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
 import { readPublished } from '../fields/publishing'
 import { adminLabel } from '../i18n/admin'
@@ -40,17 +40,16 @@ const oneLanguage = publishOneLanguage({ global: 'homePage' })
 export const HomePage: GlobalConfig = {
   slug: 'homePage',
   label: adminLabel('Home Page', '首页设置'),
-  access: { read: readPublished, readVersions: isAuthenticated, update: isAuthenticated },
+  access: { read: readPublished('homePage'), readVersions: manageAccess('homePage'), update: manageAccess('homePage') },
   versions: { drafts: { validate: true }, max: 50 },
   hooks: {
-    beforeRead: [readPublishedGlobalForReaders],
-    beforeOperation: [blockDirectRestore, rememberPair, oneLanguage.beforeOperation],
-    beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), keepHomePublished],
+    beforeOperation: [guardManagedOperations('homePage'), blockDirectRestore, rememberPair, oneLanguage.beforeOperation],
+    beforeChange: [protectLockedHomeItems, refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), keepHomePublished],
     afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status')],
   },
   endpoints: [restoreHomeAsDraft, discardGlobalDraft('homePage')],
   admin: {
-    components: { elements: { PublishButton: '/components/admin/PublishMenu#PublishMenu', UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/NarrowPreview#NarrowPreview'], Status: '/components/admin/RevertToPublished#RevertToPublished' } },
+    components: { elements: { PublishButton: '/components/admin/PublishMenu#PublishMenu', UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair', '/components/admin/NarrowPreview#NarrowPreview'], Status: '/components/admin/RevertToPublished#RevertToPublished' } },
     preview: (_, { locale, req }) => homePreviewLink(locale, req),
     livePreview: {
       url: ({ locale, req }) => homePreviewLink(locale.code, req),
@@ -72,7 +71,7 @@ export const HomePage: GlobalConfig = {
           {
             name: 'featuredArtwork', label: adminLabel('Featured Artwork', '首屏代表作'), type: 'relationship', relationTo: 'artworks',
             filterOptions: publishedEntries, validate: validateFeaturedArtwork,
-            admin: { appearance: 'drawer', description: adminLabel(
+            admin: { appearance: 'drawer', components: { afterInput: [{ path: '/components/admin/HomeSelection#HomeSelection', clientProps: { collection: 'artworks', limit: 1 } }] }, description: adminLabel(
               'One artwork. It may also appear in the works section. If none is selected, the first published artwork is shown.',
               '选 1 件，也可以同时出现在作品区。不选时，自动显示第一件已发布的作品。',
             ) },

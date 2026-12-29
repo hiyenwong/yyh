@@ -1,3 +1,4 @@
+import { manageableKeys } from '../../../src/access/collection-keys'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import { getArchive, getHomeDraft } from '../../../src/lib/content/archive'
@@ -35,7 +36,7 @@ async function rejection(data: Record<string, unknown>, draft = false): Promise<
   return JSON.stringify(error && typeof error === 'object' && 'data' in error ? error.data : error)
 }
 
-it('refuses a selection that the page could not show, in drafts too', async () => {
+it('enforces structural limits in drafts and publication rules without leaking private titles', async () => {
   const figures = await Promise.all([1, 2, 3, 4, 5].map((n) => work(`Figure ${n}`, 'figure')))
   const both = await work('Crossing', 'figure', 'abstract')
   for (const draft of [false, true]) {
@@ -46,7 +47,8 @@ it('refuses a selection that the page could not show, in drafts too', async () =
   expect(await rejection({ abstractWorks: [figures[0]] })).toMatch(/Figure 1.*does not belong to Abstract/)
   expect(await rejection({ otherWorks: [figures[0]] })).toMatch(/does not belong to Other/)
   const hidden = await cms.create({ collection: 'artworks', draft: true, data: { title: 'Hidden work' } })
-  expect(await rejection({ featuredArtwork: hidden.id })).toMatch(/Not published.*Hidden work/)
+  expect(await rejection({ featuredArtwork: hidden.id })).toMatch(new RegExp(`Not published.*#${hidden.id}`))
+  await expect(save({ featuredArtwork: hidden.id }, true)).resolves.toBeTruthy()
   const quote = await cms.create({ collection: 'quotes', data: { text: 'Once', _status: 'published' } })
   expect(await rejection({ quotes: [quote.id, quote.id] })).toMatch(/more than once.*Once/)
   expect(await rejection({ quotes: Array(12).fill(quote.id) })).toMatch(/room for 11/)
@@ -72,7 +74,7 @@ it('offers each group only the works it can hold', async () => {
 })
 
 it('previews the saved draft without publishing it', async () => {
-  const editor = { ...await cms.create({ collection: 'users', data: { email: 'preview@example.test', password: 'long-enough-password', role: 'editor' } }), collection: 'users' as const }
+  const editor = { ...await cms.create({ collection: 'users', data: { email: 'preview@example.test', password: 'long-enough-password', role: 'editor', assignedCollections: [...manageableKeys] } }), collection: 'users' as const }
   const a = await work('Abstract one', 'abstract')
   const b = await work('Abstract two', 'abstract')
   await save({ figureWorks: [], abstractWorks: [a, b], studioLogo: image, studioEmail: 'studio@example.test' })

@@ -61,13 +61,13 @@ async function readLanguage(req: PayloadRequest, subject: Subject, id: unknown, 
   })
 }
 
-const loadOther = (name: string): FieldHook => async ({ collection, data, global, path, req }) => {
+const loadOther = (name: string): FieldHook => async ({ collection, data, global, path, req, overrideAccess }) => {
   const isCollection = Boolean(collection)
   if (!req.user || req.locale === 'all' || req.context.isPairRead || (isCollection && data?.id === undefined)) return null
   const language = otherLanguage(asLanguage(req.locale))
   const key = `${collection?.slug ?? global?.slug}:${data?.id ?? ''}:${language}`
   const cache = (req.context.pairCache ??= {}) as Record<string, Promise<Doc>>
-  cache[key] ??= readLanguage(req, { collection, global }, data?.id, language, false, true)
+  cache[key] ??= readLanguage(req, { collection, global }, data?.id, language, false, !overrideAccess)
   // A copy inside a group, such as the search engine title, reads the same place in the other language.
   return readPath(await cache[key], [...path.slice(0, -1), name].join('.')) ?? null
 }

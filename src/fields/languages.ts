@@ -1,10 +1,11 @@
 import type {
   Access, CollectionAfterChangeHook, CollectionAfterDeleteHook, CollectionBeforeChangeHook, CollectionBeforeOperationHook,
-  CollectionBeforeReadHook, CollectionBeforeValidateHook, CollectionSlug, Endpoint, Field, PayloadRequest, SanitizedCollectionConfig, Where,
+  CollectionBeforeReadHook, CollectionBeforeValidateHook, CollectionSlug, Endpoint, Field, PayloadRequest, SanitizedCollectionConfig, TextField, Where,
 } from 'payload'
-import { APIError, Forbidden, isolateObjectProperty, NotFound } from 'payload'
+import { APIError, isolateObjectProperty, NotFound } from 'payload'
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { mayReadDrafts } from '../access/drafts'
+import { assertCanManage, canManage } from '../access/collections'
 import {
   asLanguage, isBlank, labelWithGroup, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
   type Language, type LanguageStatus,
@@ -94,8 +95,11 @@ export const hideUnpublishedLanguages: CollectionBeforeReadHook = async ({ colle
 // so visitors only find works that are published in both.
 const onlyPublished: Where = { _status: { equals: 'published' } }
 
-export const readPublishedLanguage: Access = ({ req }) => {
-  if (req.user) return true
+export const readPublishedLanguage = (key: string): Access => ({ req }) => {
+  if (canManage(req.user, key)) return true
+  // Read-only admin pages show both languages together. A public language stays
+  // available even when the page opens in the other locale; beforeRead masks text.
+  if (req.user) return { or: languages.map((language) => ({ [`_status.${language}`]: { equals: 'published' } })) }
   if (req.locale !== 'all') return onlyPublished
   const inBoth: Where = { and: languages.map((language) => ({ [`_status.${language}`]: { equals: 'published' } })) }
   return inBoth
@@ -121,7 +125,7 @@ export const statusField: Field = {
 
 // The languages in which visitors have ever seen this record. Versions cannot tell, because old
 // ones are deleted. Only the hooks below write it.
-export const publishedOnceField: Field = {
+export const publishedOnceField: TextField = {
   name: 'publishedOnce', type: 'text', admin: { hidden: true },
   access: { create: () => false, read: ({ req }) => Boolean(req.user), update: () => false },
 }
@@ -277,8 +281,8 @@ export const lockPublishedSlug: CollectionBeforeChangeHook = async ({ collection
   return data
 }
 
-async function idFrom(req: PayloadRequest): Promise<number> {
-  if (!req.user) throw new Forbidden(req.t)
+async function idFrom(req: PayloadRequest, collection: string): Promise<number> {
+  assertCanManage(req, collection)
   const id = Number(req.routeParams?.id)
   if (!Number.isSafeInteger(id)) throw new NotFound(req.t)
   return id
@@ -315,7 +319,7 @@ function languageStatusEndpoint(collection: CollectionSlug, required: Requiremen
   return {
     path: '/:id/languages', method: 'get',
     handler: async (req) => {
-      const id = await idFrom(req)
+      const id = await idFrom(req, collection)
       try {
         return Response.json(await readLanguageStatus(req, collection, required, id))
       } catch (err) {
@@ -331,7 +335,7 @@ function translationReviewedEndpoint(collection: CollectionSlug): Endpoint {
   return {
     path: '/:id/translation-reviewed', method: 'post',
     handler: async (req) => {
-      const id = await idFrom(req)
+      const id = await idFrom(req, collection)
       await findLive(req, collection, id)
       await clearReview(req, collection, id)
       return Response.json({ message: adminMessage(req.i18n.language, 'Translation confirmed.', '已确认译文仍有效。') })
@@ -345,7 +349,7 @@ function restoreAsDraftEndpoint(collection: CollectionSlug): Endpoint {
   return {
     path: '/versions/:id', method: 'post',
     handler: async (req) => {
-      const id = await idFrom(req)
+      const id = await idFrom(req, collection)
       const { docs: [chosen] } = await req.payload.db.findVersions<Doc>({ collection, limit: 1, locale: 'all', req, where: { id: { equals: id } } })
       if (!chosen) throw new NotFound(req.t)
       const now = new Date().toISOString()

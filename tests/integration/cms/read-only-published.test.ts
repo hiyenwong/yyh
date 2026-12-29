@@ -36,6 +36,10 @@ it('reads the published home page rather than its newer draft for a read-only us
   const user = await cms.create({ collection: 'users', data: { email: 'home-reader@example.test', password: 'test-local-password', role: 'editor' } })
   await cms.updateGlobal({ slug: 'homePage', locale: 'zh', data: { introduction: '公开首页', _other_introduction: 'Public home', _status: 'published' } })
   await cms.updateGlobal({ slug: 'homePage', locale: 'zh', draft: true, data: { introduction: 'SECRET home draft', _other_introduction: 'SECRET English home', _base_introduction: 'Public home' } })
+  const admin = await cms.create({ collection: 'users', data: { email: 'version-admin@example.test', password: 'test-local-password', role: 'admin' } })
+  const version = (await cms.findGlobalVersions({ slug: 'homePage', limit: 1 })).docs[0]
+  const completeVersion = await cms.findGlobalVersionByID({ slug: 'homePage', id: version.id, overrideAccess: false, user: admin })
+  expect(completeVersion.version).toBeTruthy()
   const config = cms.config.globals.find((global) => global.slug === 'homePage')!
   const previous = config.access
   try {

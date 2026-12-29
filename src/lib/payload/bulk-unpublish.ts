@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { getTranslation } from '@payloadcms/translations'
 import { APIError, enforceMaxVersions, executeAccess, Forbidden, headersWithCors, parseParams } from 'payload'
+import { assertCanManage } from '../../access/collections'
 import type { CollectionSlug, Endpoint, RawParams, Where } from 'payload'
 import { nestedRequest } from '../../fields/publishing'
 import { refuseWhenLockedByAnother } from './discard-draft'
@@ -35,7 +36,7 @@ export function bulkUnpublish(slug: CollectionSlug): Endpoint {
         if (!fallback) throw new APIError('Default collection update endpoint missing.', 500)
         return fallback.handler(req)
       }
-      if (!req.user) throw new Forbidden(req.t)
+      assertCanManage(req, slug)
       const { payload } = req
       // Resolve the entire confirmed selection once, with the same draft/locale semantics
       // as the list. Neither the current page nor the native update limit caps the IDs.

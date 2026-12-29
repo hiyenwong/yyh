@@ -1,5 +1,7 @@
-import { APIError, Forbidden, NotFound, type Endpoint, type GlobalBeforeChangeHook, type GlobalBeforeOperationHook } from 'payload'
+import { APIError, NotFound, type Endpoint, type GlobalBeforeChangeHook, type GlobalBeforeOperationHook } from 'payload'
 import { adminMessage } from '../i18n/admin'
+import { assertCanManage } from '../access/collections'
+import { assertLockedHomeItems } from './home-locks'
 
 // Taking the home page down would leave the site without a front page. Editors restore an
 // earlier version instead.
@@ -22,11 +24,12 @@ export const blockDirectRestore: GlobalBeforeOperationHook = ({ operation }) => 
 export const restoreHomeAsDraft: Endpoint = {
   path: '/versions/:id', method: 'post',
   handler: async (req) => {
-    if (!req.user) throw new Forbidden(req.t)
+    assertCanManage(req, 'homePage')
     const id = Number(req.routeParams?.id)
     if (!Number.isSafeInteger(id)) throw new NotFound(req.t)
     const { docs: [chosen] } = await req.payload.db.findGlobalVersions({ global: 'homePage', limit: 1, req, where: { id: { equals: id } } })
     if (!chosen) throw new NotFound(req.t)
+    await assertLockedHomeItems(req, chosen.version as Record<string, unknown>, true)
     const now = new Date().toISOString()
     const doc = await req.payload.db.createGlobalVersion({
       autosave: false, createdAt: now, globalSlug: 'homePage', req, updatedAt: now,

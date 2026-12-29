@@ -62,7 +62,7 @@ it('makes credit and copyright optional without touching a single reference, and
   expect(before.refs.reduce((total, { set }) => total + Number(set), 0)).toBeGreaterThanOrEqual(15)
   expect(before.locales).toHaveLength(4)
 
-  await cms.db.migrate()
+  await cms.db.migrate({ migrations: migrations.slice(0, position + 1) })
   const columns = await mediaColumns()
   expect(columns.credit).toMatchObject({ notnull: 0, dflt_value: null })
   expect(columns.copyright).toMatchObject({ notnull: 0, dflt_value: null })
@@ -98,7 +98,7 @@ it('makes credit and copyright optional without touching a single reference, and
   expect((await rows('SELECT COUNT(*) AS n FROM media_locales'))[0].n).toBe(5)
 
   // And forward again.
-  await cms.db.migrate()
+  await cms.db.migrate({ migrations: migrations.slice(0, position + 1) })
   expect(await mediaColumns()).toMatchObject({ credit: { notnull: 0 }, copyright: { notnull: 0 } })
   expect(await rows('PRAGMA foreign_key_check')).toEqual([])
 })
@@ -159,7 +159,7 @@ const shapeAfter = (direction: 'up' | 'down') => direction === 'up'
 
 describe.each(['up', 'down'] as const)('a %s run that stopped half way', (direction) => {
   const rerun = async () => {
-    if (direction === 'up') await cms.db.migrate()
+    if (direction === 'up') await cms.db.migrate({ migrations: migrations.slice(0, position + 1) })
     else await cms.db.migrateDown()
   }
   const expectFinished = async () => {

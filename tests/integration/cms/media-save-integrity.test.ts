@@ -22,9 +22,9 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'hiy73@example.test', password: 'temporary-local-test-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'editor' } })
+  await cms.create({ collection: 'users', data: { ...account, role: 'admin' } })
   token = (await cms.login({ collection: 'users', data: account })).token!
-  otherID = (await cms.create({ collection: 'users', data: { email: 'other@example.test', password: account.password, role: 'editor' } })).id
+  otherID = (await cms.create({ collection: 'users', data: { email: 'other@example.test', password: account.password, role: 'admin' } })).id
 })
 afterAll(async () => { await cms?.destroy() })
 

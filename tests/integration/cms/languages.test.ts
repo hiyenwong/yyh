@@ -1,3 +1,4 @@
+import { manageableKeys } from '../../../src/access/collection-keys'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import sharp from 'sharp'
@@ -20,7 +21,7 @@ beforeAll(async () => {
   const data = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#777' } }).png().toBuffer()
   image = (await cms.create({ collection: 'media', locale: 'en', data: { alt: 'Plate', credit: 'Studio', copyright: 'Studio' }, file: { data, mimetype: 'image/png', name: 'plate.png', size: data.length } })).id
   const account = { email: 'languages@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'editor' } })
+  await cms.create({ collection: 'users', data: { ...account, role: 'editor', assignedCollections: [...manageableKeys] } })
   token = (await cms.login({ collection: 'users', data: account })).token ?? ''
 })
 afterAll(async () => { await cms?.destroy() })

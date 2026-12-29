@@ -2,7 +2,8 @@ import type { CollectionConfig } from 'payload'
 import { slugDescription, validateSlug } from '../fields/publishing'
 import { adminLabel, adminOption } from '../i18n/admin'
 import { assertUnreferenced, protectReferences, taxonomyReferences } from '../lib/content/references'
-import { isAuthenticated } from '../access/isAuthenticated'
+import { guardManagedOperations, manageAccess } from '../access/collections'
+import { isAdmin } from '../access/isAdmin'
 import { checkPairedLanguage, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage } from '../fields/language-pair'
 
 export const TaxonomyTerms: CollectionConfig = {
@@ -10,11 +11,11 @@ export const TaxonomyTerms: CollectionConfig = {
   labels: { singular: adminLabel('Taxonomy Term', '分类词条'), plural: adminLabel('Taxonomy Terms', '分类词条') },
   admin: {
     useAsTitle: 'name', listSearchableFields: ['name', 'name.en'], defaultColumns: ['name', '_other_name', 'kind', 'slug'],
-    components: { beforeList: ['/components/admin/ListLanguage#ListLanguage'], edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } },
+    components: { beforeList: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/ListLanguage#ListLanguage'], edit: { beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } },
   },
-  access: { read: () => true, create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated },
+  access: { read: () => true, create: manageAccess('artworks'), update: manageAccess('artworks'), delete: isAdmin },
   hooks: {
-    beforeOperation: [rememberPair],
+    beforeOperation: [guardManagedOperations('artworks'), rememberPair],
     afterChange: [savePairedLanguage('immediate')],
     beforeDelete: [protectReferences(taxonomyReferences)],
     beforeChange: [refusePairedPublication('immediate'), checkPairedLanguage('immediate'), async ({ data, originalDoc, operation, req }) => {

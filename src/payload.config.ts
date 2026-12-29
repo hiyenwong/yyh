@@ -45,6 +45,7 @@ export default buildConfig({
     user: Users.slug,
     components: {
       actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage', '/components/admin/NarrowBar#NarrowBar'],
+      beforeDashboard: ['/components/admin/AssignmentDashboard#AssignmentDashboard'],
       afterDashboard: ['/components/admin/SiteVersion#SiteVersion'],
       beforeLogin: ['/components/admin/AdminLanguage#AdminLanguage'],
     },

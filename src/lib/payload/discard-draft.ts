@@ -1,9 +1,11 @@
 import type {
   CollectionBeforeOperationHook, CollectionSlug, Endpoint, GlobalSlug, PayloadRequest, SanitizedCollectionConfig, SanitizedGlobalConfig,
 } from 'payload'
-import { APIError, enforceMaxVersions, Forbidden, Locked, NotFound } from 'payload'
+import { APIError, enforceMaxVersions, Locked, NotFound } from 'payload'
 import { nestedRequest } from '../../fields/publishing'
 import { adminMessage } from '../../i18n/admin'
+import { assertCanManage } from '../../access/collections'
+import { assertLockedHomeItems } from '../../globals/home-locks'
 
 type Doc = Record<string, unknown>
 // Payload keeps 100 versions when a configuration sets no limit.
@@ -15,8 +17,8 @@ export const blockNativeRestore: CollectionBeforeOperationHook = ({ args, operat
   return args
 }
 
-function requireUser(req: PayloadRequest): void {
-  if (!req.user) throw new Forbidden(req.t)
+function requireUser(req: PayloadRequest, key: string): void {
+  assertCanManage(req, key)
 }
 
 function idFrom(req: PayloadRequest): number {
@@ -80,7 +82,7 @@ export function discardCollectionDraft(slug: CollectionSlug): Endpoint {
   return {
     path: '/:id/discard-draft', method: 'post',
     handler: async (req) => {
-      requireUser(req)
+      requireUser(req, slug)
       const id = idFrom(req)
       const { db } = req.payload
       const live = await db.findOne({ collection: slug, locale: 'all', req, where: { id: { equals: id } } }) as Doc | null
@@ -110,10 +112,11 @@ export function discardGlobalDraft(slug: GlobalSlug): Endpoint {
   return {
     path: '/discard-draft', method: 'post',
     handler: async (req) => {
-      requireUser(req)
+      requireUser(req, slug)
       const { db } = req.payload
       const live = await db.findGlobal({ slug, locale: 'all', req }) as Doc | null
       if (!live || live._status !== 'published') throw noPublicVersion(req)
+      if (slug === 'homePage') await assertLockedHomeItems(req, live, true)
       const now = new Date().toISOString()
       try {
         await db.createGlobalVersion({
@@ -139,7 +142,7 @@ export function restoreCollectionVersionAsDraft(slug: CollectionSlug): Endpoint 
   return {
     path: '/versions/:id', method: 'post',
     handler: async (req) => {
-      requireUser(req)
+      requireUser(req, slug)
       const id = idFrom(req)
       const { db } = req.payload
       const { docs: [chosen] } = await db.findVersions<Doc>({ collection: slug, limit: 1, locale: 'all', req, where: { id: { equals: id } } })

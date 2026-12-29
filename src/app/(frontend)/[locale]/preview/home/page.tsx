@@ -8,6 +8,7 @@ import { getHomeDraft } from '../../../../../lib/content/archive'
 import { verifyHomePreview } from '../../../../../lib/content/preview'
 import { getPayloadClient } from '../../../../../lib/payload/server'
 import { HomeView } from '../../HomeView'
+import { canManage } from '../../../../../access/collections'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,7 +18,7 @@ const loadPreview = cache(async (rawLocale: string, token: string | string[] | u
   if (!secret || typeof token !== 'string') return null
   const cms = await getPayloadClient()
   const { user } = await cms.auth({ headers: await headers() })
-  if (!user || !verifyHomePreview(secret, locale, user.id, token)) return null
+  if (!user || !verifyHomePreview(secret, locale, user.id, token) || !canManage(user, 'homePage')) return null
   return { locale, user }
 })
 

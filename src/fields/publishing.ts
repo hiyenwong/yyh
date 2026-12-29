@@ -3,8 +3,9 @@ import type { Access, CollectionBeforeValidateHook, CollectionSlug, Field, Paylo
 import { isolateObjectProperty, ValidationError } from 'payload'
 import { adminLabel } from '../i18n/admin'
 import { normalizeSlug } from '../lib/content/slug'
+import { canManage } from '../access/collections'
 
-export const readPublished: Access = ({ req }) => req.user ? true : { _status: { equals: 'published' } }
+export const readPublished = (key: string): Access => ({ req }) => canManage(req.user, key) ? true : { _status: { equals: 'published' } }
 
 export const slugDescription = adminLabel('Use lowercase letters, numbers and hyphens.', '请使用小写英文字母、数字和连字符。')
 

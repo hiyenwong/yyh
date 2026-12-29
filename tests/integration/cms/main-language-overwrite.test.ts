@@ -1,3 +1,4 @@
+import { manageableKeys } from '../../../src/access/collection-keys'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import sharp from 'sharp'
@@ -286,7 +287,7 @@ describe('the copies the form needs', () => {
     const visitor = await cms.findByID({ collection: 'quotes', id: quote.id, locale: 'zh', depth: 0, overrideAccess: false }) as unknown as Answer
     expect(visitor.text).toBe('Z1')
     expect(visitor._orig_text ?? null).toBeNull()
-    const all = await cms.findByID({ collection: 'quotes', id: quote.id, locale: 'all', depth: 0, user: { id: 1, collection: 'users', role: 'editor' } as never, overrideAccess: true }) as unknown as Answer
+    const all = await cms.findByID({ collection: 'quotes', id: quote.id, locale: 'all', depth: 0, user: { id: 1, collection: 'users', role: 'editor', assignedCollections: [...manageableKeys] } as never, overrideAccess: true }) as unknown as Answer
     expect(all._orig_text ?? null).toBeNull()
   })
 })

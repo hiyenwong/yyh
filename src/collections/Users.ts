@@ -3,6 +3,7 @@ import { adminLabel, adminOption } from '../i18n/admin'
 import { isAdmin } from '../access/isAdmin'
 import { isAuthenticated } from '../access/isAuthenticated'
 import { sameOriginCookieStrategy } from '../lib/payload/same-origin-cookie'
+import { manageableKeys } from '../access/collections'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -25,6 +26,13 @@ export const Users: CollectionConfig = {
     delete: isAdmin,
   },
   fields: [
+    {
+      name: 'assignedCollections', label: adminLabel('Content this editor manages', '可管理的内容'),
+      type: 'select', hasMany: true,
+      options: manageableKeys.map((value) => ({ label: value, value })),
+      access: { create: ({ req }) => req.user?.role === 'admin', update: ({ req }) => req.user?.role === 'admin' },
+      admin: { condition: (_, siblingData) => siblingData.role === 'editor', components: { Field: '/components/admin/AssignedContent#AssignedContent' } },
+    },
     {
       name: 'role',
       label: adminLabel('Role', '角色'),

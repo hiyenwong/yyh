@@ -1,3 +1,4 @@
+import { manageableKeys } from '../../../src/access/collection-keys'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import sharp from 'sharp'
@@ -160,7 +161,7 @@ describe('quotes edited in two languages at once', () => {
 async function anyUser() {
   const found = await cms.find({ collection: 'users', limit: 1 })
   const user = found.docs[0]
-    ?? await cms.create({ collection: 'users', data: { email: 'pair@example.test', password: 'long-enough-password', role: 'editor' } })
+    ?? await cms.create({ collection: 'users', data: { email: 'pair@example.test', password: 'long-enough-password', role: 'editor', assignedCollections: [...manageableKeys] } })
   return { ...user, collection: 'users' as const }
 }
 

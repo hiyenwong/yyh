@@ -194,7 +194,8 @@ test('keeps the Chinese of the About page that someone else saved, when an old p
 // On the running server: a refused save with a new file leaves the old file in place for visitors.
 test('keeps the old image file readable when a save with a new file is refused', async ({ cms, page, request }) => {
   page.setDefaultTimeout(10_000)
-  await signIn(page)
+  // File replacement is admin-only; this continues to test PR #16's early refusal.
+  expect((await cms.request.post('/api/users/login', { data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })).ok()).toBeTruthy()
   const buffer = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#7a6d58' } }).png().toBuffer()
   const fresh = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#a33' } }).png().toBuffer()
   const uploaded = await cms.request.post('/api/media?locale=zh', {
