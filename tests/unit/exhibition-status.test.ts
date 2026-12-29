@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { exhibitionPeriod, exhibitionState, studioToday } from '../../src/lib/content/exhibition-status'
+import { exhibitionPeriod, exhibitionState, exhibitionStateLabels, studioToday } from '../../src/lib/content/exhibition-status'
 
 const today = '2026-06-15'
 const published = { status: 'published' }
 
 describe('exhibitionState', () => {
-  it('keeps a draft a draft, whatever its dates say', () => {
-    expect(exhibitionState({ status: 'draft', startDate: '2026-01-01', endDate: '2026-02-01' }, today)).toBe('draft')
-    expect(exhibitionState({ status: null, startDate: '2027-01-01' }, today)).toBe('draft')
+  it('uses the same date states for drafts and published records', () => {
+    expect(exhibitionState({ status: 'draft', startDate: '2026-01-01', endDate: '2026-02-01' }, today)).toBe('ended')
+    expect(exhibitionState({ status: null, startDate: '2027-01-01' }, today)).toBe('upcoming')
   })
 
   it('says upcoming before the start, on view during the run and ended after it', () => {
@@ -22,7 +22,7 @@ describe('exhibitionState', () => {
   })
 
   it('reads stored timestamps by their day', () => {
-    expect(exhibitionState({ ...published, startDate: '2026-06-16T00:00:00.000Z' }, today)).toBe('upcoming')
+    expect(exhibitionState({ ...published, startDate: '2026-06-16T00:00:00.000Z', endDate: '2026-07-01T00:00:00.000Z' }, today)).toBe('upcoming')
     expect(exhibitionState({ ...published, startDate: '2026-06-15T00:00:00.000Z', endDate: '2026-06-15T00:00:00.000Z' }, today)).toBe('ongoing')
   })
 
@@ -31,7 +31,17 @@ describe('exhibitionState', () => {
     expect(exhibitionState({ ...published, startDate: '2026-07-01' }, today)).toBe('upcoming')
     expect(exhibitionState({ ...published, endDate: '2026-07-01' }, today)).toBe('ongoing')
     expect(exhibitionState({ ...published, endDate: '2026-01-01' }, today)).toBe('ended')
-    expect(exhibitionState(published, today)).toBe('published')
+    expect(exhibitionState(published, today)).toBe('tbc')
+    expect(exhibitionState({ startDate: null, endDate: '' }, today)).toBe('tbc')
+  })
+
+  it('uses the approved bilingual board labels', () => {
+    expect(exhibitionStateLabels).toEqual({
+      upcoming: { en: 'Upcoming', zh: '即将展出' },
+      ongoing: { en: 'Now on', zh: '展出中' },
+      ended: { en: 'Ended', zh: '已结束' },
+      tbc: { en: 'Date TBC', zh: '日期待定' },
+    })
   })
 })
 

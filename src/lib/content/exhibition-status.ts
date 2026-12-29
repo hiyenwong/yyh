@@ -1,4 +1,4 @@
-export type ExhibitionState = 'draft' | 'upcoming' | 'ongoing' | 'ended' | 'published'
+export type ExhibitionState = 'upcoming' | 'ongoing' | 'ended' | 'tbc'
 
 type Period = { status?: string | null; startDate?: string | null; endDate?: string | null }
 
@@ -10,25 +10,23 @@ export function studioToday(now: Date = new Date()): string {
 }
 
 /**
- * Where an exhibition stands, worked out from its dates; nothing is stored. A draft stays a draft. A published
- * exhibition without any date has no period yet. An open end means it is still running once it has started.
+ * Date-only display state, independent of publication. An open interval follows its known boundary;
+ * only a record with neither date is awaiting dates. Nothing is stored.
  */
-export function exhibitionState({ status, startDate, endDate }: Period, today: string): ExhibitionState {
-  if (status !== 'published') return 'draft'
+export function exhibitionState({ startDate, endDate }: Period, today: string): ExhibitionState {
   const start = day(startDate)
   const end = day(endDate)
-  if (!start && !end) return 'published'
+  if (!start && !end) return 'tbc'
   if (start && start > today) return 'upcoming'
   if (end && end < today) return 'ended'
   return 'ongoing'
 }
 
 export const exhibitionStateLabels: Record<ExhibitionState, { en: string; zh: string }> = {
-  draft: { en: 'Draft', zh: '草稿' },
-  upcoming: { en: 'Upcoming', zh: '未开始' },
-  ongoing: { en: 'On view', zh: '展览中' },
+  upcoming: { en: 'Upcoming', zh: '即将展出' },
+  ongoing: { en: 'Now on', zh: '展出中' },
   ended: { en: 'Ended', zh: '已结束' },
-  published: { en: 'Published', zh: '已发布' },
+  tbc: { en: 'Date TBC', zh: '日期待定' },
 }
 
 /** "2026-01-02 – 2026-03-04", or one date with an open end. */

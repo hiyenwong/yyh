@@ -10,6 +10,7 @@ import * as migration_20261222_105424_artwork_languages from './20261222_105424_
 import * as migration_20261222_150846_editorial_languages from './20261222_150846_editorial_languages';
 import * as migration_20261224_084632_hiy40_feedback_fields from './20261224_084632_hiy40_feedback_fields';
 import * as migration_20261226_162208_media_rights_optional from './20261226_162208_media_rights_optional';
+import * as exhibitionPreface from './20261230_002700_exhibition_preface'
 
 export const migrations = [
   {
@@ -72,4 +73,5 @@ export const migrations = [
     down: migration_20261226_162208_media_rights_optional.down,
     name: '20261226_162208_media_rights_optional'
   },
+  { name: '20261230_002700_exhibition_preface', up: exhibitionPreface.up, down: exhibitionPreface.down },
 ];

@@ -2,13 +2,17 @@ import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
 import type { CollectionBeforeChangeHook, Field } from 'payload'
 import { checkDate, dateFields } from '../fields/date'
-import { exhibitionPeriodColumn, exhibitionStatusColumn } from '../fields/list-columns'
-import { failField } from '../fields/publishing'
+import { exhibitionPeriodColumn, exhibitionStatusColumn, exhibitionVenueColumn } from '../fields/list-columns'
+import { editorialFields, failField } from '../fields/publishing'
 import { retiredAdmin, retiredImageAdmin } from '../fields/retired'
 import { seoField } from '../fields/seo'
+import { prefaceText } from '../lib/content/exhibition-preface'
 import { bilingualCollection } from './bilingual'
 
 const localizedText = (name: string, en: string, zh: string): Field => ({ name, label: adminLabel(en, zh), type: 'text', localized: true })
+// The paired virtual copy uses its own Field component. A display condition also hides that
+// copy, while leaving both localized fields in the publication/restore paths (no admin.hidden).
+const prefaceBackupAdmin = { ...retiredAdmin, condition: () => false }
 const media = (name: string, en: string, zh: string, hasMany = false, retired = false): Field =>
   ({ name, label: adminLabel(en, zh), type: 'upload', relationTo: 'media', hasMany, ...(retired && { admin: retiredImageAdmin }) })
 const relatedArtworks = (name: string): Field => ({
@@ -28,9 +32,15 @@ const checkPeriod: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => 
 export const Exhibitions = bilingualCollection({
   slug: 'exhibitions', isPaired: true,
   labels: { singular: adminLabel('Exhibition', '展览'), plural: adminLabel('Exhibitions', '展览') },
-  defaultColumns: ['poster', 'title', 'venue', 'period', 'exhibitionStatus'],
+  defaultColumns: ['poster', 'title', 'exhibitionVenue', 'period', 'exhibitionStatus'],
+  contentFields: editorialFields.filter((field) => !('name' in field) || !['summary', 'body'].includes(field.name)),
   hooks: {
-    beforeChange: [checkPeriod],
+    beforeChange: [checkPeriod, ({ data, originalDoc, req }) => {
+      const body = data.body === undefined ? originalDoc?.body : data.body
+      return { ...data, searchText: req.locale === 'all'
+        ? Object.fromEntries(['en', 'zh'].map((language) => [language, prefaceText(body?.[language])]))
+        : prefaceText(body) }
+    }],
     beforeDelete: [protectReferences([
       { collection: 'articles', fields: ['relatedExhibitions'] },
       { global: 'homePage', fields: ['featuredExhibitions'] },
@@ -39,12 +49,19 @@ export const Exhibitions = bilingualCollection({
   fields: [
     { name: 'startDate', label: adminLabel('Start Date', '开始日期'), type: 'date', index: true },
     { name: 'endDate', label: adminLabel('End Date', '结束日期'), type: 'date' },
-    localizedText('venue', 'Venue', '场馆'), localizedText('city', 'City', '城市'), localizedText('country', 'Country', '国家或地区'), localizedText('curators', 'Curators', '策展人'),
-    localizedText('organizer', 'Organizer', '主办方'), localizedText('coOrganizer', 'Co-organizer', '协办方'),
-    media('poster', 'Poster', '海报'), media('gallery', 'Exhibition View', '展览现场', true), relatedArtworks('artworks'), seoField,
-    exhibitionPeriodColumn, exhibitionStatusColumn,
+    { type: 'collapsible', label: adminLabel('Exhibition Information', '展览信息'), fields: [
+      localizedText('venue', 'Venue', '场馆'), localizedText('city', 'City', '城市'), localizedText('country', 'Country', '国家或地区'), localizedText('curators', 'Curators', '策展人'),
+      localizedText('organizer', 'Organizer', '主办方'), localizedText('coOrganizer', 'Co-organizer', '协办方'),
+    ] },
+    media('poster', 'Poster', '海报'), media('gallery', 'Exhibition View', '展览现场', true), relatedArtworks('artworks'),
+    { name: 'body', label: adminLabel('Preface', '展览前言'), type: 'richText', localized: true },
+    { name: 'summary', label: adminLabel('Original Summary', '原摘要'), type: 'textarea', localized: true, admin: prefaceBackupAdmin },
+    { name: 'originalBody', label: adminLabel('Original Body', '原正文'), type: 'richText', localized: true, admin: prefaceBackupAdmin },
+    { name: 'searchText', label: adminLabel('Search Text', '搜索文字'), type: 'textarea', localized: true, admin: prefaceBackupAdmin },
+    seoField,
+    exhibitionVenueColumn, exhibitionPeriodColumn, exhibitionStatusColumn,
   ],
-}, [{ path: 'poster', label: adminLabel('poster', '海报') }, { path: 'startDate', label: adminLabel('start date', '开始日期') }])
+}, [{ path: 'poster', label: adminLabel('poster', '海报') }, { path: 'startDate', label: adminLabel('start date', '开始日期') }, { path: 'body', label: adminLabel('preface', '展览前言') }])
 
 export const Articles = bilingualCollection({
   slug: 'articles', isPaired: true,

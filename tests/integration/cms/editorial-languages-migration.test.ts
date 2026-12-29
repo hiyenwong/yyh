@@ -1,3 +1,4 @@
+import { preservePrefaceMigration } from '../../setup/preserve-preface-migration'
 import { sql } from '@payloadcms/db-sqlite'
 import type { SQLiteAdapter } from '@payloadcms/db-sqlite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
@@ -63,6 +64,7 @@ it('keeps published records public, lists text that disappears, and can be undon
   await cms.update({ collection: 'publications', id: 1, locale: 'en', data: { _status: 'draft' } })
   expect(await rows('PRAGMA foreign_key_check')).toEqual([])
 
+  await preservePrefaceMigration(cms)
   await cms.db.migrateDown()
   expect(log()).toContain('publications published in one language only, now drafts: publications-public')
   // Public again, because the migration had hidden its Chinese title and no editor did.
@@ -72,7 +74,7 @@ it('keeps published records public, lists text that disappears, and can be undon
     { slug: 'title-only', _status: 'published' }, { slug: 'essay', _status: 'published' }])
   expect(await rows('SELECT version__status FROM _biography_events_v ORDER BY id')).toEqual([{ version__status: 'published' }, { version__status: 'draft' }])
   expect(await rows('SELECT media_id FROM exhibitions_rels')).toEqual([{ media_id: 1 }])
-  await cms.db.migrate()
+  await cms.db.migrate({ migrations: migrations.filter(({ name }) => !name.endsWith('exhibition_preface')) })
   expect(await slugs('zh')).toEqual(everyTable.filter((slug) => !slug.startsWith('publications')).concat('essay', 'title-only').sort())
   expect(await slugs('en')).toContain('borrowed')
   expect(await rows("SELECT published_once FROM articles WHERE slug = 'borrowed'")).toEqual([{ published_once: 'en,zh' }])

@@ -1,3 +1,4 @@
+import { preservePrefaceMigration } from '../../setup/preserve-preface-migration'
 import { sql } from '@payloadcms/db-sqlite'
 import type { SQLiteAdapter } from '@payloadcms/db-sqlite'
 import { afterAll, beforeAll, expect, it } from 'vitest'
@@ -64,6 +65,7 @@ it('turns home page articles into quotes, keeps the page public, and can be undo
   expect(migrated).toMatchObject({ figureWorks: [2, 3], abstractWorks: [5, 1], studioLogo: 1, quotes: docs.slice(0, 2).map(({ id }) => id), featuredExhibitions: [7] })
   expect(await rows('PRAGMA foreign_key_check')).toEqual([])
 
+  await preservePrefaceMigration(cms)
   await cms.db.migrateDown()
   expect(await rows(`SELECT artworks_id FROM home_page_rels WHERE path = 'featuredWorks' ORDER BY "order"`))
     .toEqual([2, 5, 1, 3, 6, 4].map((id) => ({ artworks_id: id })))

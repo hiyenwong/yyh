@@ -321,7 +321,7 @@ export async function importLocalDesign(cms: Payload) {
           return cms.create({ ...options, collection: 'artworks', data: { ...data, genre, images, displayOrder: entry.displayOrder } })
         case 'exhibition':
           return cms.create({ ...options, collection: 'exhibitions', data: {
-            ...data, startDate: entry.date, endDate: entry.details?.[2], venue: entry.details?.[0],
+            ...data, body: entry.body ?? plainTextBody([entry.summary ?? '']), startDate: entry.date, endDate: entry.details?.[2], venue: entry.details?.[0],
             curators: entry.details?.[1], poster: first, gallery: remaining, artworks: artworkIds.slice(0, 8),
           } })
         case 'article':
@@ -342,7 +342,7 @@ export async function importLocalDesign(cms: Payload) {
       data: {
         title: localized.title, summary: localized.summary,
         ...(entry.type === 'article' ? { author: localized.author } : {}),
-        ...(entry.type === 'exhibition' ? { venue: localized.details?.[0], curators: localized.details?.[1] } : {}),
+        ...(entry.type === 'exhibition' ? { body: localized.body ?? plainTextBody([localized.summary ?? '']), venue: localized.details?.[0], curators: localized.details?.[1] } : {}),
       },
     })
     await cms.update({ collection, id: doc.id, locale: 'en', publishAllLocales: true, data: { _status: 'published' } })

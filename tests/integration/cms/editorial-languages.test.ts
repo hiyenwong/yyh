@@ -42,7 +42,7 @@ type Data = Record<string, unknown>
 
 // "needed" is what a language needs besides its title, "shared" a field both languages show.
 const types = [
-  { collection: 'exhibitions', type: 'exhibition', route: 'exhibitions', needed: () => ({ poster: image, startDate: '2001-01-01' }), missing: ['poster', 'startDate'],
+  { collection: 'exhibitions', type: 'exhibition', route: 'exhibitions', needed: () => ({ poster: image, startDate: '2001-01-01', body: plainTextBody(['Preface']) }), missing: ['poster', 'startDate', 'body'],
     shared: { startDate: '1999-01-01' }, sharedDate: ['2001-01-01', '1999-01-01'] },
   { collection: 'articles', type: 'article', route: 'articles', needed: () => ({ summary: '摘要', publishedAt: '2001-01-01' }), missing: ['body'],
     shared: { publishedAt: '1999-01-01' }, sharedDate: ['2001-01-01', '1999-01-01'] },
@@ -53,7 +53,7 @@ const types = [
 ] as const
 
 describe.each(types)('$collection', ({ collection, type, route, needed, missing, shared, sharedDate }) => {
-  const own = (language: Language): Data => collection === 'articles' ? { summary: language === 'zh' ? '摘要' : 'English summary' } : {}
+  const own = (language: Language): Data => collection === 'articles' ? { summary: language === 'zh' ? '摘要' : 'English summary' } : collection === 'exhibitions' ? { body: plainTextBody([language === 'zh' ? '前言' : 'Preface']) } : {}
   const create = async (slug: string, data: Data = {}) =>
     (await api('POST', `/${collection}?draft=true&locale=zh`, { body: { title: `${slug}中文`, slug: `${type}-${slug}`, ...needed(), ...(slug !== 'solo' && { isbn: undefined }), ...data } })).json.doc.id as number
   const save = (id: number, locale: Language, body: Data, draft: boolean) =>
@@ -141,7 +141,9 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
     const { docs } = await cms.findVersions({ collection, where: { parent: { equals: id } }, sort: 'createdAt', limit: 1 })
     expect((await api('POST', `/${collection}/versions/${docs[0].id}`)).status).toBe(200)
     expect((await shown('review')).zh?.body).toMatchObject({ root: {} })
-    expect((await cms.findByID({ collection, id, locale: 'zh', draft: true })).body).toBeNull()
+    const restoredBody = (await cms.findByID({ collection, id, locale: 'zh', draft: true })).body
+    if (collection === 'exhibitions') expect(restoredBody).toEqual(plainTextBody(['Preface']))
+    else expect(restoredBody).toBeNull()
   })
 
   it('locks the address once public and keeps a duplicate private', async () => {
@@ -157,7 +159,7 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
   })
 
   it('refuses to create a public record in both languages at once', async () => {
-    const body = { ...needed(), isbn: undefined, title: { en: 'Both', zh: '双语' }, summary: { en: 'Text', zh: '文字' }, slug: `${type}-at-once`, _status: 'published' }
+    const body = { ...needed(), ...(collection === 'exhibitions' && { body: { en: plainTextBody(['Preface']), zh: plainTextBody(['前言']) } }), isbn: undefined, title: { en: 'Both', zh: '双语' }, summary: { en: 'Text', zh: '文字' }, slug: `${type}-at-once`, _status: 'published' }
     expect((await api('POST', `/${collection}?locale=all`, { body })).status).toBe(400)
     expect((await api('POST', `/${collection}?locale=all&publishAllLocales=true`, { body })).status).toBe(201)
     expect(await shown('at-once')).toMatchObject({ en: { title: 'Both' }, zh: { title: '双语' } })
@@ -174,12 +176,30 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
 })
 
 it('shows a selected exhibition on the home page only in its published language', async () => {
-  const { id } = await cms.create({ collection: 'exhibitions', locale: 'zh', draft: true, data: { title: '首页展览', slug: 'home-show', poster: image, startDate: '2003-01-01' } })
+  const { id } = await cms.create({ collection: 'exhibitions', locale: 'zh', draft: true, data: { title: '首页展览', body: plainTextBody(['前言']), slug: 'home-show', poster: image, startDate: '2003-01-01' } })
   await expect(cms.updateGlobal({ slug: 'homePage', data: { featuredExhibitions: [id], _status: 'published' } })).rejects.toThrow()
   await cms.update({ collection: 'exhibitions', id, locale: 'zh', data: { _status: 'published' } })
   await cms.updateGlobal({ slug: 'homePage', data: { featuredExhibitions: [id], _status: 'published' } })
   expect((await getArchive('zh')).featuredExhibitions).toEqual(['home-show'])
   expect((await getArchive('en')).featuredExhibitions).toEqual([])
+})
+
+it('searches the published exhibition preface while retaining private revisions and the original summary', async () => {
+  const { id } = await cms.create({ collection: 'exhibitions', locale: 'en', draft: true, data: {
+    title: 'Preface search exhibition', summary: 'retiredneedle', body: plainTextBody(['publicneedle']), poster: image, startDate: '2003-01-01',
+  } })
+  await cms.update({ collection: 'exhibitions', id, locale: 'zh', draft: true, data: { title: '前言搜索', body: plainTextBody(['中文前言']) } })
+  await cms.update({ collection: 'exhibitions', id, locale: 'en', data: { _status: 'published' } })
+  expect((await searchArchive('en', 'publicneedle', 1)).docs).toMatchObject([{ title: 'Preface search exhibition' }])
+  expect((await searchArchive('en', 'retiredneedle', 1)).docs).toEqual([])
+  await cms.update({ collection: 'exhibitions', id, locale: 'en', draft: true, data: { body: plainTextBody(['privateneedle']) } })
+  await cms.update({ collection: 'exhibitions', id, locale: 'zh', data: { _status: 'published' } })
+  expect((await searchArchive('en', 'privateneedle', 1)).docs).toEqual([])
+  expect((await searchArchive('en', 'publicneedle', 1)).docs).toHaveLength(1)
+  expect((await cms.findByID({ collection: 'exhibitions', id, locale: 'en', draft: true })).summary).toBe('retiredneedle')
+  await cms.update({ collection: 'exhibitions', id, locale: 'en', data: { _status: 'published' } })
+  expect((await searchArchive('en', 'privateneedle', 1)).docs).toHaveLength(1)
+  expect((await searchArchive('en', 'publicneedle', 1)).docs).toEqual([])
 })
 
 it('accepts an article with only a body, and refuses one whose body has no words', async () => {

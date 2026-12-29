@@ -24,15 +24,16 @@ type Config = Pick<CollectionConfig, 'labels' | 'fields'> & {
   defaultColumns?: string[]
   // Shows Chinese and English next to each other, saved together as two drafts.
   isPaired?: boolean
+  contentFields?: Field[]
   hooks?: Pick<NonNullable<CollectionConfig['hooks']>, 'beforeValidate' | 'beforeChange' | 'beforeDelete'>
 }
 
 // Content whose Chinese and English are published separately. "required" lists what a language
 // needs before it can be published, besides its title.
-export function bilingualCollection({ slug, labels, fields, defaultColumns, hooks, isPaired = false }: Config, required: Requirement[] = []): CollectionConfig {
+export function bilingualCollection({ slug, labels, fields, defaultColumns, hooks, isPaired = false, contentFields = editorialFields }: Config, required: Requirement[] = []): CollectionConfig {
   // The form starts with the language it is opened in, as a record created through the API does.
   const original = { ...baseLocaleField, defaultValue: ({ locale }: { locale?: string }) => asLanguage(locale) } as Field
-  const content = [...editorialFields.filter((field) => field !== slugField), isPaired ? original : baseLocaleField, statusField, publishedOnceField, ...fields]
+  const content = [...contentFields.filter((field) => field !== slugField), isPaired ? original : baseLocaleField, statusField, publishedOnceField, ...fields]
   const requirements = [{ path: 'title', label: adminLabel('title', '标题') }, ...required]
   return {
     slug, labels,

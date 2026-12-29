@@ -3,6 +3,7 @@ import type { Payload } from 'payload'
 import sharp from 'sharp'
 import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
 let image: number
@@ -165,8 +166,8 @@ async function work(title: string, zh: string): Promise<number> {
   return created.id
 }
 async function exhibition(title: string, zh: string): Promise<number> {
-  const created = await cms.create({ collection: 'exhibitions', locale: 'en', draft: true, data: { title, startDate: '2020-01-01T00:00:00.000Z', poster: image } })
-  await cms.update({ collection: 'exhibitions', id: created.id, locale: 'zh', draft: true, data: { title: zh } })
+  const created = await cms.create({ collection: 'exhibitions', locale: 'en', draft: true, data: { title, body: plainTextBody(['Preface']), startDate: '2020-01-01T00:00:00.000Z', poster: image } })
+  await cms.update({ collection: 'exhibitions', id: created.id, locale: 'zh', draft: true, data: { title: zh, body: plainTextBody(['前言']) } })
   await cms.update({ collection: 'exhibitions', id: created.id, locale: 'en', publishAllLocales: true, data: { _status: 'published' } })
   return created.id
 }

@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 // The first test that picks columns signs in as the administrator, whose list preferences the other specs do not use.
 async function signIn(page: Page, role: 'admin' | 'editor' = 'editor') {
@@ -13,7 +14,7 @@ async function signIn(page: Page, role: 'admin' | 'editor' = 'editor') {
 const row = (page: Page, title: string) => page.locator('table tbody tr', { hasText: title })
 const columnsQuery = (names: string[]) => `columns=${encodeURIComponent(JSON.stringify(names))}`
 
-test('an exhibition that is public with unpublished changes is listed as it is public', async ({ cms, page }) => {
+test('an exhibition that is public with unpublished changes uses the latest draft dates in the list', async ({ cms, page }) => {
   test.setTimeout(90_000)
   const image = await cms.upload('batch1-fixes-poster.webp', 'Fix poster')
   const changed = await cms.publish('exhibitions', { title: 'B1F Changed Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2020-02-01T00:00:00.000Z', poster: image }, 'B1F 改动')
@@ -22,21 +23,21 @@ test('an exhibition that is public with unpublished changes is listed as it is p
   await cms.update(`/api/exhibitions/${withdrawn}?locale=en&unpublishAllLocales=true`, { _status: 'draft' })
   await signIn(page)
   await page.goto('/admin/collections/exhibitions?limit=100')
-  // Visitors still see the dates as published: the show is over, and the editor's later end date is not in force yet.
-  await expect(row(page, 'B1F Changed Show')).toContainText('Ended')
-  await expect(row(page, 'B1F Changed Show')).toContainText('2020-01-01 – 2020-02-01')
+  // The list follows the latest draft dates; visitor content is unchanged.
+  await expect(row(page, 'B1F Changed Show')).toContainText('Now on')
+  await expect(row(page, 'B1F Changed Show')).toContainText('2020-01-01 – 2099-01-01')
   await expect(row(page, 'B1F Changed Show')).not.toContainText('Draft')
-  // Nothing of it is public any more.
-  await expect(row(page, 'B1F Withdrawn Show')).toContainText('Draft')
+  // Withdrawal does not change the date-only state.
+  await expect(row(page, 'B1F Withdrawn Show')).toContainText('Now on')
 })
 
-test('an exhibition public in one language only, or whose published version was pruned, is listed as it is public', async ({ cms, page }) => {
+test('an exhibition public in one language only, or whose published version was pruned, uses the latest draft dates in the list', async ({ cms, page }) => {
   test.setTimeout(180_000)
   const image = await cms.upload('batch1-fixes-public.webp', 'Fix public')
   const dates = { startDate: '2020-01-01T00:00:00.000Z', endDate: '2020-02-01T00:00:00.000Z', poster: image }
   // Only the Chinese version is published; the list is read in English, where the record is a draft.
   const zhOnly = await cms.create('exhibitions', { title: 'B1F Chinese Only Show', ...dates }, '?draft=true&locale=en')
-  await cms.update(`/api/exhibitions/${zhOnly}?draft=true&locale=zh`, { title: 'B1F 仅中文' })
+  await cms.update(`/api/exhibitions/${zhOnly}?draft=true&locale=zh`, { title: 'B1F 仅中文', body: plainTextBody(['前言']) })
   await cms.update(`/api/exhibitions/${zhOnly}?locale=zh`, { _status: 'published' })
   await cms.update(`/api/exhibitions/${zhOnly}?draft=true&locale=en`, { endDate: '2099-01-01T00:00:00.000Z', _status: 'draft' })
   // More drafts than the versions cap keeps, so the published version is no longer in the history.
@@ -47,8 +48,8 @@ test('an exhibition public in one language only, or whose published version was 
   await signIn(page)
   await page.goto('/admin/collections/exhibitions?limit=100')
   for (const title of ['B1F Chinese Only Show', 'B1F Pruned Show']) {
-    await expect(row(page, title)).toContainText('Ended')
-    await expect(row(page, title)).toContainText('2020-01-01 – 2020-02-01')
+    await expect(row(page, title)).toContainText('Now on')
+    await expect(row(page, title)).toContainText('2020-01-01 – 2099-01-')
     await expect(row(page, title)).not.toContainText('Draft')
   }
 })

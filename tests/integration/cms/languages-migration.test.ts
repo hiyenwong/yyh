@@ -1,3 +1,4 @@
+import { preservePrefaceMigration } from '../../setup/preserve-preface-migration'
 import { sql } from '@payloadcms/db-sqlite'
 import type { SQLiteAdapter } from '@payloadcms/db-sqlite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
@@ -50,6 +51,7 @@ it('keeps published works public in both languages, drafts private, and can be u
   await cms.update({ collection: 'artworks', id: 1, locale: 'en', data: { _status: 'draft' } })
   expect(await rows('PRAGMA foreign_key_check')).toEqual([])
 
+  await preservePrefaceMigration(cms)
   await cms.db.migrateDown()
   // Published in Chinese only, which the earlier version cannot show without the English text.
   expect(warn.mock.calls.flat().join('\n')).toMatch(/now drafts: public/)
@@ -58,8 +60,9 @@ it('keeps published works public in both languages, drafts private, and can be u
   expect(await rows('SELECT path, taxonomy_terms_id, media_id FROM artworks_rels ORDER BY path')).toEqual([
     { path: 'genre', taxonomy_terms_id: 1, media_id: null }, { path: 'images', taxonomy_terms_id: null, media_id: 1 }])
   await run(`UPDATE artworks SET _status = 'published' WHERE id = 1`)
-  await cms.db.migrate()
+  await cms.db.migrate({ migrations: migrations.filter(({ name }) => !name.endsWith('exhibition_preface')) })
   expect((await getArchive('zh')).entries.map(({ slug }) => slug)).toContain('public')
+  await preservePrefaceMigration(cms)
   await cms.db.migrateDown()
   expect(await rows('SELECT _status FROM artworks WHERE id = 1')).toEqual([{ _status: 'published' }])
   expect(await rows('PRAGMA foreign_key_check')).toEqual([])

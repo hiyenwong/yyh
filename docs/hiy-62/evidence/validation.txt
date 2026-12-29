@@ -1,0 +1,23 @@
+HIY-62 local verification — Node 24.22.3, pnpm 10.31.0
+
+TDD red observed before implementation: expected ended, received draft; future-only date boundary and bilingual labels differed; latest-row period expected 2026 dates, received public 2020 dates; ExhibitionVenueCell missing; preface merge module missing.
+
+pnpm lint: exit 0
+pnpm typecheck: exit 0
+pnpm build (production env, isolated DB): exit 0
+
+pnpm test:coverage
+ Test Files  58 passed (58)
+      Tests  560 passed | 7 skipped (567)
+Statements   : 94.85% ( 1750/1845 )
+Branches     : 88.18% ( 1739/1972 )
+Functions    : 95.4% ( 477/500 )
+Lines        : 96.97% ( 1444/1489 )
+
+pnpm test:e2e:admin exhibition-feedback.spec.ts batch1-lists.spec.ts batch1-fixes.spec.ts
+  11 passed (35.0s)
+
+pnpm test:e2e:admin exhibition-feedback.spec.ts (two-sided hidden fields and stable locale assertions)
+  2 passed (10.7s)
+
+Migration integration: malformed stored JSON and legacy status mismatch stop before writes; injected SQL failure rolls schema and data back; full DB/media backup restored into a fresh directory with original body, old schema, and integrity_check=ok; publication and historical draft values retained. Production database was not accessed.

@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { getPayloadClient } from '../../../src/lib/payload/server'
 import { getArchive } from '../../../src/lib/content/archive'
 import { searchArchive } from '../../../src/lib/content/search'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
 beforeAll(async () => {
@@ -29,11 +30,11 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
   await cms.update({ collection: 'artworks', id: artwork.id, publishAllLocales: true, data: { _status: 'published' } })
   const exhibition = await cms.create({
     collection: 'exhibitions', draft: true, locale: 'en', data: {
-      title: 'Studio Survey', startDate: '2000-01-01', endDate: '2000-01-02',
+      title: 'Studio Survey', body: plainTextBody(['Preface']), startDate: '2000-01-01', endDate: '2000-01-02',
       poster: media.id, gallery: [media.id], artworks: [artwork.id], venue: 'Gallery', organizer: 'Studio', coOrganizer: 'Museum',
     },
   })
-  await cms.update({ collection: 'exhibitions', id: exhibition.id, draft: true, locale: 'zh', data: { title: '工作室展览' } })
+  await cms.update({ collection: 'exhibitions', id: exhibition.id, draft: true, locale: 'zh', data: { title: '工作室展览', body: plainTextBody(['展览前言']) } })
   await cms.update({ collection: 'exhibitions', id: exhibition.id, publishAllLocales: true, data: { _status: 'published' } })
   const publication = await cms.create({
     collection: 'publications', draft: true, locale: 'en', data: {

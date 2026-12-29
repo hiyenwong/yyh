@@ -22,7 +22,7 @@ async function searchPublished(locale: Locale, query: string): Promise<ArchiveEn
   const standard = criteria(query, ['title', 'summary'])
   const [works, exhibitions, articles, publications] = await Promise.all([
     cms.find({ ...options, collection: 'artworks', where: standard, select: { ...searchFields, dateValue: true, images: true } }),
-    cms.find({ ...options, collection: 'exhibitions', where: standard, select: { ...searchFields, startDate: true, poster: true } }),
+    cms.find({ ...options, collection: 'exhibitions', where: criteria(query, ['title', 'searchText']), select: { ...searchFields, searchText: true, startDate: true, poster: true } }),
     cms.find({
       ...options, collection: 'articles', where: criteria(query, ['title', 'summary', 'author']),
       select: { ...searchFields, publishedAt: true, author: true, image: true },
@@ -38,7 +38,7 @@ async function searchPublished(locale: Locale, query: string): Promise<ArchiveEn
       date: doc.dateValue ?? '', images: images(doc.images?.[0]),
     })),
     ...exhibitions.docs.map((doc): ArchiveEntry => ({
-      type: 'exhibition', slug: doc.slug, title: doc.title, summary: doc.summary ?? undefined,
+      type: 'exhibition', slug: doc.slug, title: doc.title, summary: doc.searchText ?? undefined,
       date: doc.startDate?.slice(0, 10) ?? '', images: images(doc.poster),
     })),
     ...articles.docs.map((doc): ArchiveEntry => ({

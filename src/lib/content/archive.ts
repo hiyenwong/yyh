@@ -100,7 +100,7 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
     }),
     ...exhibitions.docs.map((item): ArchiveEntry => ({
       type: 'exhibition', slug: item.slug, title: item.title, date: item.startDate?.slice(0, 10) ?? '',
-      summary: item.summary ?? undefined, body: item.body, images: images(item.poster, ...(item.gallery ?? [])),
+      summary: item.searchText ?? item.summary ?? undefined, body: item.body, images: images(item.poster, ...(item.gallery ?? [])),
       details: compact([item.venue, item.city, item.country, item.curators, item.endDate?.slice(0, 10)]),
       metadata: [
         { label: locale === 'zh' ? '策展人' : 'Curators', value: item.curators ?? '' },

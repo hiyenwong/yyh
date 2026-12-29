@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/components/admin/CellLink', () => ({ CellLink: ({ children }: { children: unknown }) => children }))
 
-const { ExhibitionPeriodCell } = await import('../../src/components/admin/ListCells')
+const { ExhibitionPeriodCell, ExhibitionVenueCell } = await import('../../src/components/admin/ListCells')
 
 // The text a cell renders, from a rendered element tree.
 const text = (node: unknown): string => {
@@ -24,15 +24,25 @@ function props(findByID: () => Promise<unknown>) {
 }
 
 describe('the period of an exhibition in the list', () => {
-  it('shows the public dates when a language is public', async () => {
+  it('shows the latest row dates even when another language is public', async () => {
     const { cell } = props(async () => ({ _status: { en: 'draft', zh: 'published' }, startDate: '2020-01-01T00:00:00.000Z', endDate: '2020-02-01T00:00:00.000Z' }))
-    expect(text(await ExhibitionPeriodCell(cell))).toContain('2020-01-01')
+    expect(text(await ExhibitionPeriodCell(cell))).toBe('2026-03-01 – 2026-04-01')
   })
 
-  it('falls back to the draft and records why when the public record cannot be read', async () => {
+  it('renders the row without depending on a public record read', async () => {
     const failure = new Error('database unavailable')
     const { cell, logger } = props(async () => { throw failure })
     expect(text(await ExhibitionPeriodCell(cell))).toContain('2026-03-01')
-    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: failure, msg: expect.stringContaining('exhibitions/7') }))
+    expect(logger.error).not.toHaveBeenCalled()
+  })
+})
+
+describe('the venue of an exhibition in the list', () => {
+  it('combines venue and city without discarding either missing value', () => {
+    const cell = (rowData: Record<string, unknown>) => ({ rowData, link: false }) as never
+    expect(text(ExhibitionVenueCell(cell({ venue: 'Museum', city: 'Shanghai' })))).toBe('Museum（Shanghai）')
+    expect(text(ExhibitionVenueCell(cell({ venue: 'Museum' })))).toBe('Museum')
+    expect(text(ExhibitionVenueCell(cell({ city: 'Shanghai' })))).toBe('Shanghai')
+    expect(text(ExhibitionVenueCell(cell({})))).toBe('—')
   })
 })
