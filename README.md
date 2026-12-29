@@ -33,7 +33,7 @@ live volume and retain seven daily and four weekly copies.
 ```sh
 pnpm archive:backup create /path/to/backups/2026-12-09
 pnpm archive:backup restore /path/to/backups/2026-12-09 /path/to/a-new-restore-directory
-pnpm archive:backup prune /path/to/backups --keep 7
+pnpm archive:backup prune /path/to/backups -- --keep 7 --dry-run
 ```
 
 The parent directory must exist. Both commands require a new destination.
@@ -44,9 +44,11 @@ the restored files before switching the live service to them.
 `--keep N` newest (default 7), verifies each candidate against its manifest
 before deleting, protects the newest snapshot unconditionally, and never
 removes a snapshot that fails verification. Pass `--dry-run` to only print
-what would be deleted. The deploy script runs it automatically after a
-healthy release (override the retention with `BACKUP_KEEP`, skip with
-`--skip-prune`).
+what would be deleted. When invoking it through `pnpm archive:backup`, put a
+literal `--` before the flags — Payload's CLI parser would otherwise drop
+them (the deploy script does this for you). The deploy script runs prune
+automatically after a healthy release (override the retention with
+`BACKUP_KEEP`, skip with `--skip-prune`).
 
 ## Production traffic
 

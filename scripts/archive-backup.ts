@@ -18,6 +18,7 @@ if ((operation === 'create' || operation === 'scheduled') && target && !destinat
   let dryRun = false
   for (let index = 0; index < rest.length; index++) {
     const arg = rest[index]
+    if (arg === '--') continue
     if (arg === '--keep') {
       const value = rest[index + 1]
       if (!value || !/^\d+$/.test(value)) throw new Error('--keep requires a positive integer')

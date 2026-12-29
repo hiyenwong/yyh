@@ -265,7 +265,8 @@ fi
 
 if [[ "$SKIP_PRUNE" == false ]]; then
   log "Pruning pre-deploy backups in $BACKUP_ROOT (keep ${BACKUP_KEEP:-7})"
-  if ! pnpm archive:backup prune "$BACKUP_ROOT" --keep "${BACKUP_KEEP:-7}"; then
+  # payload's CLI parser drops unknown flags, so the separator keeps --keep intact
+  if ! pnpm archive:backup prune "$BACKUP_ROOT" -- --keep "${BACKUP_KEEP:-7}"; then
     printf '[deploy] WARN: backup pruning failed (non-fatal, continuing)\n' >&2
   fi
 fi
