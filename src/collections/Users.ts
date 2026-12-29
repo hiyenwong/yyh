@@ -7,7 +7,7 @@ import { sameOriginCookieStrategy } from '../lib/payload/same-origin-cookie'
 export const Users: CollectionConfig = {
   slug: 'users',
   labels: { singular: adminLabel('User', '用户'), plural: adminLabel('Users', '用户') },
-  admin: { useAsTitle: 'email' },
+  admin: { useAsTitle: 'email', components: { edit: { SaveButton: '/components/admin/RetrySaveButton#RetrySaveButton' } } },
   auth: {
     maxLoginAttempts: 5,
     lockTime: 900_000,

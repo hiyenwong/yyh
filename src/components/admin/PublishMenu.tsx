@@ -9,6 +9,7 @@ import { type Language } from '../../lib/content/languages'
 import { englishOf, englishPublishBody, writeUnpublishedMark } from './english-publish'
 import { requestStatus } from './publish-requests'
 import { showOperationNotice } from './operation-notice'
+import { useRetrySubmit } from './useRetrySubmit'
 
 // Payload's publish button, with both languages in its menu. Its own menu names only the language being edited,
 // and the page is always edited in Chinese, so English could not be published on its own from there.
@@ -19,7 +20,8 @@ export function PublishMenu() {
     collectionSlug, globalSlug, hasPublishPermission, hasPublishedDoc, id, incrementVersionCount, savedDocumentData, setHasPublishedDoc,
     setMostRecentVersionIsAutosaved, setUnpublishedVersionCount, unpublishedVersionCount, uploadStatus,
   } = useDocumentInfo()
-  const { getData, submit } = useForm()
+  const { getData, setModified } = useForm()
+  const submit = useRetrySubmit()
   const isModified = useFormModified()
   const { code } = useLocale()
   const { i18n, t } = useTranslation()
@@ -72,6 +74,7 @@ export function PublishMenu() {
       adminMessage(ui, 'It could not be published.', '没有发布成功。'), method, englishPublishBody(opened, getData()),
     )
     if (outcome.kind !== 'done') {
+      setModified(true)
       showOperationNotice({
         target: `${collectionSlug ?? globalSlug}/${id ?? 'new'}`,
         kind: draftSaved && outcome.kind === 'refused' && outcome.status === 409 ? 'partial-conflict' : 'error',
