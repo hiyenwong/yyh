@@ -250,6 +250,10 @@ if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
   HEALTH_CODE=""
   HEALTH_BODY=""
   CURL_STATUS=""
+  # Probes fail by design while the app warms up, so silence the ERR trap for
+  # the retry loop (curl failing inside its own command substitution would
+  # otherwise print a trap line on every attempt); re-arm it afterwards.
+  trap - ERR
   for _ in {1..30}; do
     # Probe in a subshell that reports curl's own exit status: a transport
     # failure (e.g. exit 18 with a partial body) must be rejected, never
@@ -270,6 +274,7 @@ if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
     fi
     sleep 1
   done
+  trap 'printf "[deploy] Failed at line %d\n" "$LINENO" >&2' ERR
   if [[ "$HEALTH_OK" != true ]]; then
     die "Health check failed after 30s: $HEALTH_URL (last HTTP ${HEALTH_CODE:-<no response>}, curl exit ${CURL_STATUS:-<none>}, body: ${HEALTH_BODY:-<empty>})"
   fi
