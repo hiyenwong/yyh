@@ -255,12 +255,8 @@ if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
     # failure (e.g. exit 18 with a partial body) must be rejected, never
     # parsed as a success.
     probe="$(
-      if response="$(curl -sS -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null)"; then
-        status=0
-      else
-        status=$?
-      fi
-      printf '%s\n__curl_exit__=%s\n' "$response" "$status"
+      response="$(curl -sS -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null)" && status=0 || status=$?
+      printf '%s\n__curl_exit__=%s\n' "${response:-}" "$status"
     )"
     CURL_STATUS="${probe##*$'\n__curl_exit__='}"
     HEALTH_BODY="${probe%$'\n'__curl_exit__=*}"
