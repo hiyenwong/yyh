@@ -10,7 +10,7 @@ function resolveDatabasePath(databaseUrl: string): string {
 export function GET(): Response {
   const databaseUrl = process.env.DATABASE_URL
   if (!databaseUrl) {
-    return Response.json({ status: 'error', reason: 'DATABASE_URL is not set' }, { status: 503 })
+    return Response.json({ status: 'error', database: 'unavailable', reason: 'DATABASE_URL is not set' }, { status: 503 })
   }
   try {
     const db = new DatabaseSync(resolveDatabasePath(databaseUrl), { readOnly: true })
@@ -19,8 +19,8 @@ export function GET(): Response {
     } finally {
       db.close()
     }
-    return Response.json({ status: 'ok' })
+    return Response.json({ status: 'ok', database: 'ok' })
   } catch {
-    return Response.json({ status: 'error', reason: 'database check failed' }, { status: 503 })
+    return Response.json({ status: 'error', database: 'unavailable', reason: 'database check failed' }, { status: 503 })
   }
 }

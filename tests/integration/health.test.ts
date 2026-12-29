@@ -18,15 +18,20 @@ it('returns 200 with ok status when the database file is reachable', async () =>
   const response = GET()
   expect(response.status).toBe(200)
   expect(response.headers.get('content-type')).toBe('application/json')
-  expect(await response.json()).toEqual({ status: 'ok' })
+  expect(await response.json()).toEqual({ status: 'ok', database: 'ok' })
 })
 
-it('returns 503 when the database file does not exist', () => {
+it('returns 503 when the database file does not exist', async () => {
   vi.stubEnv('DATABASE_URL', 'file:./data/definitely-missing-health-check.db')
 
   const response = GET()
   expect(response.status).toBe(503)
   expect(response.headers.get('content-type')).toBe('application/json')
+  expect(await response.json()).toEqual({
+    status: 'error',
+    database: 'unavailable',
+    reason: 'database check failed',
+  })
 
   vi.unstubAllEnvs()
 })
