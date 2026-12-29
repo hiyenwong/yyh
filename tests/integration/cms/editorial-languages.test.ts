@@ -1,3 +1,5 @@
+import { sql } from '@payloadcms/db-sqlite'
+import type { SQLiteAdapter } from '@payloadcms/db-sqlite'
 import { manageableKeys } from '../../../src/access/collection-keys'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Payload } from 'payload'
@@ -16,6 +18,7 @@ let cms: Payload
 let image: number
 let token = ''
 const origin = new URL(process.env.SITE_URL ?? 'http://localhost:3000').origin
+const run = (statement: string) => (cms.db as unknown as SQLiteAdapter).drizzle.run(sql.raw(statement))
 
 beforeAll(async () => {
   cms = await getPayloadClient()
@@ -45,7 +48,7 @@ type Data = Record<string, unknown>
 const types = [
   { collection: 'exhibitions', type: 'exhibition', route: 'exhibitions', needed: () => ({ poster: image, startDate: '2001-01-01', body: plainTextBody(['Preface']) }), missing: ['poster', 'startDate', 'body'],
     shared: { startDate: '1999-01-01' }, sharedDate: ['2001-01-01', '1999-01-01'] },
-  { collection: 'articles', type: 'article', route: 'articles', needed: () => ({ summary: '摘要', publishedAt: '2001-01-01' }), missing: ['body'],
+  { collection: 'articles', type: 'article', route: 'articles', needed: () => ({ body: plainTextBody(['中文正文']), publishedAt: '2001-01-01' }), missing: ['body'],
     shared: { publishedAt: '1999-01-01' }, sharedDate: ['2001-01-01', '1999-01-01'] },
   { collection: 'publications', type: 'publication', route: 'publications', needed: () => ({ publishedAt: '2001-01-01', isbn: '978-1-234-56789-7' }), missing: [],
     shared: { publishedAt: '1999-01-01' }, sharedDate: ['2001-01-01', '1999-01-01'] },
@@ -54,7 +57,7 @@ const types = [
 ] as const
 
 describe.each(types)('$collection', ({ collection, type, route, needed, missing, shared, sharedDate }) => {
-  const own = (language: Language): Data => collection === 'articles' ? { summary: language === 'zh' ? '摘要' : 'English summary' } : collection === 'exhibitions' ? { body: plainTextBody([language === 'zh' ? '前言' : 'Preface']) } : {}
+  const own = (language: Language): Data => collection === 'articles' ? { body: plainTextBody([language === 'zh' ? '中文自己的正文' : 'Own English body']) } : collection === 'exhibitions' ? { body: plainTextBody([language === 'zh' ? '前言' : 'Preface']) } : {}
   const create = async (slug: string, data: Data = {}) =>
     (await api('POST', `/${collection}?draft=true&locale=zh`, { body: { title: `${slug}中文`, slug: `${type}-${slug}`, ...needed(), ...(slug !== 'solo' && { isbn: undefined }), ...data } })).json.doc.id as number
   const save = (id: number, locale: Language, body: Data, draft: boolean) =>
@@ -79,7 +82,10 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
     await publish(id, 'zh')
     const { en, zh } = await shown('solo')
     expect(en).toBeUndefined()
-    expect(zh).toMatchObject({ title: 'solo中文', summary: type === 'article' ? '摘要' : undefined, body: null })
+    // A16 后文章摘要取自正文：正文在时摘要是正文的纯文字。
+    expect(zh).toMatchObject(type === 'article'
+      ? { title: 'solo中文', summary: '中文正文', body: plainTextBody(['中文正文']) }
+      : { title: 'solo中文', summary: undefined, body: null })
     expect(await entryLanguages({ type, slug: `${type}-solo` })).toEqual(['zh'])
     for (const locale of ['', 'locale=en', 'locale=zh', 'locale=all', 'locale=zh&fallback-locale=en', 'locale=all&draft=true']) {
       for (const path of [`/${collection}?${locale}`, `/${collection}/${id}?${locale}`]) {
@@ -142,9 +148,8 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
     const { docs } = await cms.findVersions({ collection, where: { parent: { equals: id } }, sort: 'createdAt', limit: 1 })
     expect((await api('POST', `/${collection}/versions/${docs[0].id}`)).status).toBe(200)
     expect((await shown('review')).zh?.body).toMatchObject({ root: {} })
-    const restoredBody = (await cms.findByID({ collection, id, locale: 'zh', draft: true })).body
-    if (collection === 'exhibitions') expect(restoredBody).toEqual(plainTextBody(['Preface']))
-    else expect(restoredBody).toBeNull()
+    const restored = await cms.findByID({ collection, id, locale: 'zh', draft: true })
+    expect(restored.body).toEqual(collection === 'exhibitions' ? plainTextBody(['Preface']) : collection === 'articles' ? plainTextBody(['中文正文']) : null)
   })
 
   it('locks the address once public and keeps a duplicate private', async () => {
@@ -160,7 +165,13 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
   })
 
   it('refuses to create a public record in both languages at once', async () => {
-    const body = { ...needed(), ...(collection === 'exhibitions' && { body: { en: plainTextBody(['Preface']), zh: plainTextBody(['前言']) } }), isbn: undefined, title: { en: 'Both', zh: '双语' }, summary: { en: 'Text', zh: '文字' }, slug: `${type}-at-once`, _status: 'published' }
+    const body = {
+      ...needed(), isbn: undefined,
+      // locale=all 的创建按语言分键；正文是 localized 字段，单语言写法在这里不算数。
+      ...(collection === 'exhibitions' ? { body: { en: plainTextBody(['Preface']), zh: plainTextBody(['前言']) } } : {}),
+      ...(type === 'article' ? { body: { en: plainTextBody(['English body']), zh: plainTextBody(['中文正文']) } } : {}),
+      title: { en: 'Both', zh: '双语' }, summary: { en: 'Text', zh: '文字' }, slug: `${type}-at-once`, _status: 'published',
+    }
     expect((await api('POST', `/${collection}?locale=all`, { body })).status).toBe(400)
     expect((await api('POST', `/${collection}?locale=all&publishAllLocales=true`, { body })).status).toBe(201)
     expect(await shown('at-once')).toMatchObject({ en: { title: 'Both' }, zh: { title: '双语' } })
@@ -210,8 +221,10 @@ it('accepts an article with only a body, and refuses one whose body has no words
   expect(await cms.findByID({ collection: 'articles', id, locale: 'zh', draft: false })).toMatchObject({ _status: 'published' })
 })
 
-it('shows the summary of an article whose body was cleared', async () => {
-  const { id } = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '清空正文', slug: 'cleared', summary: '摘要', body: plainTextBody(['']) } })
-  await cms.update({ collection: 'articles', id, locale: 'zh', data: { _status: 'published' } })
+it('still shows the stored summary of a legacy article whose body is blank (pre-merge data)', async () => {
+  // A16 之后摘要不再是发布条件，published 记录都有正文；这条兜底只服务迁移前遗留数据，
+  // 故直接造库内行（raw），不走 API。
+  await run(`INSERT INTO articles (id, slug, base_locale, published_once) VALUES (9001, 'cleared', 'zh', 'zh')`)
+  await run(`INSERT INTO articles_locales (title, summary, body, _locale, _parent_id, _status) VALUES ('清空正文', '摘要', NULL, 'zh', 9001, 'published')`)
   expect((await getArchive('zh')).entries.find(({ slug }) => slug === 'cleared')).toMatchObject({ summary: '摘要', body: null })
 })

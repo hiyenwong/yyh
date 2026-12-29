@@ -6,6 +6,7 @@ import { getPayloadClient } from '../payload/server'
 import { formatDimensions } from './dimensions'
 import { homeWorkFields } from './home'
 import { articleByline, formatExhibitionDates } from './dates'
+import { excerptFromRichText } from './body-merge'
 import { entryCollections, entryRoutes, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from './types'
 import { siteBasePath, siteOrigin } from './metadata'
 import { prototypeArchive } from './prototype'
@@ -116,8 +117,8 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       const byline = articleByline(item.author, item.publishedAt, locale)
       return {
         type: 'article', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
-        // The page shows the summary only without a body, and a cleared body is still stored.
-        summary: item.summary ?? undefined, body: isBlank(item.body) ? null : item.body, images: images(item.image),
+        // 摘要已并入正文（A16）：摘要从正文提取，旧摘要列只在正文空白时兜底（迁移前的历史数据）。
+        summary: excerptFromRichText(item.body) ?? item.summary ?? undefined, body: isBlank(item.body) ? null : item.body, images: images(item.image),
         category: item.type, author: item.author ?? undefined, details: compact([item.source]),
         metadata: [
           ...(byline ? [byline] : []),

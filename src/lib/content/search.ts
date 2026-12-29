@@ -4,6 +4,7 @@ import { getPayloadClient } from '../payload/server'
 import { images } from './archive'
 import { prototypeArchive } from './prototype'
 import { searchEntries, validSearchText } from './queries'
+import { excerptFromRichText } from './body-merge'
 import type { ArchiveEntry } from './types'
 
 const pageSize = 20
@@ -24,8 +25,9 @@ async function searchPublished(locale: Locale, query: string): Promise<ArchiveEn
     cms.find({ ...options, collection: 'artworks', where: standard, select: { ...searchFields, dateValue: true, images: true } }),
     cms.find({ ...options, collection: 'exhibitions', where: criteria(query, ['title', 'searchText']), select: { ...searchFields, searchText: true, startDate: true, poster: true } }),
     cms.find({
-      ...options, collection: 'articles', where: criteria(query, ['title', 'summary', 'author']),
-      select: { ...searchFields, publishedAt: true, author: true, image: true },
+      // 文章的摘要已并入正文（A16）：按正文纯文字列匹配，卡片摘要从正文提取。
+      ...options, collection: 'articles', where: criteria(query, ['title', 'searchText', 'author']),
+      select: { ...searchFields, publishedAt: true, author: true, image: true, body: true },
     }),
     cms.find({
       ...options, collection: 'publications', where: criteria(query, ['title', 'summary', 'authors']),
@@ -42,7 +44,7 @@ async function searchPublished(locale: Locale, query: string): Promise<ArchiveEn
       date: doc.startDate?.slice(0, 10) ?? '', images: images(doc.poster),
     })),
     ...articles.docs.map((doc): ArchiveEntry => ({
-      type: 'article', slug: doc.slug, title: doc.title, summary: doc.summary ?? undefined,
+      type: 'article', slug: doc.slug, title: doc.title, summary: excerptFromRichText(doc.body),
       date: doc.publishedAt?.slice(0, 10) ?? '', author: doc.author ?? undefined, images: images(doc.image),
     })),
     ...publications.docs.map((doc): ArchiveEntry => ({

@@ -65,6 +65,9 @@ it('turns home page articles into quotes, keeps the page public, and can be undo
   expect(migrated).toMatchObject({ figureWorks: [2, 3], abstractWorks: [5, 1], studioLogo: 1, quotes: docs.slice(0, 2).map(({ id }) => id), featuredExhibitions: [7] })
   expect(await rows('PRAGMA foreign_key_check')).toEqual([])
 
+  // migrateDown 按“最后一批”整批回退：把后于本迁移的 article_body_merge 挪进第一批，
+  // 让最后一批与无它时完全一致（它的 down 在有数据时本就会拒绝）。
+  await run(`UPDATE payload_migrations SET batch = (SELECT MIN(batch) FROM payload_migrations) WHERE name LIKE '%article_body_merge'`)
   await preservePrefaceMigration(cms)
   await cms.db.migrateDown()
   expect(await rows(`SELECT artworks_id FROM home_page_rels WHERE path = 'featuredWorks' ORDER BY "order"`))

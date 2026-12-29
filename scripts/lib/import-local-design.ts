@@ -325,8 +325,10 @@ export async function importLocalDesign(cms: Payload) {
             curators: entry.details?.[1], poster: first, gallery: remaining, artworks: artworkIds.slice(0, 8),
           } })
         case 'article':
+          // A16 后正文必填：示例文章没有正文时以摘要文本成文（与线上摘要并入正文迁移同规则）。
           return cms.create({ ...options, collection: 'articles', data: {
             ...data, author: entry.author, type: entry.category === 'news' ? 'news' : 'literature',
+            body: entry.body ?? (entry.summary ? plainTextBody([entry.summary]) : undefined),
           } })
         case 'publication':
           return cms.create({ ...options, collection: 'publications', data: { ...data, cover: first, gallery: remaining } })
@@ -341,7 +343,9 @@ export async function importLocalDesign(cms: Payload) {
       collection, id: doc.id, locale: 'zh', draft: true,
       data: {
         title: localized.title, summary: localized.summary,
-        ...(entry.type === 'article' ? { author: localized.author } : {}),
+        ...(entry.type === 'article'
+          ? { author: localized.author, body: localized.body ?? (localized.summary ? plainTextBody([localized.summary]) : undefined) }
+          : {}),
         ...(entry.type === 'exhibition' ? { body: localized.body ?? plainTextBody([localized.summary ?? '']), venue: localized.details?.[0], curators: localized.details?.[1] } : {}),
       },
     })

@@ -7,6 +7,7 @@ import sitemap from '../../../src/app/sitemap'
 import { entryLanguages, getArchive } from '../../../src/lib/content/archive'
 import type { LanguageStatus } from '../../../src/lib/content/languages'
 import { searchArchive } from '../../../src/lib/content/search'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { getPayloadClient } from '../../../src/lib/payload/server'
 import { bilingual } from '../../unit/mode'
 
@@ -88,8 +89,8 @@ it.runIf(bilingual)('publishes Chinese alone and keeps every trace of the Englis
   await cms.update({ collection: 'artworks', id, locale: 'en', data: { _status: 'draft' } })
   const { id: hidden } = await cms.create({ collection: 'artworks', locale: 'en', draft: true, data: { title: 'Secret from the start', slug: 'hidden', images: [image] } })
   await publish(hidden, 'zh', { title: '隐藏' })
-  const article = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Linking', summary: 'About both', relatedArtworks: [id, hidden] } })
-  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', draft: true, data: { title: '关联', summary: '两件作品' } })
+  const article = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Linking', summary: 'About both', body: plainTextBody(['About both']), relatedArtworks: [id, hidden] } })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', draft: true, data: { title: '关联', summary: '两件作品', body: plainTextBody(['两件作品']) } })
   await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
   expect((await api('GET', '/articles?locale=en', { signedIn: false })).json.docs).toMatchObject([{ id: article.id }])
   expect(await visit('/articles?locale=zh&depth=2')).not.toContain('Secret')
@@ -250,8 +251,8 @@ it('lets the home page use a work published in one language and shows it only th
   // Selected but not public here: the group stays empty, which differs from nothing selected.
   expect((await getArchive('en'))).toMatchObject({ featured: undefined, homeWorks: { other: [] } })
   expect((await getArchive('en')).featuredExhibitions).toBeUndefined()
-  const article = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '文', summary: '摘要', slug: 'linked', relatedArtworks: [id] } })
-  await cms.update({ collection: 'articles', id: article.id, locale: 'en', draft: true, data: { title: 'Text', summary: 'Summary' } })
+  const article = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '文', summary: '摘要', body: plainTextBody(['正文']), slug: 'linked', relatedArtworks: [id] } })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'en', draft: true, data: { title: 'Text', summary: 'Summary', body: plainTextBody(['Body']) } })
   await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
   expect(await shown('linked')).toMatchObject({ en: { related: [] }, zh: { related: ['home-solo'] } })
 })
@@ -358,8 +359,8 @@ it('takes both languages down in a bulk take-down from the list, and keeps both 
   const work = await chineseWork('bulk-down', { summary: '批量摘要' })
   await publish(work, 'zh')
   await publish(work, 'en', { title: 'Bulk down' })
-  const article = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Bulk article', summary: 'Excerpt', type: 'literature' } })
-  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', draft: true, data: { title: '批量文章', summary: '摘录' } })
+  const article = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Bulk article', summary: 'Excerpt', body: plainTextBody(['Bulk body']), type: 'literature' } })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', draft: true, data: { title: '批量文章', summary: '摘录', body: plainTextBody(['批量正文']) } })
   await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
 
   for (const [collection, id, title] of [['artworks', work, 'Bulk down'], ['articles', article.id, 'Bulk article']] as const) {
@@ -376,8 +377,8 @@ it('takes both languages down in a bulk take-down from the list, and keeps both 
 // The list asks for entries whose status in its own language is not a draft, which leaves out entries public in the other language only.
 it('takes down entries that are public in English only, Chinese only, or both, in one bulk take-down', async () => {
   const made = async (label: string) => {
-    const created = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: `Mixed ${label}`, summary: 'Excerpt', type: 'literature' } })
-    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: `混合${label}`, summary: '摘录' } })
+    const created = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: `Mixed ${label}`, summary: 'Excerpt', body: plainTextBody(['Mixed body']), type: 'literature' } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: `混合${label}`, summary: '摘录', body: plainTextBody(['混合正文']) } })
     return created.id
   }
   const [onlyEn, onlyZh, both, afterZhDown] = [await made('en'), await made('zh'), await made('both'), await made('later')]
@@ -402,8 +403,8 @@ it('takes down entries that are public in English only, Chinese only, or both, i
 // A filter set in the list keeps its own meaning: "status is not draft" there is about the language of the list.
 it('takes down only what the list shows when the list has its own status filter', async () => {
   const made = async (label: string) => {
-    const created = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: `Filtered ${label}`, summary: 'Excerpt', type: 'literature' } })
-    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: `筛选${label}`, summary: '摘录' } })
+    const created = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: `Filtered ${label}`, summary: 'Excerpt', body: plainTextBody(['Filtered body']), type: 'literature' } })
+    await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: `筛选${label}`, summary: '摘录', body: plainTextBody(['筛选正文']) } })
     return created.id
   }
   const [shownZh, onlyEn, zhDownEnPublic] = [await made('zh'), await made('en'), await made('later')]

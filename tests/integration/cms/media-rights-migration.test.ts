@@ -18,12 +18,12 @@ const run = (statement: string) => (cms.db as unknown as SQLiteAdapter).drizzle.
 beforeAll(async () => { cms = await getPayloadClient() })
 afterAll(async () => { await cms?.destroy() })
 
-// Every table, as it is stored, except the table of images and the list of migrations that have run.
-// The autosave sandbox tables are new since this test was written; they exist only for e2e and
-// this test's point is that the media migration touches nothing outside media, so they are
-// compared neither before nor after.
+// Every table, as it is stored, except the table of images, the article tables (the article body merge
+// migration that came later legitimately adds columns and backfills their search text), the autosave
+// sandbox tables (e2e-only), and the list of migrations that have run. Media links into the article
+// tables are still checked by references().
 async function everythingBut(skip: string) {
-  const tables = (await rows(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('${skip}', 'payload_migrations', 'autosave_sandbox', 'autosave_sandbox_locales', '_autosave_sandbox_v', '_autosave_sandbox_v_locales') ORDER BY name`)).map(({ name }) => String(name))
+  const tables = (await rows(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'media%' AND name NOT LIKE 'articles%' AND name NOT LIKE '\\_articles%' ESCAPE '\\' AND name NOT IN ('${skip}', 'payload_migrations', 'autosave_sandbox', 'autosave_sandbox_locales', '_autosave_sandbox_v', '_autosave_sandbox_v_locales') ORDER BY name`)).map(({ name }) => String(name))
   const content = Object.fromEntries(await Promise.all(tables.map(async (table) => [table, await rows(`SELECT * FROM "${table}" ORDER BY rowid`)])))
   const schema = await rows(`SELECT name, sql FROM sqlite_master WHERE tbl_name != '${skip}' AND tbl_name NOT LIKE '%autosave_sandbox%' AND name NOT LIKE '%autosave_sandbox%' AND sql IS NOT NULL ORDER BY name`)
   return { content, schema }
@@ -41,8 +41,11 @@ async function references() {
 const mediaColumns = async () => Object.fromEntries((await rows(`PRAGMA table_info(media)`)).map((column) => [column.name, column]))
 
 it('makes credit and copyright optional without touching a single reference, and can be undone', async () => {
-  await cms.db.migrate({ migrations: [...migrations.slice(0, position), migrations.find(({ name }) => name.endsWith('exhibition_preface'))!] })
-  expect((await mediaColumns()).credit).toMatchObject({ notnull: 1 })
+  // 全部迁移先到位（应用配置与库结构一致），再靠记录簿技巧只回退/重跑本迁移。
+  await cms.db.migrate()
+  expect((await mediaColumns()).credit).toMatchObject({ notnull: 0 })
+  const unapplyRights = () => run(`DELETE FROM payload_migrations WHERE name LIKE '%media_rights_optional'`)
+  const rightsDueNext = () => run(`INSERT INTO payload_migrations (name, batch) VALUES ('${migrations[position].name}', (SELECT MAX(batch) + 1 FROM payload_migrations))`)
 
   const data = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#765' } }).png().toBuffer()
   const image = async (name: string) => (await cms.create({
@@ -85,6 +88,8 @@ it('makes credit and copyright optional without touching a single reference, and
   await run(`UPDATE media SET copyright = NULL WHERE id = ${second}`)
 
   // Going back: no row or reference is lost, and an empty value replaces the one that is missing.
+  await unapplyRights()
+  await rightsDueNext()
   const warn = vi.spyOn(cms.logger, 'warn')
   await cms.db.migrateDown()
   expect(warn.mock.calls.flat().join('\n')).toContain('2 images have no credit or copyright')
@@ -101,6 +106,7 @@ it('makes credit and copyright optional without touching a single reference, and
   expect((await rows('SELECT COUNT(*) AS n FROM media_locales'))[0].n).toBe(5)
 
   // And forward again.
+  await unapplyRights()
   await cms.db.migrate({ migrations: migrations.slice(0, position + 1) })
   expect(await mediaColumns()).toMatchObject({ credit: { notnull: 0 }, copyright: { notnull: 0 } })
   expect(await rows('PRAGMA foreign_key_check')).toEqual([])
