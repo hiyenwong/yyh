@@ -37,7 +37,7 @@ for (const locale of ['en', 'zh'] as const) {
     const byline = await page.locator('[class*=detailByline]').innerText()
     const zh = locale === 'zh'
     expect(byline).toContain(`${zh ? '策展人' : 'Curators'}: ${zh ? '刘鼎、卢迎华' : 'Liu Ding and Carol Yinghua Lu'}`)
-    expect(byline).toContain(`${zh ? '日期' : 'Dates'}: 2025-03-14 – 2025-07-10`)
+    expect(byline).toContain(`${zh ? '日期' : 'Dates'}: ${zh ? '2025年3月14日 – 7月10日' : 'March 14 – July 10, 2025'}`)
     expect(byline.match(zh ? /场馆/g : /Venue/g)).toHaveLength(1)
   })
 
@@ -111,4 +111,48 @@ test('every public page declares its own icon so browsers never request the root
     expect(icon.headers()['content-type']).toMatch(/^image\//)
   }
   expect(rootRequests).toEqual([])
+})
+
+// PROD-07: MoDao language switch ('中' / 'EN'), singular timeline labels + sr-only headings, 6 MoDao text updates, and DC-001 #606060 preservation.
+test('matches MoDao wording across header, timeline, about and details while preserving DC-001 #606060 (PROD-07)', async ({ page }) => {
+  await page.goto('/en/timeline')
+  const header = page.getByRole('banner')
+  const langEn = header.getByRole('link', { name: '中', exact: true })
+  await expect(langEn).toBeVisible()
+  await expect(langEn).toHaveCSS('color', 'rgb(96, 96, 96)')
+  await expect(header.getByRole('link', { name: 'Works', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
+  await expect(header.getByRole('link', { name: 'Search', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
+
+  const sidebarLinks = await page.locator('aside a').allInnerTexts()
+  expect(sidebarLinks.map((text) => text.trim())).toEqual([
+    'brief',
+    'biography',
+    'exhibition',
+    'literature',
+    'publication',
+    'NEWS',
+    'works',
+  ])
+  await expect(page.getByRole('link', { name: '2020 - Recent', exact: true })).toBeVisible()
+
+  await page.goto('/en/timeline?types=exhibition,publication&brief=off')
+  await expect(page.getByRole('heading', { name: 'exhibition', exact: true }).first()).toBeAttached()
+  await expect(page.getByRole('heading', { name: 'publication', exact: true }).first()).toBeAttached()
+
+  await langEn.click()
+  await expect(page).toHaveURL(/\/zh\/timeline/)
+  const langZh = header.getByRole('link', { name: 'EN', exact: true })
+  await expect(langZh).toBeVisible()
+  await expect(langZh).toHaveCSS('color', 'rgb(96, 96, 96)')
+  await expect(header.getByRole('link', { name: '作品', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
+  await expect(header.getByRole('link', { name: '搜索', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
+
+  await page.goto('/en/about')
+  await expect(page.locator('main figure figcaption').first()).toHaveText('photograph')
+  await expect(page.locator('main figure figcaption').nth(1)).toHaveText('collection')
+
+  await page.goto('/en/articles/yu-youhan-and-his-mountains')
+  await expect(page.locator('[class*=detailByline]')).toHaveText('Author: Zhao Chuan, 2004')
+  await page.goto('/zh/articles/yu-youhan-and-his-mountains')
+  await expect(page.locator('[class*=detailByline]')).toHaveText('作者: 赵川, 2004')
 })
