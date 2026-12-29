@@ -55,7 +55,10 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
     { type: 'upload', version: 3, relationTo: 'media', value: media.id },
   ] } }
   const article = await cms.create({ collection: 'articles', draft: true, locale: 'en', data: { title: 'Illustrated literature', body, author: 'Writer', publishedAt: '2004-01-01' } })
-  await cms.update({ collection: 'articles', id: article.id, draft: true, locale: 'zh', data: { title: '图文文献', summary: '图文摘要' } })
+  const zhBody = { root: { type: 'root', version: 1, direction: null as const, format: '' as const, indent: 0, children: [
+    { type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text: '图文文章', format: 0, detail: 0, mode: 'normal', style: '' }] },
+  ] } }
+  await cms.update({ collection: 'articles', id: article.id, draft: true, locale: 'zh', data: { title: '图文文献', summary: '图文摘要', body: zhBody } })
   await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
   await cms.updateGlobal({ slug: 'homePage', data: { introduction: 'Studio archive', briefYear: '1943–2023', studioEmail: 'studio@example.test', featuredArtwork: artwork.id, featuredExhibitions: [exhibition.id], _status: 'published' } })
   await cms.updateGlobal({ slug: 'aboutPage', data: { portrait: media.id, photos: [media.id], quote: 'From the archive', quoteBody: body } })

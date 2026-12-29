@@ -5,9 +5,9 @@ import { APIError, Forbidden, ValidationError } from 'payload'
 import sharp from 'sharp'
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { GET, PATCH } from '../../../src/app/(payload)/api/[...slug]/route'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { getPayloadClient } from '../../../src/lib/payload/server'
 import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
-import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
 let token: string
@@ -62,8 +62,8 @@ it('reproduction: native selection removes only its leading automatic status con
   expect((await latest(id)).text).toEqual({ en: 'Unfinished', zh: '未完成' })
 })
 it('reproduction: take down every published language', async () => {
-  const { id } = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Old', summary: 'Summary', type: 'literature' } })
-  await cms.update({ collection: 'articles', id, locale: 'zh', draft: true, data: { title: '旧', summary: '摘要' } })
+  const { id } = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: 'Old', summary: 'Summary', body: plainTextBody(['Body']), type: 'literature' } })
+  await cms.update({ collection: 'articles', id, locale: 'zh', draft: true, data: { title: '旧', summary: '摘要', body: plainTextBody(['正文']) } })
   for (const locale of ['en', 'zh'] as const) await cms.update({ collection: 'articles', id, locale, data: { _status: 'published' } })
   await cms.update({ collection: 'articles', id, locale: 'zh', draft: true, data: { title: '新草稿' } })
   const result = await down({ id: { equals: id } }, 'articles')
@@ -214,9 +214,9 @@ it.each([
 const bilingual = ['artworks', 'articles', 'exhibitions', 'publications', 'biographyEvents'] as const
 it.each(bilingual.flatMap((slug) => ['en', 'zh', 'both', 'one-down'].map((mode) => ({ slug, mode }))))(
   '$slug takes down $mode and preserves the complete latest version', async ({ slug, mode }) => {
-    const data = { title: `Original en ${mode}`, summary: 'Summary', ...(slug === 'exhibitions' && { body: plainTextBody(['Preface']) }), images: [image], poster: image, startDate: '2020-01-01', dateValue: '1980', datePrecision: 'year' as const }
+    const data = { title: `Original en ${mode}`, summary: 'Summary', body: plainTextBody([slug === 'exhibitions' ? 'Preface' : 'Body']), images: [image], poster: image, startDate: '2020-01-01', dateValue: '1980', datePrecision: 'year' as const }
     const { id } = await cms.create({ collection: slug, locale: 'en', draft: true, data })
-    await cms.update({ collection: slug, id, locale: 'zh', draft: true, data: { title: '原文', summary: '摘要', ...(slug === 'exhibitions' && { body: plainTextBody(['前言']) }) } })
+    await cms.update({ collection: slug, id, locale: 'zh', draft: true, data: { title: '原文', summary: '摘要', body: plainTextBody([slug === 'exhibitions' ? '前言' : '正文']) } })
     for (const locale of (mode === 'en' ? ['en'] : mode === 'zh' ? ['zh'] : ['en', 'zh']) as ('en' | 'zh')[]) {
       await cms.update({ collection: slug, id, locale, data: { _status: 'published' } })
     }
@@ -273,8 +273,8 @@ it.each(['quotes', 'articles'] as const)('%s survives every single and persisten
     const field = slug === 'quotes' ? 'text' : 'title'
     const { id } = slug === 'quotes'
       ? await cms.create({ collection: 'quotes', locale: 'en', draft: true, data: { text: label } })
-      : await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: label, summary: 'Summary' } })
-    await cms.update({ collection: slug, id, locale: 'zh', draft: true, data: { [field]: `公开 ${label}`, summary: '摘要' } })
+      : await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { title: label, summary: 'Summary', body: plainTextBody(['Body']) } })
+    await cms.update({ collection: slug, id, locale: 'zh', draft: true, data: { [field]: `公开 ${label}`, summary: '摘要', body: plainTextBody(['正文']) } })
     for (const locale of ['en', 'zh'] as const) await cms.update({ collection: slug, id, locale, data: { _status: 'published' } })
     await cms.update({ collection: slug, id, locale: 'en', draft: true, data: { [field]: `SECRET en ${label}` } })
     await cms.update({ collection: slug, id, locale: 'zh', draft: true, data: { [field]: `秘密 ${label}` } })

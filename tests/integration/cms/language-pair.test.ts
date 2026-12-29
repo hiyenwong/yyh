@@ -65,7 +65,7 @@ describe('articles edited in two languages at once', () => {
 
   it('never exposes the other language to visitors through the editing field', async () => {
     const created = await cms.create({
-      collection: 'articles', locale: 'zh', data: { title: '公开', summary: '摘要', ...other({ title: 'Pair Private', summary: 'Hidden' }), _status: 'draft' }, draft: true,
+      collection: 'articles', locale: 'zh', data: { title: '公开', summary: '摘要', body: richText('公开正文'), ...other({ title: 'Pair Private', summary: 'Hidden' }), _status: 'draft' }, draft: true,
     })
     await cms.update({ collection: 'articles', id: created.id, locale: 'zh', data: { _status: 'published' } })
     const visitor = await cms.findByID({ collection: 'articles', id: created.id, locale: 'zh', overrideAccess: false, depth: 0 })
@@ -92,7 +92,7 @@ describe('articles edited in two languages at once', () => {
   it('publishes one language and leaves the public text of the other, and its newer draft, as they were', async () => {
     const created = await cms.create({
       collection: 'articles', locale: 'zh', draft: true,
-      data: { title: '甲', summary: '甲摘要', ...other({ title: 'Pair Publish', summary: 'First' }) },
+      data: { title: '甲', summary: '甲摘要', body: richText('甲正文'), ...other({ title: 'Pair Publish', summary: 'First', body: richText('English body') }) },
     })
     await cms.update({ collection: 'articles', id: created.id, locale: 'zh', data: { _status: 'published' } })
     await cms.update({ collection: 'articles', id: created.id, locale: 'en', data: { _status: 'published' } })
@@ -120,7 +120,7 @@ describe('articles edited in two languages at once', () => {
   })
 
   it('opens and saves an article that has only one language, with no English body or source', async () => {
-    const created = await cms.create({ collection: 'articles', locale: 'zh', data: { title: '历史文章', summary: '只有中文摘要', slug: 'pair-legacy', _status: 'published' } as never })
+    const created = await cms.create({ collection: 'articles', locale: 'zh', data: { title: '历史文章', summary: '只有中文摘要', body: richText('中文正文'), slug: 'pair-legacy', _status: 'published' } as never })
     const read = await cms.findByID({ collection: 'articles', id: created.id, locale: 'zh', draft: true, depth: 0, overrideAccess: false, user: await anyUser() })
     expect(read).toMatchObject({ _other_title: null, _other_source: null })
     await cms.update({ collection: 'articles', id: created.id, locale: 'zh', draft: true, data: { title: '历史文章', source: '来源', ...other({}) } })
@@ -129,7 +129,7 @@ describe('articles edited in two languages at once', () => {
   })
 
   it('does not let a missing English field block publishing Chinese', async () => {
-    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '只发中文', summary: '摘要', ...other({ title: '' }) } })
+    const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '只发中文', summary: '摘要', body: richText('只发中文正文'), ...other({ title: '' }) } })
     await expect(cms.update({ collection: 'articles', id: created.id, locale: 'zh', data: { _status: 'published' } })).resolves.toBeTruthy()
     await expect(cms.update({ collection: 'articles', id: created.id, locale: 'en', data: { _status: 'published' } })).rejects.toThrow()
   })

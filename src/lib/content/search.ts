@@ -5,7 +5,7 @@ import { getPayloadClient } from '../payload/server'
 import { images } from './archive'
 import { formatPublicationDate } from './dates'
 import { formatDimensions } from './dimensions'
-import { prefaceText } from './exhibition-preface'
+import { excerptFromRichText } from './body-merge'
 import { prototypeArchive } from './prototype'
 import { searchCategories, searchEntries, validSearchText, type SearchCategory } from './queries'
 import type { ArchiveEntry } from './types'
@@ -24,15 +24,12 @@ function termNames(values: Artwork['genre']): string[] {
   return (values ?? []).flatMap((value) => (typeof value === 'number' || !value?.name ? [] : [value.name]))
 }
 
-function safeExcerpt(summary: string | null | undefined, body: unknown): string | undefined {
-  const cleanSummary = summary?.trim()
-  if (cleanSummary) return cleanSummary
-  try {
-    const plain = prefaceText(body)
-    return plain || undefined
-  } catch {
-    return undefined
-  }
+function articleExcerpt(body: unknown, summary: string | null | undefined): string | undefined {
+  // 文章的摘要已并入正文（A16）：优先从正文提取纯文字，旧摘要列只在正文空白时兜底。
+  const fromBody = excerptFromRichText(body)
+  if (fromBody) return fromBody
+  const legacy = summary?.trim()
+  return legacy || undefined
 }
 
 async function searchPublished(locale: Locale, query: string, categories: readonly SearchCategory[]): Promise<ArchiveEntry[]> {
@@ -43,11 +40,12 @@ async function searchPublished(locale: Locale, query: string, categories: readon
   const wantNews = active.has('news')
   const wantArticles = wantLiterature || wantNews
 
+  const articleCriteria = criteria(query, ['title', 'searchText', 'author'])
   const articleWhere: Where = wantLiterature && wantNews
-    ? criteria(query, ['title', 'summary', 'author'])
+    ? articleCriteria
     : {
         and: [
-          criteria(query, ['title', 'summary', 'author']),
+          articleCriteria,
           { type: { equals: wantNews ? 'news' : 'literature' } },
         ],
       }
@@ -67,7 +65,9 @@ async function searchPublished(locale: Locale, query: string, categories: readon
       : Promise.resolve({ docs: [] }),
     wantArticles
       ? cms.find({
-          ...options, collection: 'articles', where: articleWhere,
+          // 文章的摘要已并入正文（A16）：按正文纯文字列匹配，卡片摘要从正文提取。
+          // searchText 仅允许文章管理者经 API 读取；此处已限定 draft: false、单语言 locale 且 _status = published。
+          ...options, overrideAccess: true, collection: 'articles', where: articleWhere,
           select: { ...searchFields, type: true, body: true, publishedAt: true, author: true, image: true },
         })
       : Promise.resolve({ docs: [] }),
@@ -83,7 +83,7 @@ async function searchPublished(locale: Locale, query: string, categories: readon
     type: 'article',
     slug: doc.slug,
     title: doc.title,
-    summary: safeExcerpt(doc.summary, doc.body),
+    summary: articleExcerpt(doc.body, doc.summary),
     date: doc.publishedAt?.slice(0, 10) ?? '',
     author: doc.author ?? undefined,
     category: doc.type ?? 'literature',
