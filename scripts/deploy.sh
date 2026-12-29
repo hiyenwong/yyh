@@ -250,9 +250,7 @@ if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
   HEALTH_CODE=""
   HEALTH_BODY=""
   for _ in {1..30}; do
-    if ! response="$(curl -sS -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null)"; then
-      response=""
-    fi
+    response="$(curl -sS -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null || true)"
     if [[ -n "$response" ]]; then
       HEALTH_CODE="${response##*$'\n'}"
       HEALTH_BODY="${response%"$HEALTH_CODE"}"
