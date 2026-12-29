@@ -1,0 +1,13 @@
+
+> yyh@1.1.2 test:unit /Users/hiyenwong/orca/workspaces/yyh/cockle
+> vitest run --config vitest.unit.config.ts
+
+
+ RUN  v5.1.2 /Users/hiyenwong/orca/workspaces/yyh/cockle
+
+
+ Test Files  24 passed (24)
+      Tests  127 passed | 2 skipped (129)
+   Start at  00:38:39
+   Duration  3.28s (tests 60%, transform 28%, import 11%, worker 1%)
+

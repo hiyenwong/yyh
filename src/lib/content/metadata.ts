@@ -14,6 +14,7 @@ export function siteBasePath(): string {
 
 /** Title for pages that do not exist; every document needs a non-empty title. */
 export function notFoundMetadata(locale: Locale): Metadata {
+  locale = publicLocales.includes(locale) ? locale : 'en'
   return {
     title: `${locale === 'zh' ? '页面未找到' : 'Page not found'} | ${locale === 'zh' ? '余友涵档案' : 'Yu Youhan Archive'}`,
     robots: { index: false },
