@@ -37,7 +37,7 @@ async function refuseLockedDocument(slug: CollectionSlug, id: number, args: Upda
   const duration = typeof lockDocuments === 'object' ? lockDocuments.duration : 300
   const expired = Date.now() - new Date(locked.updatedAt ?? 0).getTime() > duration * 1000
   if (!expired && locked.user?.value !== req.user?.id) {
-    throw new Locked(`Document with ID ${id} is currently locked by another user and cannot be updated.`)
+    throw new Locked(`Document with ID ${id} is currently locked by another user and cannot be modified.`)
   }
 }
 

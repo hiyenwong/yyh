@@ -68,6 +68,7 @@ const cases = [
   { name: 'crop-locked', lock: true, query: edits, data: { alt: 'valid' }, status: 423 },
   { name: 'replacement-all-empty-alt', file: true, locale: 'all', data: { alt: { en: '' } }, status: 400 },
   { name: 'crop-all-empty-alt', locale: 'all', query: edits, data: { alt: { en: '' } }, status: 400 },
+  { name: 'replacement-zh-omitted-alt-empty-en', crossLanguage: true, file: true, locale: 'zh', data: {}, status: 200 },
   { name: 'replacement-success', file: true, data: { alt: 'new alt' }, status: 200 },
   { name: 'crop-success', query: edits, data: { alt: 'new alt' }, status: 200 },
   { name: 'focal-empty-alt', query: 'uploadEdits[focalPoint][x]=25&uploadEdits[focalPoint][y]=75&uploadEdits[heightInPixels]=1600&uploadEdits[widthInPixels]=2400', data: { alt: '' }, status: 400 },
@@ -83,7 +84,10 @@ it.each(cases)('$name', async c => {
   const art = await cms.create({ collection: 'artworks', draft: true, data: { title: c.name, images: [created.id] } })
   if (c.stale) await cms.update({ collection: 'media', id: created.id, locale: 'en', data: { alt: 'Other editor changed this' } })
   if (c.lock) await cms.create({ collection: 'payload-locked-documents', data: { document: { relationTo: 'media', value: created.id }, user: { relationTo: 'users', value: otherID } } })
+  // Model a legacy record with an empty non-request locale; the request itself omits alt.
+  if (c.crossLanguage) await (cms.db as unknown as SQLiteAdapter).drizzle.run(sql.raw(`UPDATE media_locales SET alt = '' WHERE _parent_id = ${Number(created.id)} AND _locale = 'en'`))
   const before = await snap(created.id, art.id)
+  if (c.crossLanguage) expect(before.doc.alt).toEqual({ en: '', zh: '原替代文字' })
   const headers: Record<string, string> = { Origin: origin, Authorization: `JWT ${token}` }
   let body: BodyInit
   if (c.file) {
@@ -98,7 +102,8 @@ it.each(cases)('$name', async c => {
   }
   const url = new URL(`/api/media/${created.id}?${c.locale === '' ? '' : `locale=${c.locale ?? 'en'}&`}${c.query ?? ''}`, origin)
   const response = await PATCH(new Request(url, { method: 'PATCH', body, headers }), { params: Promise.resolve({ slug: ['media', String(created.id)] }) })
-  await response.json()
+  const responseBody = await response.json()
+  if (c.lock) expect(responseBody.errors[0].message).toBe(`Document with ID ${created.id} is currently locked by another user and cannot be modified.`)
   const after = await snap(created.id, art.id)
   const oldNames = fileNames(before.doc)
   const currentNames = fileNames(after.doc)
@@ -119,7 +124,13 @@ it.each(cases)('$name', async c => {
     expect(after.ref.images).toEqual(before.ref.images)
     expect(newNames.every(n => !!after.hashes[n])).toBe(true)
     expect(newNames.every(n => visitor[n] === 200)).toBe(true)
-    expect(after.doc.alt).not.toEqual(before.doc.alt)
+    if (c.crossLanguage) expect(after.doc.alt).toEqual(before.doc.alt)
+    else expect(after.doc.alt).not.toEqual(before.doc.alt)
+    if (c.file) {
+      expect(after.doc.filename).not.toBe(before.doc.filename)
+      for (const name of oldNames) expect(after.hashes[name], `${name} removed after replacement`).toBeUndefined()
+      expect(Object.keys(after.hashes).filter(name => !(name in before.hashes)).sort()).toEqual(newNames.slice().sort())
+    }
     if (c.query) expect([after.doc.width, after.doc.height]).toEqual([1200, 800])
   }
 })
