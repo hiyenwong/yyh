@@ -174,3 +174,40 @@ test('shows hover underline and visible keyboard focus outline on both filing li
     await expect(link).toHaveCSS('outline-style', 'solid')
   }
 })
+
+test('matches 1920px desktop footer spacing, 4px badge gap, and seamless studio logo styling', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.goto(`${base}/en`)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const footer = page.getByRole('contentinfo')
+  const gongan = footer.locator('[data-footer-item="gongan"]')
+  await expect(gongan).toHaveCSS('column-gap', '4px')
+  const homeMetrics = await page.evaluate(() => {
+    const studio = document.querySelector('[data-home-section="studio"]')?.getBoundingClientRect()
+    const badge = document.querySelector('footer [data-footer-item="gongan"] img')?.getBoundingClientRect()
+    const logoImg = document.querySelector('[data-home-section="studio"] img')
+    const logoStyle = logoImg ? getComputedStyle(logoImg) : null
+    const docHeight = document.documentElement.scrollHeight
+    return {
+      studioToBadgeTop: studio && badge ? badge.top - studio.bottom : null,
+      badgeBottomToDoc: badge ? docHeight - (badge.bottom + window.scrollY) : null,
+      mixBlendMode: logoStyle?.mixBlendMode ?? null,
+      objectFit: logoStyle?.objectFit ?? null,
+    }
+  })
+  expect(homeMetrics.mixBlendMode).toBe('normal')
+  expect(homeMetrics.objectFit).toBe('contain')
+  expect(homeMetrics.studioToBadgeTop!).toBeGreaterThanOrEqual(44)
+  expect(homeMetrics.studioToBadgeTop!).toBeLessThanOrEqual(52)
+  expect(homeMetrics.badgeBottomToDoc!).toBeGreaterThanOrEqual(42)
+  expect(homeMetrics.badgeBottomToDoc!).toBeLessThanOrEqual(48)
+
+  await page.goto(`${base}/en/about`)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const aboutBadgeBottomToDoc = await page.evaluate(() => {
+    const badge = document.querySelector('footer [data-footer-item="gongan"] img')?.getBoundingClientRect()
+    return badge ? document.documentElement.scrollHeight - (badge.bottom + window.scrollY) : null
+  })
+  expect(aboutBadgeBottomToDoc!).toBeGreaterThanOrEqual(42)
+  expect(aboutBadgeBottomToDoc!).toBeLessThanOrEqual(48)
+})

@@ -28,7 +28,7 @@ it('does not replace selections that are not published in this language', () => 
 })
 
 it('hides Email and WeChat when blank and renders them with English labels in both locales when configured', () => {
-  const logo = { url: '/api/prototype-image/studio-logo', alt: 'Yu Youhan Studio', width: 310, height: 106 }
+  const logo = { url: '/api/prototype-image/studio-logo', alt: 'Yu Youhan Studio', width: 310, height: 87 }
   const blank = html({ studioLogo: logo })
   expect(blank).toContain('data-home-section="studio"')
   expect(blank).not.toContain('mailto:')

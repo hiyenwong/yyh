@@ -10,15 +10,15 @@
 body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.5 Inter, Arial, "PingFang SC", sans-serif; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
-.archive { margin-inline: auto; padding: clamp(1rem, 3.125vw, 4rem); position: relative; display: flex; flex-direction: column; min-height: 100svh; }
+.archive { margin-inline: auto; padding: clamp(1rem, 3.125vw, 4rem) clamp(1rem, 3.125vw, 4rem) clamp(1rem, 2vw, 2.375rem); position: relative; display: flex; flex-direction: column; min-height: 100svh; }
 .skip-link { position: fixed; inset: .5rem auto auto .5rem; padding: .5rem 1rem; background: var(--surface); z-index: 10; transform: translateY(-160%); }
 .skip-link:focus { transform: none; }
 #content { flex: 1 0 auto; min-height: 0; }
 .archive:has([data-archive-page="viewer"], [data-archive-page="detail"]) > header { display: none; }
 .archive:has([data-archive-page="viewer"]) { padding: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.site-footer { margin-top: clamp(2.5rem, 6vw, 5.5rem); padding-bottom: clamp(.5rem, 1.2vw, 1.25rem); }
-.archive:has([data-home-section="studio"]) > .site-footer { margin-top: clamp(1.75rem, 2.5vw, 3rem); }
+.site-footer { margin-top: clamp(2.5rem, 6vw, 5.5rem); padding-bottom: 0; }
+.archive:has([data-home-section="studio"]) > .site-footer { margin-top: clamp(1.75rem, 2.1vw, 2.5rem); }
 .archive:has([data-archive-page="viewer"]) > .site-footer { margin-top: 0; padding: 1rem clamp(1rem, 3.125vw, 4rem) 1.5rem; }
 .archive:has([data-archive-page="works"]) { overflow-x: clip; }
 .archive:has([data-archive-page="works"]) > header { border-bottom: 0; }
