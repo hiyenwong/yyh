@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
+import { icpRecord } from '../../../src/lib/icp'
 import { bilingual } from './mode'
 
 // HIY-91: while only English is public, nothing a visitor can read, hear or copy from a public page is Chinese.
-// The one lawful exception is the ICP filing number (lang="zh-Hans"); it is let through here and nowhere else.
-const ICP_NUMBER = /沪ICP备2026041489号(?:-\d+)?/g
+// The sole lawful exception is the ICP filing link in footer.site-icp (lang="zh-Hans"); nothing else may contain Han text or zh lang attributes.
 const HAN = /\p{Script=Han}/u
 test.skip(bilingual, 'single-language group: the bilingual group keeps the Chinese pages')
 
@@ -14,18 +14,38 @@ const routes = [
   '/en/works/unpublished-example', '/en/no-such-section/no-such-page',
 ]
 
-/** Everything readable on the page: visible text, title, meta, accessible names, alt text and JSON-LD. */
-async function readable(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const parts: string[] = [document.title, document.body.innerText, document.documentElement.innerText]
+/** Everything readable on the page except the single lawful ICP footer link: text nodes, title, meta, accessible names, alt text and JSON-LD. */
+async function readableExcludingIcp(page: Page): Promise<{ text: string; unexpectedZhLangs: string[] }> {
+  return page.evaluate(({ icpNumber, icpHref }) => {
+    const icpLinks = [...document.querySelectorAll<HTMLAnchorElement>('footer.site-icp > a')]
+    const allowedIcp = icpLinks.length === 1
+      && icpLinks[0].href === icpHref
+      && icpLinks[0].getAttribute('lang') === 'zh-Hans'
+      && icpLinks[0].textContent?.trim() === icpNumber
+      ? icpLinks[0]
+      : null
+
+    const parts: string[] = [document.title]
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement
+      if (!parent || parent.closest('script, style, noscript, template')) continue
+      if (allowedIcp && (parent === allowedIcp || allowedIcp.contains(parent))) continue
+      parts.push(node.nodeValue ?? '')
+    }
     document.querySelectorAll('meta[content]').forEach((meta) => parts.push(meta.getAttribute('content') ?? ''))
     document.querySelectorAll('[aria-label],[alt],[title],[placeholder],[value]').forEach((element) => {
       for (const name of ['aria-label', 'alt', 'title', 'placeholder']) parts.push(element.getAttribute(name) ?? '')
     })
     document.querySelectorAll('script[type="application/ld+json"]').forEach((script) => parts.push(script.textContent ?? ''))
     document.querySelectorAll('link[rel=alternate]').forEach((link) => parts.push(link.getAttribute('hreflang') ?? ''))
-    return parts.join('\n')
-  })
+
+    const unexpectedZhLangs = [...document.querySelectorAll('[lang="zh"], [lang="zh-Hans"], [lang="zh-CN"]')]
+      .filter((element) => element !== allowedIcp)
+      .map((element) => `${element.tagName.toLowerCase()}[lang=${element.getAttribute('lang')}]:${element.textContent?.trim().slice(0, 40) ?? ''}`)
+
+    return { text: parts.join('\n'), unexpectedZhLangs }
+  }, { icpNumber: icpRecord.number, icpHref: icpRecord.href })
 }
 
 test('no English public page carries Chinese text, titles, metadata or JSON-LD', async ({ page }) => {
@@ -33,9 +53,9 @@ test('no English public page carries Chinese text, titles, metadata or JSON-LD',
   for (const route of routes) {
     await page.goto(route)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-    const text = (await readable(page)).replace(ICP_NUMBER, '')
+    const { text, unexpectedZhLangs } = await readableExcludingIcp(page)
     expect(HAN.test(text), `${route}: ${text.match(/.{0,20}\p{Script=Han}+.{0,20}/u)?.[0]}`).toBe(false)
-    expect(await page.locator('[lang="zh"], [lang="zh-Hans"], [lang="zh-CN"]').count(), `${route} lang attributes`).toBe(0)
+    expect(unexpectedZhLangs, `${route} unexpected zh lang attributes`).toEqual([])
   }
 })
 

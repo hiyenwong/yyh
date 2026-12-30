@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { pageLocales } from './mode'
 
 const ICP_TEXT = '沪ICP备2026041489号'
 const ICP_HREF = 'https://beian.miit.gov.cn/'
@@ -27,7 +28,7 @@ const hiddenRoutes = [
 
 const icpLinks = (page: Page) => page.locator('a[href^="https://beian.miit.gov.cn"]')
 
-for (const locale of ['en', 'zh']) {
+for (const locale of pageLocales) {
   for (const route of shownRoutes) {
     test(`shows exactly one ICP record link on /${locale}${route}`, async ({ page }) => {
       await page.goto(`/${locale}${route}`)
@@ -52,7 +53,7 @@ for (const locale of ['en', 'zh']) {
   }
 }
 
-for (const width of [375, 1440]) {
+for (const width of [375, 1024, 1440, 1920]) {
   test(`keeps the ICP link clear of and above the fixed pagination bar at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/en/works')
