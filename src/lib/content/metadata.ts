@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import type { Locale } from '../../i18n/locale'
+import { publicLocales } from '../../i18n/public-locales'
 import type { ArchiveEntry } from './types'
 
 export function siteOrigin(): string {
@@ -31,12 +32,14 @@ export function pageMetadata(locale: Locale, path: string, title: string, descri
   const basePath = siteBasePath()
   const url = (language: Locale) => `${origin}${basePath}/${language}${path}`
   const image = entry?.images[0]
+  const alternates = (['en', 'zh'] as const).filter((language) => published.includes(language) && publicLocales.includes(language))
   return {
     title: `${title} | ${locale === 'zh' ? '余友涵档案' : 'Yu Youhan Archive'}`,
     description,
-    alternates: { canonical: url(locale), languages: {
-      ...(published.includes('en') && { en: url('en') }), ...(published.includes('zh') && { 'zh-Hans': url('zh') }),
-    } },
+    alternates: {
+      canonical: url(locale),
+      ...(publicLocales.length > 1 && { languages: Object.fromEntries(alternates.map((language) => [language === 'zh' ? 'zh-Hans' : 'en', url(language)])) }),
+    },
     openGraph: {
       title, description, url: url(locale),
       images: image ? [{ url: new URL(image.url, origin), width: image.width, height: image.height, alt: image.alt }] : undefined,

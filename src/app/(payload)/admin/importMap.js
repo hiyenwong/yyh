@@ -1,3 +1,5 @@
+import { PairedDiff as PairedDiff_b9b3d3a6f2322757b14fd543089ad48b } from '../../../components/admin/PairedDiff'
+import { HiddenDiff as HiddenDiff_09fb0216af9ed654c0c7dfe04dbfd66c } from '../../../components/admin/HiddenDiff'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { LexicalDiffComponent as LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -23,21 +25,32 @@ import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { NoField as NoField_15406160d8f995ce4fd1b49d94ffa87b } from '../../../components/admin/NoField'
 import { WorkDimensionsCell as WorkDimensionsCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
+import { ListLanguage as ListLanguage_a237c99113bddae792901ea5a12c25ca } from '../../../components/admin/ListLanguage'
 import { LanguageStatus as LanguageStatus_234836b959a568034b2ec69a3233677f } from '../../../components/admin/LanguageStatus'
-import { PublishLanguage as PublishLanguage_0d3e5fd6861b3d8eaec449975bfe1567 } from '../../../components/admin/PublishLanguage'
+import { LanguagePair as LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa } from '../../../components/admin/LanguagePair'
+import { PreviewLanguages as PreviewLanguages_e2973c45744b94cddc9908b8ca07e269 } from '../../../components/admin/PreviewLanguages'
+import { PublishPair as PublishPair_532658f424548410ffe3d030187dffaf } from '../../../components/admin/PublishPair'
+import { NoUnpublish as NoUnpublish_2cd51b07477114a79a4ba4c35a501f68 } from '../../../components/admin/NoUnpublish'
+import { SavedAtOnce as SavedAtOnce_e514af464b47c0c187f46e6080fca99f } from '../../../components/admin/SavedAtOnce'
+import { SaveAtOnce as SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822 } from '../../../components/admin/SaveAtOnce'
 import { ExhibitionPeriodCell as ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { ExhibitionStatusCell as ExhibitionStatusCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { RetiredImage as RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819 } from '../../../components/admin/RetiredImage'
+import { PublishMenu as PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505 } from '../../../components/admin/PublishMenu'
+import { RevertToPublished as RevertToPublished_63cb1cc18249b09dfec7971044c30024 } from '../../../components/admin/RevertToPublished'
 import { HomeSection as HomeSection_5c066b59bcbcb7b4b53837c8a3842195 } from '../../../components/admin/HomeSection'
 import { HomeSelection as HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2 } from '../../../components/admin/HomeSelection'
-import { NoUnpublish as NoUnpublish_2cd51b07477114a79a4ba4c35a501f68 } from '../../../components/admin/NoUnpublish'
+import { NarrowPreview as NarrowPreview_47bbcefae4dd71ff8a44104c091c4286 } from '../../../components/admin/NarrowPreview'
 import { ViewWebsite as ViewWebsite_699597766d4d8137964caafe87585841 } from '../../../components/admin/ViewWebsite'
 import { AdminLanguage as AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b } from '../../../components/admin/AdminLanguage'
+import { NarrowBar as NarrowBar_63b4a34aa865056f85099f81f67073e7 } from '../../../components/admin/NarrowBar'
 import { SiteVersion as SiteVersion_2b0a60bca8eccdc6aa2103c4c482bf26 } from '../../../components/admin/SiteVersion'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/components/admin/PairedDiff#PairedDiff": PairedDiff_b9b3d3a6f2322757b14fd543089ad48b,
+  "/components/admin/HiddenDiff#HiddenDiff": HiddenDiff_09fb0216af9ed654c0c7dfe04dbfd66c,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#LexicalDiffComponent": LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -63,16 +76,25 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "/components/admin/NoField#NoField": NoField_15406160d8f995ce4fd1b49d94ffa87b,
   "/components/admin/ListCells#WorkDimensionsCell": WorkDimensionsCell_07f513c68167caf320c51b8dc6c45309,
+  "/components/admin/ListLanguage#ListLanguage": ListLanguage_a237c99113bddae792901ea5a12c25ca,
   "/components/admin/LanguageStatus#LanguageStatus": LanguageStatus_234836b959a568034b2ec69a3233677f,
-  "/components/admin/PublishLanguage#PublishLanguage": PublishLanguage_0d3e5fd6861b3d8eaec449975bfe1567,
+  "/components/admin/LanguagePair#LanguagePair": LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa,
+  "/components/admin/PreviewLanguages#PreviewLanguages": PreviewLanguages_e2973c45744b94cddc9908b8ca07e269,
+  "/components/admin/PublishPair#PublishPair": PublishPair_532658f424548410ffe3d030187dffaf,
+  "/components/admin/NoUnpublish#NoUnpublish": NoUnpublish_2cd51b07477114a79a4ba4c35a501f68,
+  "/components/admin/SavedAtOnce#SavedAtOnce": SavedAtOnce_e514af464b47c0c187f46e6080fca99f,
+  "/components/admin/SaveAtOnce#SaveAtOnce": SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822,
   "/components/admin/ListCells#ExhibitionPeriodCell": ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/ListCells#ExhibitionStatusCell": ExhibitionStatusCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/RetiredImage#RetiredImage": RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819,
+  "/components/admin/PublishMenu#PublishMenu": PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505,
+  "/components/admin/RevertToPublished#RevertToPublished": RevertToPublished_63cb1cc18249b09dfec7971044c30024,
   "/components/admin/HomeSection#HomeSection": HomeSection_5c066b59bcbcb7b4b53837c8a3842195,
   "/components/admin/HomeSelection#HomeSelection": HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2,
-  "/components/admin/NoUnpublish#NoUnpublish": NoUnpublish_2cd51b07477114a79a4ba4c35a501f68,
+  "/components/admin/NarrowPreview#NarrowPreview": NarrowPreview_47bbcefae4dd71ff8a44104c091c4286,
   "/components/admin/ViewWebsite#ViewWebsite": ViewWebsite_699597766d4d8137964caafe87585841,
   "/components/admin/AdminLanguage#AdminLanguage": AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b,
+  "/components/admin/NarrowBar#NarrowBar": NarrowBar_63b4a34aa865056f85099f81f67073e7,
   "/components/admin/SiteVersion#SiteVersion": SiteVersion_2b0a60bca8eccdc6aa2103c4c482bf26,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

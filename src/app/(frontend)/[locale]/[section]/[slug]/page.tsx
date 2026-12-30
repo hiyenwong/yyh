@@ -9,6 +9,7 @@ import { ExpandableText } from '../../../../../components/archive/ExpandableText
 import styles from '../../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../../i18n/locale'
 import { entryLanguages, getArchive } from '../../../../../lib/content/archive'
+import { articleByline } from '../../../../../lib/content/dates'
 import { timelineReturnQuery } from '../../../../../lib/content/queries'
 import { entryRoutes } from '../../../../../lib/content/types'
 
@@ -40,13 +41,19 @@ export default async function EditorialDetail({ params, searchParams }: {
     return work ? [work] : []
   })
   const [lead, ...gallery] = entry.images
+  const fallbackMetadata = entry.type === 'article'
+    ? [
+        ...(articleByline(entry.author, entry.date, locale) ? [articleByline(entry.author, entry.date, locale)!] : []),
+        ...(entry.details ?? []).map((value, index) => ({ label: index === 0 ? (zh ? '来源' : 'Source') : '', value })),
+      ]
+    : [
+        { label: zh ? '作者' : 'Author', value: entry.author },
+        { label: zh ? '日期' : 'Dates', value: entry.date },
+        ...(entry.details ?? []).map((value, index) => ({ label: entry.type === 'exhibition' ? (zh ? '场馆' : 'Venue') : index === 0 ? (zh ? '出版信息' : 'Publication') : '', value })),
+      ]
   const heading = <div>
     <h1>{entry.title}</h1>
-    <div className={styles.detailByline}>{(entry.metadata ?? [
-      { label: zh ? '作者' : 'Author', value: entry.author },
-      { label: zh ? '日期' : 'Dates', value: entry.date },
-      ...(entry.details ?? []).map((value, index) => ({ label: entry.type === 'exhibition' ? (zh ? '场馆' : 'Venue') : index === 0 ? (zh ? '出版信息' : 'Publication') : '', value })),
-    ]).filter(({ value }) => value).map(({ label, value }, index) => <div key={index}>{label && `${label}: `}{value}</div>)}</div>
+    <div className={styles.detailByline}>{(entry.metadata ?? fallbackMetadata).filter(({ value }) => value).map(({ label, value }, index) => <div key={index}>{label && `${label}: `}{value}</div>)}</div>
   </div>
   return (
     <article className={styles.detailSheet} data-archive-page="detail" data-entry-type={entry.type}>

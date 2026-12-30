@@ -1,0 +1,77 @@
+[WebServer] (node:65627) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65647) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65653) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65685) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 18 tests using 3 workers
+
+(node:65693) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:65691) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:65692) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65710) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › tests/e2e/public/search-form.spec.ts:9:5 › en search form › submits with JavaScript to the results page (394ms)
+  ✓   4 [chromium] › tests/e2e/public/search-form.spec.ts:19:7 › en search form › without JavaScript › submits to the results page (228ms)
+[WebServer] (node:65730) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   3 [webkit] › tests/e2e/public/search-form.spec.ts:9:5 › en search form › submits with JavaScript to the results page (607ms)
+  ✓   5 [chromium] › tests/e2e/public/search-form.spec.ts:9:5 › zh search form › submits with JavaScript to the results page (333ms)
+  ✓   6 [webkit] › tests/e2e/public/search-form.spec.ts:19:7 › en search form › without JavaScript › submits to the results page (303ms)
+[WebServer] (node:65740) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   7 [chromium] › tests/e2e/public/search-form.spec.ts:19:7 › zh search form › without JavaScript › submits to the results page (206ms)
+  ✓   8 [webkit] › tests/e2e/public/search-form.spec.ts:9:5 › zh search form › submits with JavaScript to the results page (439ms)
+[WebServer] (node:65748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65749) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  10 [webkit] › tests/e2e/public/search-form.spec.ts:19:7 › zh search form › without JavaScript › submits to the results page (262ms)
+[WebServer] (node:65754) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65756) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65793) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   2 [firefox] › tests/e2e/public/search-form.spec.ts:9:5 › en search form › submits with JavaScript to the results page (2.4s)
+[WebServer] (node:65794) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65796) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   9 [chromium] › tests/e2e/public/search-form.spec.ts:33:5 › base path regressions (JavaScript: true) › preserves encoded search text and works filters (1.9s)
+  ✓  12 [firefox] › tests/e2e/public/search-form.spec.ts:19:7 › en search form › without JavaScript › submits to the results page (356ms)
+  ✓  11 [webkit] › tests/e2e/public/search-form.spec.ts:33:5 › base path regressions (JavaScript: true) › preserves encoded search text and works filters (1.5s)
+[WebServer] (node:65798) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65805) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65812) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  13 [chromium] › tests/e2e/public/search-form.spec.ts:33:5 › base path regressions (JavaScript: false) › preserves encoded search text and works filters (606ms)
+  ✓  14 [firefox] › tests/e2e/public/search-form.spec.ts:9:5 › zh search form › submits with JavaScript to the results page (697ms)
+  ✓  15 [webkit] › tests/e2e/public/search-form.spec.ts:33:5 › base path regressions (JavaScript: false) › preserves encoded search text and works filters (720ms)
+[WebServer] (node:65816) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  16 [firefox] › tests/e2e/public/search-form.spec.ts:19:7 › zh search form › without JavaScript › submits to the results page (257ms)
+[WebServer] (node:65822) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65823) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:65846) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  17 [firefox] › tests/e2e/public/search-form.spec.ts:33:5 › base path regressions (JavaScript: true) › preserves encoded search text and works filters (804ms)
+[WebServer] (node:66158) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:66224) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:66300) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  18 [firefox] › tests/e2e/public/search-form.spec.ts:33:5 › base path regressions (JavaScript: false) › preserves encoded search text and works filters (530ms)
+
+  18 passed (8.0s)

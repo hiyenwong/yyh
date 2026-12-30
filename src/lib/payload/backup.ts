@@ -79,6 +79,54 @@ export async function verifyBackup(snapshot: string): Promise<string> {
   return expected
 }
 
+const PRE_DEPLOY_SNAPSHOT = /^pre-deploy-\d{8}T\d{6}Z$/
+
+export type PruneResult = { kept: string[]; deleted: string[]; skipped: string[] }
+
+export async function pruneBackups({ root, keep = 7, dryRun = false, onLog }: {
+  root: string
+  keep?: number
+  dryRun?: boolean
+  onLog?: (message: string) => void
+}): Promise<PruneResult> {
+  const log = onLog ?? (() => {})
+  if (!Number.isInteger(keep) || keep < 1) throw new Error('keep must be a positive integer')
+
+  const snapshots = (await readdir(root, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory() && PRE_DEPLOY_SNAPSHOT.test(entry.name))
+    .map((entry) => entry.name)
+    .sort()
+  const kept = snapshots.slice(-keep)
+  const result: PruneResult = { kept, deleted: [], skipped: [] }
+  if (snapshots.length <= keep) {
+    log(`${snapshots.length} snapshot(s) found in ${root}; nothing exceeds keep=${keep}`)
+    return result
+  }
+
+  // The lexicographically newest snapshot is protected unconditionally.
+  const protectedSnapshot = snapshots[snapshots.length - 1]
+  for (const name of snapshots.slice(0, -keep)) {
+    if (name === protectedSnapshot) continue
+    const snapshot = join(root, name)
+    try {
+      await verifyBackup(snapshot)
+    } catch (error) {
+      log(`WARN: keeping ${name}: ${error instanceof Error ? error.message : error}`)
+      result.skipped.push(name)
+      continue
+    }
+    if (dryRun) {
+      log(`dry-run: would delete ${name}`)
+    } else {
+      await rm(snapshot, { recursive: true, force: true })
+      log(`deleted ${name}`)
+    }
+    result.deleted.push(name)
+  }
+  log(`kept ${result.kept.length}, deleted ${result.deleted.length}, skipped ${result.skipped.length}`)
+  return result
+}
+
 export async function restoreBackup(snapshot: string, destination: string): Promise<void> {
   separate(snapshot, destination)
   const expected = await verifyBackup(snapshot)

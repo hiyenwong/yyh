@@ -42,7 +42,7 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     components: {
-      actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage'],
+      actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage', '/components/admin/NarrowBar#NarrowBar'],
       afterDashboard: ['/components/admin/SiteVersion#SiteVersion'],
       beforeLogin: ['/components/admin/AdminLanguage#AdminLanguage'],
     },
@@ -57,14 +57,21 @@ export default buildConfig({
   // Lets a collection publish each language separately (versions.drafts.localizeStatus).
   experimental: { localizeStatus: true },
   editor: lexicalEditor(),
-  collections: [Users, mediaCollection(env.MEDIA_DIR), TaxonomyTerms, Artworks, Exhibitions, Articles, Quotes, Publications, BiographyEvents, TranslationReviews],
+  // The array order is the order of the dashboard cards and the sidebar (admin feedback A01).
+  collections: [Artworks, TaxonomyTerms, Exhibitions, Articles, Publications, BiographyEvents, mediaCollection(env.MEDIA_DIR), Quotes, Users, TranslationReviews],
   globals: [HomePage, AboutPage, SiteSettings],
   sharp,
-  upload: { limits: { fileSize: maxUploadBytes }, abortOnLimit: true },
+  // The form sends each text four times, so a long bilingual body is far above the default size of one field (1 MiB).
+  upload: { limits: { fileSize: maxUploadBytes, fieldSize: 8 * 1024 * 1024 }, abortOnLimit: true },
   db: sqliteAdapter({
     client: { url: env.DATABASE_URL },
     migrationDir: resolve('src/migrations'),
     push: false,
+    // HIY-70: WAL 让读写互不阻塞（部署迁移期间前台读不被卡）；busy_timeout 是连接级等锁
+    // 初值 5000ms，隔离验证通过后定为生产值。journal_size_limit 不传：适配器仅首次切换时
+    // 设置该 PRAGMA，重连后失效，增长由 checkpoint 时机与监控兜底（见 docs/hiy-70 方案）。
+    busyTimeout: 5_000,
+    wal: true,
   }),
   typescript: { outputFile: resolve('src/payload-types.ts') },
 })

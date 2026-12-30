@@ -67,15 +67,15 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    users: User;
-    media: Media;
-    taxonomyTerms: TaxonomyTerm;
     artworks: Artwork;
+    taxonomyTerms: TaxonomyTerm;
     exhibitions: Exhibition;
     articles: Article;
-    quotes: Quote;
     publications: Publication;
     biographyEvents: BiographyEvent;
+    media: Media;
+    quotes: Quote;
+    users: User;
     translationReviews: TranslationReview;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -84,15 +84,15 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
-    users: UsersSelect<false> | UsersSelect<true>;
-    media: MediaSelect<false> | MediaSelect<true>;
-    taxonomyTerms: TaxonomyTermsSelect<false> | TaxonomyTermsSelect<true>;
     artworks: ArtworksSelect<false> | ArtworksSelect<true>;
+    taxonomyTerms: TaxonomyTermsSelect<false> | TaxonomyTermsSelect<true>;
     exhibitions: ExhibitionsSelect<false> | ExhibitionsSelect<true>;
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
-    quotes: QuotesSelect<false> | QuotesSelect<true>;
     publications: PublicationsSelect<false> | PublicationsSelect<true>;
     biographyEvents: BiographyEventsSelect<false> | BiographyEventsSelect<true>;
+    media: MediaSelect<false> | MediaSelect<true>;
+    quotes: QuotesSelect<false> | QuotesSelect<true>;
+    users: UsersSelect<false> | UsersSelect<true>;
     translationReviews: TranslationReviewsSelect<false> | TranslationReviewsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -143,30 +143,201 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
+ * via the `definition` "artworks".
  */
-export interface User {
+export interface Artwork {
   id: number;
-  role: 'admin' | 'editor';
+  title: string;
+  _other_title?: string | null;
+  _base_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  summary?: string | null;
+  _other_summary?: string | null;
+  _base_summary?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_summary?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _other_body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _base_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
+  catalogueNumber?: string | null;
+  dateValue?: string | null;
+  datePrecision?: ('day' | 'month' | 'year') | null;
+  year?: number | null;
+  displayOrder?: number | null;
+  genre?: (number | TaxonomyTerm)[] | null;
+  medium?: (number | TaxonomyTerm)[] | null;
+  support?: (number | TaxonomyTerm)[] | null;
+  height?: number | null;
+  width?: number | null;
+  depth?: number | null;
+  unit?: 'cm' | null;
+  sizeBucket?: ('s' | 'm' | 'l' | 'unknown') | null;
+  images?: (number | Media)[] | null;
+  seo?: {
+    title?: string | null;
+    _other_title?: string | null;
+    _base_title?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    _orig_title?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    description?: string | null;
+    _other_description?: string | null;
+    _base_description?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    _orig_description?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    image?: (number | null) | Media;
+  };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
   updatedAt: string;
   createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "taxonomyTerms".
+ */
+export interface TaxonomyTerm {
+  id: number;
+  kind: 'genre' | 'medium' | 'support';
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
+  name: string;
+  _other_name?: string | null;
+  _base_name?:
     | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
     | null;
-  password?: string | null;
-  collection: 'users';
+  _orig_name?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -175,11 +346,68 @@ export interface User {
 export interface Media {
   id: number;
   alt: string;
+  _other_alt?: string | null;
+  _base_alt?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_alt?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   caption?: string | null;
+  _other_caption?: string | null;
+  _base_caption?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_caption?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Optional heading for this image in a publication gallery.
    */
   gallerySection?: string | null;
+  _other_gallerySection?: string | null;
+  _base_gallerySection?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_gallerySection?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   credit?: string | null;
   copyright?: string | null;
   updatedAt: string;
@@ -222,82 +450,50 @@ export interface Media {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "taxonomyTerms".
- */
-export interface TaxonomyTerm {
-  id: number;
-  kind: 'genre' | 'medium' | 'support';
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
-  name: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "artworks".
- */
-export interface Artwork {
-  id: number;
-  title: string;
-  summary?: string | null;
-  body?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  /**
-   * When published text in this language changes, the published translation is marked for review.
-   */
-  baseLocale?: ('zh' | 'en') | null;
-  publishedOnce?: string | null;
-  catalogueNumber?: string | null;
-  dateValue?: string | null;
-  datePrecision?: ('day' | 'month' | 'year') | null;
-  year?: number | null;
-  displayOrder?: number | null;
-  genre?: (number | TaxonomyTerm)[] | null;
-  medium?: (number | TaxonomyTerm)[] | null;
-  support?: (number | TaxonomyTerm)[] | null;
-  height?: number | null;
-  width?: number | null;
-  depth?: number | null;
-  unit?: 'cm' | null;
-  sizeBucket?: ('s' | 'm' | 'l' | 'unknown') | null;
-  images?: (number | Media)[] | null;
-  seo?: {
-    title?: string | null;
-    description?: string | null;
-    image?: (number | null) | Media;
-  };
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "exhibitions".
  */
 export interface Exhibition {
   id: number;
   title: string;
+  _other_title?: string | null;
+  _base_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   summary?: string | null;
+  _other_summary?: string | null;
+  _base_summary?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_summary?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   body?: {
     root: {
       type: string;
@@ -313,6 +509,39 @@ export interface Exhibition {
     };
     [k: string]: unknown;
   } | null;
+  _other_body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _base_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * When published text in this language changes, the published translation is marked for review.
    */
@@ -321,17 +550,169 @@ export interface Exhibition {
   startDate?: string | null;
   endDate?: string | null;
   venue?: string | null;
+  _other_venue?: string | null;
+  _base_venue?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_venue?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   city?: string | null;
+  _other_city?: string | null;
+  _base_city?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_city?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   country?: string | null;
+  _other_country?: string | null;
+  _base_country?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_country?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   curators?: string | null;
+  _other_curators?: string | null;
+  _base_curators?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_curators?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   organizer?: string | null;
+  _other_organizer?: string | null;
+  _base_organizer?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_organizer?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   coOrganizer?: string | null;
+  _other_coOrganizer?: string | null;
+  _base_coOrganizer?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_coOrganizer?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   poster?: (number | null) | Media;
   gallery?: (number | Media)[] | null;
   artworks?: (number | Artwork)[] | null;
   seo?: {
     title?: string | null;
+    _other_title?: string | null;
+    _base_title?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    _orig_title?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
     description?: string | null;
+    _other_description?: string | null;
+    _base_description?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    _orig_description?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
     image?: (number | null) | Media;
   };
   /**
@@ -349,7 +730,45 @@ export interface Exhibition {
 export interface Article {
   id: number;
   title: string;
+  _other_title?: string | null;
+  _base_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   summary?: string | null;
+  _other_summary?: string | null;
+  _base_summary?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_summary?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   body?: {
     root: {
       type: string;
@@ -365,6 +784,39 @@ export interface Article {
     };
     [k: string]: unknown;
   } | null;
+  _other_body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _base_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * When published text in this language changes, the published translation is marked for review.
    */
@@ -372,16 +824,460 @@ export interface Article {
   publishedOnce?: string | null;
   type: 'literature' | 'news';
   author?: string | null;
+  _other_author?: string | null;
+  _base_author?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_author?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   source?: string | null;
+  _other_source?: string | null;
+  _base_source?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_source?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   publishedAt?: string | null;
   image?: (number | null) | Media;
   relatedArtworks?: (number | Artwork)[] | null;
   relatedExhibitions?: (number | Exhibition)[] | null;
   seo?: {
     title?: string | null;
+    _other_title?: string | null;
+    _base_title?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    _orig_title?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
     description?: string | null;
+    _other_description?: string | null;
+    _base_description?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    _orig_description?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
     image?: (number | null) | Media;
   };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "publications".
+ */
+export interface Publication {
+  id: number;
+  title: string;
+  _other_title?: string | null;
+  _base_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  summary?: string | null;
+  _other_summary?: string | null;
+  _base_summary?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_summary?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _other_body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _base_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
+  isbn?: string | null;
+  publishedAt?: string | null;
+  authors?: string | null;
+  _other_authors?: string | null;
+  _base_authors?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_authors?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  publisher?: string | null;
+  _other_publisher?: string | null;
+  _base_publisher?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_publisher?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  publicationPlace?: string | null;
+  _other_publicationPlace?: string | null;
+  _base_publicationPlace?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_publicationPlace?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  cover?: (number | null) | Media;
+  gallery?: (number | Media)[] | null;
+  backCover?: (number | null) | Media;
+  contentsText?: string | null;
+  _other_contentsText?: string | null;
+  _base_contentsText?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_contentsText?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  bibliography?: string | null;
+  _other_bibliography?: string | null;
+  _base_bibliography?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_bibliography?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  relatedArtworks?: (number | Artwork)[] | null;
+  seo?: {
+    title?: string | null;
+    _other_title?: string | null;
+    _base_title?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    _orig_title?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    description?: string | null;
+    _other_description?: string | null;
+    _base_description?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    _orig_description?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    image?: (number | null) | Media;
+  };
+  /**
+   * Use lowercase letters, numbers and hyphens.
+   */
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "biographyEvents".
+ */
+export interface BiographyEvent {
+  id: number;
+  title: string;
+  _other_title?: string | null;
+  _base_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  summary?: string | null;
+  _other_summary?: string | null;
+  _base_summary?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_summary?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _other_body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _base_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
+  dateValue?: string | null;
+  datePrecision?: ('day' | 'month' | 'year') | null;
+  year?: number | null;
+  image?: (number | null) | Media;
+  sortOrder?: number | null;
   /**
    * Use lowercase letters, numbers and hyphens.
    */
@@ -400,7 +1296,45 @@ export interface Quote {
    * Shown on the home page only in the languages filled in here.
    */
   text?: string | null;
+  _other_text?: string | null;
+  _base_text?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_text?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   author?: string | null;
+  _other_author?: string | null;
+  _base_author?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_author?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * The quote links to this article once it is published.
    */
@@ -415,96 +1349,30 @@ export interface Quote {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "publications".
+ * via the `definition` "users".
  */
-export interface Publication {
+export interface User {
   id: number;
-  title: string;
-  summary?: string | null;
-  body?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  /**
-   * When published text in this language changes, the published translation is marked for review.
-   */
-  baseLocale?: ('zh' | 'en') | null;
-  publishedOnce?: string | null;
-  isbn?: string | null;
-  publishedAt?: string | null;
-  authors?: string | null;
-  publisher?: string | null;
-  publicationPlace?: string | null;
-  cover?: (number | null) | Media;
-  gallery?: (number | Media)[] | null;
-  backCover?: (number | null) | Media;
-  contentsText?: string | null;
-  bibliography?: string | null;
-  relatedArtworks?: (number | Artwork)[] | null;
-  seo?: {
-    title?: string | null;
-    description?: string | null;
-    image?: (number | null) | Media;
-  };
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
+  role: 'admin' | 'editor';
   updatedAt: string;
   createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "biographyEvents".
- */
-export interface BiographyEvent {
-  id: number;
-  title: string;
-  summary?: string | null;
-  body?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  /**
-   * When published text in this language changes, the published translation is marked for review.
-   */
-  baseLocale?: ('zh' | 'en') | null;
-  publishedOnce?: string | null;
-  dateValue?: string | null;
-  datePrecision?: ('day' | 'month' | 'year') | null;
-  year?: number | null;
-  image?: (number | null) | Media;
-  sortOrder?: number | null;
-  /**
-   * Use lowercase letters, numbers and hyphens.
-   */
-  slug: string;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -541,20 +1409,12 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
-        relationTo: 'users';
-        value: number | User;
-      } | null)
-    | ({
-        relationTo: 'media';
-        value: number | Media;
+        relationTo: 'artworks';
+        value: number | Artwork;
       } | null)
     | ({
         relationTo: 'taxonomyTerms';
         value: number | TaxonomyTerm;
-      } | null)
-    | ({
-        relationTo: 'artworks';
-        value: number | Artwork;
       } | null)
     | ({
         relationTo: 'exhibitions';
@@ -565,16 +1425,24 @@ export interface PayloadLockedDocument {
         value: number | Article;
       } | null)
     | ({
-        relationTo: 'quotes';
-        value: number | Quote;
-      } | null)
-    | ({
         relationTo: 'publications';
         value: number | Publication;
       } | null)
     | ({
         relationTo: 'biographyEvents';
         value: number | BiographyEvent;
+      } | null)
+    | ({
+        relationTo: 'media';
+        value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'quotes';
+        value: number | Quote;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
       } | null)
     | ({
         relationTo: 'translationReviews';
@@ -624,27 +1492,276 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users_select".
+ * via the `definition` "artworks_select".
  */
-export interface UsersSelect<T extends boolean = true> {
-  role?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  email?: T;
-  resetPasswordToken?: T;
-  resetPasswordExpiration?: T;
-  salt?: T;
-  hash?: T;
-  resetPasswordRequestedAt?: T;
-  loginAttempts?: T;
-  lockUntil?: T;
-  sessions?:
+export interface ArtworksSelect<T extends boolean = true> {
+  title?: T;
+  _other_title?: T;
+  _base_title?: T;
+  _orig_title?: T;
+  summary?: T;
+  _other_summary?: T;
+  _base_summary?: T;
+  _orig_summary?: T;
+  body?: T;
+  _other_body?: T;
+  _base_body?: T;
+  _orig_body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
+  catalogueNumber?: T;
+  dateValue?: T;
+  datePrecision?: T;
+  year?: T;
+  displayOrder?: T;
+  genre?: T;
+  medium?: T;
+  support?: T;
+  height?: T;
+  width?: T;
+  depth?: T;
+  unit?: T;
+  sizeBucket?: T;
+  images?: T;
+  seo?:
     | T
     | {
-        id?: T;
-        createdAt?: T;
-        expiresAt?: T;
+        title?: T;
+        _other_title?: T;
+        _base_title?: T;
+        _orig_title?: T;
+        description?: T;
+        _other_description?: T;
+        _base_description?: T;
+        _orig_description?: T;
+        image?: T;
       };
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "taxonomyTerms_select".
+ */
+export interface TaxonomyTermsSelect<T extends boolean = true> {
+  kind?: T;
+  slug?: T;
+  name?: T;
+  _other_name?: T;
+  _base_name?: T;
+  _orig_name?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "exhibitions_select".
+ */
+export interface ExhibitionsSelect<T extends boolean = true> {
+  title?: T;
+  _other_title?: T;
+  _base_title?: T;
+  _orig_title?: T;
+  summary?: T;
+  _other_summary?: T;
+  _base_summary?: T;
+  _orig_summary?: T;
+  body?: T;
+  _other_body?: T;
+  _base_body?: T;
+  _orig_body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
+  startDate?: T;
+  endDate?: T;
+  venue?: T;
+  _other_venue?: T;
+  _base_venue?: T;
+  _orig_venue?: T;
+  city?: T;
+  _other_city?: T;
+  _base_city?: T;
+  _orig_city?: T;
+  country?: T;
+  _other_country?: T;
+  _base_country?: T;
+  _orig_country?: T;
+  curators?: T;
+  _other_curators?: T;
+  _base_curators?: T;
+  _orig_curators?: T;
+  organizer?: T;
+  _other_organizer?: T;
+  _base_organizer?: T;
+  _orig_organizer?: T;
+  coOrganizer?: T;
+  _other_coOrganizer?: T;
+  _base_coOrganizer?: T;
+  _orig_coOrganizer?: T;
+  poster?: T;
+  gallery?: T;
+  artworks?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        _other_title?: T;
+        _base_title?: T;
+        _orig_title?: T;
+        description?: T;
+        _other_description?: T;
+        _base_description?: T;
+        _orig_description?: T;
+        image?: T;
+      };
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "articles_select".
+ */
+export interface ArticlesSelect<T extends boolean = true> {
+  title?: T;
+  _other_title?: T;
+  _base_title?: T;
+  _orig_title?: T;
+  summary?: T;
+  _other_summary?: T;
+  _base_summary?: T;
+  _orig_summary?: T;
+  body?: T;
+  _other_body?: T;
+  _base_body?: T;
+  _orig_body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
+  type?: T;
+  author?: T;
+  _other_author?: T;
+  _base_author?: T;
+  _orig_author?: T;
+  source?: T;
+  _other_source?: T;
+  _base_source?: T;
+  _orig_source?: T;
+  publishedAt?: T;
+  image?: T;
+  relatedArtworks?: T;
+  relatedExhibitions?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        _other_title?: T;
+        _base_title?: T;
+        _orig_title?: T;
+        description?: T;
+        _other_description?: T;
+        _base_description?: T;
+        _orig_description?: T;
+        image?: T;
+      };
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "publications_select".
+ */
+export interface PublicationsSelect<T extends boolean = true> {
+  title?: T;
+  _other_title?: T;
+  _base_title?: T;
+  _orig_title?: T;
+  summary?: T;
+  _other_summary?: T;
+  _base_summary?: T;
+  _orig_summary?: T;
+  body?: T;
+  _other_body?: T;
+  _base_body?: T;
+  _orig_body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
+  isbn?: T;
+  publishedAt?: T;
+  authors?: T;
+  _other_authors?: T;
+  _base_authors?: T;
+  _orig_authors?: T;
+  publisher?: T;
+  _other_publisher?: T;
+  _base_publisher?: T;
+  _orig_publisher?: T;
+  publicationPlace?: T;
+  _other_publicationPlace?: T;
+  _base_publicationPlace?: T;
+  _orig_publicationPlace?: T;
+  cover?: T;
+  gallery?: T;
+  backCover?: T;
+  contentsText?: T;
+  _other_contentsText?: T;
+  _base_contentsText?: T;
+  _orig_contentsText?: T;
+  bibliography?: T;
+  _other_bibliography?: T;
+  _base_bibliography?: T;
+  _orig_bibliography?: T;
+  relatedArtworks?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        _other_title?: T;
+        _base_title?: T;
+        _orig_title?: T;
+        description?: T;
+        _other_description?: T;
+        _base_description?: T;
+        _orig_description?: T;
+        image?: T;
+      };
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "biographyEvents_select".
+ */
+export interface BiographyEventsSelect<T extends boolean = true> {
+  title?: T;
+  _other_title?: T;
+  _base_title?: T;
+  _orig_title?: T;
+  summary?: T;
+  _other_summary?: T;
+  _base_summary?: T;
+  _orig_summary?: T;
+  body?: T;
+  _other_body?: T;
+  _base_body?: T;
+  _orig_body?: T;
+  baseLocale?: T;
+  publishedOnce?: T;
+  dateValue?: T;
+  datePrecision?: T;
+  year?: T;
+  image?: T;
+  sortOrder?: T;
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -652,8 +1769,17 @@ export interface UsersSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  _other_alt?: T;
+  _base_alt?: T;
+  _orig_alt?: T;
   caption?: T;
+  _other_caption?: T;
+  _base_caption?: T;
+  _orig_caption?: T;
   gallerySection?: T;
+  _other_gallerySection?: T;
+  _base_gallerySection?: T;
+  _orig_gallerySection?: T;
   credit?: T;
   copyright?: T;
   updatedAt?: T;
@@ -704,120 +1830,17 @@ export interface MediaSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "taxonomyTerms_select".
- */
-export interface TaxonomyTermsSelect<T extends boolean = true> {
-  kind?: T;
-  slug?: T;
-  name?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "artworks_select".
- */
-export interface ArtworksSelect<T extends boolean = true> {
-  title?: T;
-  summary?: T;
-  body?: T;
-  baseLocale?: T;
-  publishedOnce?: T;
-  catalogueNumber?: T;
-  dateValue?: T;
-  datePrecision?: T;
-  year?: T;
-  displayOrder?: T;
-  genre?: T;
-  medium?: T;
-  support?: T;
-  height?: T;
-  width?: T;
-  depth?: T;
-  unit?: T;
-  sizeBucket?: T;
-  images?: T;
-  seo?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        image?: T;
-      };
-  slug?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "exhibitions_select".
- */
-export interface ExhibitionsSelect<T extends boolean = true> {
-  title?: T;
-  summary?: T;
-  body?: T;
-  baseLocale?: T;
-  publishedOnce?: T;
-  startDate?: T;
-  endDate?: T;
-  venue?: T;
-  city?: T;
-  country?: T;
-  curators?: T;
-  organizer?: T;
-  coOrganizer?: T;
-  poster?: T;
-  gallery?: T;
-  artworks?: T;
-  seo?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        image?: T;
-      };
-  slug?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "articles_select".
- */
-export interface ArticlesSelect<T extends boolean = true> {
-  title?: T;
-  summary?: T;
-  body?: T;
-  baseLocale?: T;
-  publishedOnce?: T;
-  type?: T;
-  author?: T;
-  source?: T;
-  publishedAt?: T;
-  image?: T;
-  relatedArtworks?: T;
-  relatedExhibitions?: T;
-  seo?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        image?: T;
-      };
-  slug?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "quotes_select".
  */
 export interface QuotesSelect<T extends boolean = true> {
   text?: T;
+  _other_text?: T;
+  _base_text?: T;
+  _orig_text?: T;
   author?: T;
+  _other_author?: T;
+  _base_author?: T;
+  _orig_author?: T;
   sourceArticle?: T;
   sourceUrl?: T;
   updatedAt?: T;
@@ -826,56 +1849,27 @@ export interface QuotesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "publications_select".
+ * via the `definition` "users_select".
  */
-export interface PublicationsSelect<T extends boolean = true> {
-  title?: T;
-  summary?: T;
-  body?: T;
-  baseLocale?: T;
-  publishedOnce?: T;
-  isbn?: T;
-  publishedAt?: T;
-  authors?: T;
-  publisher?: T;
-  publicationPlace?: T;
-  cover?: T;
-  gallery?: T;
-  backCover?: T;
-  contentsText?: T;
-  bibliography?: T;
-  relatedArtworks?: T;
-  seo?:
+export interface UsersSelect<T extends boolean = true> {
+  role?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
     | T
     | {
-        title?: T;
-        description?: T;
-        image?: T;
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
       };
-  slug?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "biographyEvents_select".
- */
-export interface BiographyEventsSelect<T extends boolean = true> {
-  title?: T;
-  summary?: T;
-  body?: T;
-  baseLocale?: T;
-  publishedOnce?: T;
-  dateValue?: T;
-  datePrecision?: T;
-  year?: T;
-  image?: T;
-  sortOrder?: T;
-  slug?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -941,6 +1935,25 @@ export interface HomePage {
    * Also shown at the top of the timeline page.
    */
   introduction?: string | null;
+  _other_introduction?: string | null;
+  _base_introduction?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_introduction?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   figureWorks?: (number | Artwork)[] | null;
   abstractWorks?: (number | Artwork)[] | null;
   landscapeWorks?: (number | Artwork)[] | null;
@@ -970,6 +1983,25 @@ export interface HomePage {
 export interface AboutPage {
   id: number;
   title?: string | null;
+  _other_title?: string | null;
+  _base_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_title?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   portrait?: (number | null) | Media;
   photos?: (number | Media)[] | null;
   biography?: {
@@ -987,6 +2019,39 @@ export interface AboutPage {
     };
     [k: string]: unknown;
   } | null;
+  _other_biography?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _base_biography?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_biography?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Use at most one picture with short text. Pictures are shown on their own line at a limited size; if there is too much content, the quotes panel becomes taller than the other panels.
    */
@@ -1005,8 +2070,79 @@ export interface AboutPage {
     };
     [k: string]: unknown;
   } | null;
+  _other_quoteBody?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _base_quoteBody?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_quoteBody?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   quote?: string | null;
+  _other_quote?: string | null;
+  _base_quote?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_quote?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   collections?: string | null;
+  _other_collections?: string | null;
+  _base_collections?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_collections?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1025,7 +2161,45 @@ export interface SiteSetting {
     | null;
   seo?: {
     title?: string | null;
+    _other_title?: string | null;
+    _base_title?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    _orig_title?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
     description?: string | null;
+    _other_description?: string | null;
+    _base_description?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    _orig_description?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
     image?: (number | null) | Media;
   };
   updatedAt?: string | null;
@@ -1039,6 +2213,9 @@ export interface HomePageSelect<T extends boolean = true> {
   featuredArtwork?: T;
   briefYear?: T;
   introduction?: T;
+  _other_introduction?: T;
+  _base_introduction?: T;
+  _orig_introduction?: T;
   figureWorks?: T;
   abstractWorks?: T;
   landscapeWorks?: T;
@@ -1059,12 +2236,27 @@ export interface HomePageSelect<T extends boolean = true> {
  */
 export interface AboutPageSelect<T extends boolean = true> {
   title?: T;
+  _other_title?: T;
+  _base_title?: T;
+  _orig_title?: T;
   portrait?: T;
   photos?: T;
   biography?: T;
+  _other_biography?: T;
+  _base_biography?: T;
+  _orig_biography?: T;
   quoteBody?: T;
+  _other_quoteBody?: T;
+  _base_quoteBody?: T;
+  _orig_quoteBody?: T;
   quote?: T;
+  _other_quote?: T;
+  _base_quote?: T;
+  _orig_quote?: T;
   collections?: T;
+  _other_collections?: T;
+  _base_collections?: T;
+  _orig_collections?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -1085,7 +2277,13 @@ export interface SiteSettingsSelect<T extends boolean = true> {
     | T
     | {
         title?: T;
+        _other_title?: T;
+        _base_title?: T;
+        _orig_title?: T;
         description?: T;
+        _other_description?: T;
+        _base_description?: T;
+        _orig_description?: T;
         image?: T;
       };
   updatedAt?: T;

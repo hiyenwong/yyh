@@ -1,0 +1,8 @@
+=== D4 引用验证：manifest 逐条 sha256 对账 + 多余文件单列 2026-12-29T12:29:53Z ===
+yyh.db MATCH a40d593efe8f
+media/a.webp MATCH 62c66a7a5dd7
+=== D4b foreign_key_check + integrity on snapshot db ===
+ok
+=== D4c 多余文件单列（修正 walk 后重跑）2026-12-29T12:30:06Z ===
+disk-files: [ 'media/a.webp', 'yyh.db' ]
+extra-files: (none)

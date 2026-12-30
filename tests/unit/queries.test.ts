@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
-  entryTypes, listWorks, paramsFromUrl, positivePage, queryString, searchEntries, searchText,
-  timelineEntries, timelineReturnQuery, timelineTypes, validSearchText, values, yearMatches, yearParam,
+  canonicalWorksRoute, clampPage, entryTypes, formatWorkGenres, isPlainLeftClick, listWorks, pageSize, paginationItems,
+  paramsFromUrl, parseSort, positivePage, queryString, resolvedYearRange, resolveGoToPage,
+  resolveOptimisticBase, searchEntries, searchText, selectedDecade, selectedYearDropdown,
+  syncOptimisticState, timelineEntries, timelineReturnQuery, timelineTypes, validSearchText,
+  values, workYears, yearMatches, yearParam,
 } from '../../src/lib/content/queries'
 import { entryHref, type ArchiveEntry } from '../../src/lib/content/types'
 import { pageMetadata, typeLabel } from '../../src/lib/content/metadata'
+import { bilingual } from './mode'
 
 const works: ArchiveEntry[] = [
   { type: 'artwork', slug: 'arabesque', title: 'Zinc', date: '1989', genre: ['figure'], medium: ['oil'], support: ['canvas'], size: 's', area: 2, images: [] },
@@ -37,15 +41,135 @@ describe('archive URL state', () => {
     'parses page %s as %s', (page, expected) => expect(positivePage({ page })).toBe(expected),
   )
 
-  it('matches year ranges and handles undated work', () => {
+  it('matches year ranges, decades, exact years, legacy custom ranges and undated work', () => {
     expect(yearParam({ from: 'bad' }, 'from')).toBeUndefined()
+    expect(yearParam({ year: '0000' }, 'year')).toBeUndefined()
+    expect(yearParam({ year: '9999' }, 'year')).toBeUndefined()
     expect(yearParam({ from: '1989' }, 'from')).toBe(1989)
+    expect(yearParam({ year: '1989' }, 'year')).toBe(1989)
+    expect(resolvedYearRange({ decade: '1980' })).toEqual({ from: 1980, to: 1989 })
+    expect(resolvedYearRange({ year: '1989', decade: '1980' })).toEqual({ from: 1989, to: 1989 })
+    expect(resolvedYearRange({ prevDecade: '1980', decade: ['1980', '1990'] })).toEqual({ from: 1990, to: 1999 })
+    expect(resolvedYearRange({ prevDecade: '1990', decade: ['1970', '1990'] })).toEqual({ from: 1970, to: 1979 })
+    expect(resolvedYearRange({ prevYear: '1985', year: '1985', decade: '1990' })).toEqual({ from: 1990, to: 1999 })
+    expect(resolvedYearRange({ prevDecade: '1980', decade: '1980', year: '1985' })).toEqual({ from: 1985, to: 1985 })
+    expect(resolvedYearRange({ prevYear: '1985', year: '1985' })).toEqual({ from: 1985, to: 1985 })
+    expect(resolvedYearRange({ prevYear: '1985-1995', year: '1985-1995', decade: '2000' })).toEqual({ from: 2000, to: 2009 })
+    expect(resolvedYearRange({ year: '1985-1995' })).toEqual({ from: 1985, to: 1995 })
+    expect(resolvedYearRange({ year: '1985-' })).toEqual({ from: 1985, to: undefined })
+    expect(resolvedYearRange({ year: '-1995' })).toEqual({ from: undefined, to: 1995 })
+    expect(resolvedYearRange({ year: '2010-1980' })).toEqual({})
+    expect(resolvedYearRange({ from: '2010', to: '1980' })).toEqual({})
     expect(yearMatches('', {})).toBe(true)
     expect(yearMatches('', { from: '1980' })).toBe(false)
     expect(yearMatches('1989-01', { from: '1990' })).toBe(false)
     expect(yearMatches('1989-01', { from: '1989' })).toBe(true)
     expect(yearMatches('1989-01', { to: '1989' })).toBe(true)
     expect(yearMatches('1992', { to: '1989' })).toBe(false)
+    expect(yearMatches('1989-01', { from: '1989', to: '1989' })).toBe(true)
+    expect(yearMatches('1992-01', { from: '1989', to: '1989' })).toBe(false)
+    expect(yearMatches('1989-01', { year: 'bad' })).toBe(true)
+    expect(yearMatches('1989-01', { from: '2010', to: '1980' })).toBe(true)
+    expect(selectedDecade({ from: '1980', to: '1989' })).toBe(1980)
+    expect(selectedDecade({ from: '1960', to: '1969' })).toBeUndefined()
+    expect(selectedYearDropdown({ from: '1980', to: '1989' })).toBeUndefined()
+    expect(selectedYearDropdown({ from: '1989', to: '1989' })).toEqual({ value: '1989', label: '1989', custom: false })
+    expect(selectedYearDropdown({ from: '1985', to: '1995' })).toEqual({ value: '1985-1995', label: '1985–1995', custom: true })
+    expect(selectedYearDropdown({ from: '1985' })).toEqual({ value: '1985-', label: '1985–', custom: true })
+    expect(selectedYearDropdown({ to: '1995' })).toEqual({ value: '-1995', label: '–1995', custom: true })
+    expect(selectedYearDropdown({})).toBeUndefined()
+    expect(workYears(archive, 1975)).toEqual([1992, 1989, 1975])
+  })
+
+  it('clamps pages, validates perPage (20/40/60), sort, Go to Page and pagination ellipsis', () => {
+    expect(clampPage({ page: '0' }, 5)).toBe(1)
+    expect(clampPage({ page: '99' }, 5)).toBe(5)
+    expect(clampPage({ page: '3' }, 5)).toBe(3)
+    expect(pageSize({})).toBe(20)
+    expect(pageSize({ perPage: '40' })).toBe(40)
+    expect(pageSize({ perPage: '60' })).toBe(60)
+    expect(pageSize({ perPage: '999' })).toBe(20)
+    expect(parseSort({})).toBe('date-desc')
+    expect(parseSort({ sort: 'title-asc' })).toBe('title-asc')
+    expect(parseSort({ sort: ['title-asc', 'size-desc'] })).toBe('size-desc')
+    expect(parseSort({ sort: 'bad' })).toBe('date-desc')
+    expect(resolveGoToPage('', 5)).toBeNull()
+    expect(resolveGoToPage('abc', 5)).toBeNull()
+    expect(resolveGoToPage('0', 5)).toBeNull()
+    expect(resolveGoToPage('-2', 5)).toBeNull()
+    expect(resolveGoToPage('99', 5)).toBe(5)
+    expect(resolveGoToPage('03', 5)).toBe(3)
+    expect(resolveGoToPage('99999999999999999999', 5)).toBe(5)
+    expect(resolveGoToPage('123456789012345678901234', 8)).toBe(8)
+    expect(resolveGoToPage('000000000000000000003', 5)).toBe(3)
+    expect(resolveGoToPage('00000000000000000000', 5)).toBeNull()
+    expect(paginationItems(1, 1)).toEqual([1])
+    expect(paginationItems(4, 7)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(paginationItems(1, 50)).toEqual([1, 2, 3, 4, 5, 'ellipsis', 50])
+    expect(paginationItems(10, 50)).toEqual([1, 'ellipsis', 9, 10, 11, 'ellipsis', 50])
+    expect(paginationItems(49, 50)).toEqual([1, 'ellipsis', 46, 47, 48, 49, 50])
+  })
+
+  it('orders existing work genres per MoDao without fabricating absent terms', () => {
+    expect(formatWorkGenres([
+      { slug: 'landscape', name: 'Landscape' },
+      { slug: 'custom', name: 'Custom' },
+      { slug: 'abstract', name: 'Abstract' },
+      { slug: 'figure', name: 'Figure' },
+    ], 'en')).toEqual([
+      { slug: 'figure', name: 'Figure' },
+      { slug: 'abstract', name: 'Abstract' },
+      { slug: 'landscape', name: 'landscape' },
+      { slug: 'custom', name: 'Custom' },
+    ])
+    expect(formatWorkGenres([{ slug: 'landscape', name: '风景' }], 'zh')).toEqual([
+      { slug: 'landscape', name: '风景' },
+    ])
+  })
+
+  it('invalidates optimistic control state on ABA server transitions and chains rapid updates in one epoch', () => {
+    const empty = { genre: [] as string[] }
+    const abstract = { genre: ['abstract'] }
+    const figure = { genre: ['figure'] }
+    const s0 = { key: 'A', epoch: 0, pending: null as typeof empty | null }
+    expect(syncOptimisticState(s0, 'A')).toBe(s0)
+    // Optimistic click on A -> Abstract
+    const s1 = { key: 'A', epoch: 0, pending: abstract }
+    const refAfterClick1 = { epoch: 0, state: abstract }
+    // Rapid second click in same epoch still builds on ref
+    expect(resolveOptimisticBase(refAfterClick1, s1.epoch, empty)).toEqual(abstract)
+    // Server catches up to B -> epoch advances and pending clears
+    const s2 = syncOptimisticState(s1, 'B')
+    expect(s2).toEqual({ key: 'B', epoch: 1, pending: null })
+    // User clicks top nav Works back to A -> epoch advances again, old A state is NOT resurrected
+    const s3 = syncOptimisticState(s2, 'A')
+    expect(s3).toEqual({ key: 'A', epoch: 2, pending: null })
+    // Even if an earlier ref survived from epoch 0, next interaction starts cleanly from empty initial
+    expect(resolveOptimisticBase(refAfterClick1, s3.epoch, empty)).toEqual(empty)
+    expect(resolveOptimisticBase({ epoch: 2, state: figure }, s3.epoch, empty)).toEqual(figure)
+  })
+
+  it('canonicalizes works routes across parameter order, defaults and basePath prefixes', () => {
+    expect(canonicalWorksRoute('/en/works?sort=title-asc&genre=abstract'))
+      .toBe('/en/works?genre=abstract&sort=title-asc')
+    expect(canonicalWorksRoute('/yyh/en/works?sort=title-asc&genre=abstract&page=1&perPage=20'))
+      .toBe('/en/works?genre=abstract&sort=title-asc')
+    expect(canonicalWorksRoute('/en/works?genre=figure&genre=abstract&decade=1980&sort=date-desc'))
+      .toBe('/en/works?genre=abstract&genre=figure&from=1980&to=1989')
+    expect(canonicalWorksRoute('/en/works?genre=abstract&page=2&perPage=40'))
+      .not.toBe(canonicalWorksRoute('/en/works?genre=abstract&perPage=40'))
+    expect(canonicalWorksRoute('/zh/works?genre=abstract'))
+      .not.toBe(canonicalWorksRoute('/en/works?genre=abstract'))
+  })
+
+  it('recognizes only unmodified primary-button clicks for client interception', () => {
+    expect(isPlainLeftClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false })).toBe(true)
+    expect(isPlainLeftClick({ button: 1, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false })).toBe(false)
+    expect(isPlainLeftClick({ button: 2, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false })).toBe(false)
+    expect(isPlainLeftClick({ button: 0, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false })).toBe(false)
+    expect(isPlainLeftClick({ button: 0, metaKey: false, ctrlKey: true, shiftKey: false, altKey: false })).toBe(false)
+    expect(isPlainLeftClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: true, altKey: false })).toBe(false)
+    expect(isPlainLeftClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: true })).toBe(false)
   })
 })
 
@@ -74,10 +198,20 @@ it('aggregates the selected timeline types and produces locale-specific canonica
   expect(entryHref('zh', exhibition)).toBe('/zh/exhibitions/survey')
   expect(typeLabel('zh', 'Works', '作品')).toBe('作品')
   expect(typeLabel('en', 'Works', '作品')).toBe('Works')
-  expect(pageMetadata('en', '/works', 'Works')).toMatchObject({ alternates: { languages: { en: expect.stringMatching(/\/en\/works$/) } } })
+  expect(pageMetadata('en', '/works', 'Works')).toMatchObject({ alternates: { canonical: expect.stringMatching(/\/en\/works$/) } })
   expect(pageMetadata('zh', '/works', '作品', '档案', {
     ...works[0], images: [{ url: '/art.webp', width: 80, height: 120, alt: '画' }],
   })).toMatchObject({ description: '档案', openGraph: { images: [{ alt: '画' }] } })
+})
+
+it.runIf(bilingual)('lists every published language as an alternate when both are public', () => {
+  expect(pageMetadata('en', '/works', 'Works')).toMatchObject({ alternates: { languages: { en: expect.stringMatching(/\/en\/works$/), 'zh-Hans': expect.stringMatching(/\/zh\/works$/) } } })
+})
+
+it.runIf(!bilingual)('writes no hreflang group and no og:locale while only English is public', () => {
+  const metadata = pageMetadata('en', '/works', 'Works', undefined, undefined, ['en', 'zh'])
+  expect(metadata.alternates).toEqual({ canonical: expect.stringMatching(/\/en\/works$/) })
+  expect(JSON.stringify(metadata)).not.toMatch(/zh|locale/)
 })
 
 describe('timelineReturnQuery', () => {

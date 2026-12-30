@@ -1,4 +1,5 @@
 import type { Locale } from '../../i18n/locale'
+import { formatExhibitionDates } from './dates'
 import { entryHref, type Archive, type ArchiveEntry, type ArchiveImage } from './types'
 
 const dimensions = {
@@ -61,7 +62,7 @@ export function prototypeArchive(locale: Locale, { includeTestExamples = true }:
       // Labelled like the CMS entries, so curators and dates are not shown as the venue.
       metadata: [
         { label: local('Curators', '策展人'), value: local('Liu Ding and Carol Yinghua Lu', '刘鼎、卢迎华') },
-        { label: local('Dates', '日期'), value: '2025-03-14 – 2025-07-10' },
+        { label: local('Dates', '日期'), value: formatExhibitionDates('2025-03-14', '2025-07-10', locale) },
         { label: local('Venue', '场馆'), value: local('Shenzhen Art Museum, Shenzhen, China', '深圳美术馆，中国深圳') },
       ],
       location: [local('Shenzhen Art Museum', '深圳美术馆'), local('Shenzhen, China', '中国深圳')],
@@ -192,8 +193,8 @@ export function prototypeArchive(locale: Locale, { includeTestExamples = true }:
     portrait: image('portrait', local('Yu Youhan in his studio', '工作室中的余友涵')),
     studioLogo: image('studio-logo', local('Yu Youhan Studio', '余友涵工作室')),
     aboutPhotos: [
-      image('portrait-archive', local('Photograph', '照片')),
-      image('collection-study', local('Collection', '收藏')),
+      image('portrait-archive', local('photograph', '照片')),
+      image('collection-study', local('collection', '收藏')),
     ],
     quote: local('A sorrowful soul’s longing for beauty, this is my painting. — Yu Youhan', '一个忧伤的灵魂对美的向往，这就是我的绘画。——余友涵'),
     terms: {

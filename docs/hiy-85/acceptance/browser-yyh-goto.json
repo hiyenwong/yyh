@@ -1,0 +1,45 @@
+{
+  "id": "ea02fd3b-a422-4c70-929b-b2248b681dfa",
+  "ok": true,
+  "result": {
+    "url": "http://127.0.0.1:3102/yyh/en/search",
+    "title": "Search | Yu Youhan Archive",
+    "effects": {
+      "settled": true,
+      "page": {
+        "lines": [
+          "- generic",
+          "  - link \"Skip to content\" [ref=e41]",
+          "  - banner",
+          "    - link \"YU YOUHAN ARCHIVE\" [ref=e42]",
+          "    - navigation \"Main navigation\" [ref=e43]",
+          "      - link \"works\" [ref=e46]",
+          "      - link \"exhibition\" [ref=e47]",
+          "      - link \"biography\" [ref=e48]",
+          "      - link \"about\" [ref=e49]",
+          "    - link \"Search\" [ref=e44]",
+          "  - main",
+          "    - generic",
+          "      - heading \"Search\" [level=1, ref=e50]",
+          "      - search",
+          "        - LabelText",
+          "          - StaticText \"Search the archive\"",
+          "        - searchbox \"Search the archive\" [ref=e51]",
+          "        - button \"Search\" [ref=e52]",
+          "- generic [ref=e45] clickable [onclick]",
+          "  - StaticText \"Drag to move the badge to another corner.\"",
+          "  - StaticText \" To move it with a keyboard, open Preferences and choose Position.\"",
+          "  - button \"Open Next.js Dev Tools\" [expanded=false, ref=e53]",
+          "    - image",
+          "- alert"
+        ],
+        "removedLines": 0,
+        "full": true,
+        "truncated": false
+      }
+    }
+  },
+  "_meta": {
+    "runtimeId": "764d5fd0-547c-4557-a6e0-3fda2e4ea089"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "7a8ca11d-03de-4d30-8d14-e32d2c55c198",
+  "ok": true,
+  "result": {
+    "filled": "@e11",
+    "effects": {
+      "settled": true,
+      "page": {
+        "lines": [
+          "        - searchbox \"Search the archive\" [ref=e11]: Yu & circle + 中文",
+          "          - StaticText \"Yu & circle + 中文\""
+        ],
+        "removedLines": 1,
+        "full": false,
+        "truncated": false
+      }
+    }
+  },
+  "_meta": {
+    "runtimeId": "764d5fd0-547c-4557-a6e0-3fda2e4ea089"
+  }
+}

@@ -13,7 +13,7 @@ const text = {
     draftAfter: 'Image removed. This takes effect when you save the draft.',
     saved: 'Image removed and saved.',
     unknown: 'The publication status of this event could not be loaded. Reload the page and try again.',
-    remove: 'Remove image', saveDraft: 'Save Draft', publishEnglish: 'Publish English',
+    remove: 'Remove image', saveDraft: 'Save Draft', publishWindow: 'Publish…', englishChoice: /^English/, chineseChoice: /^Chinese/, publishEnglish: 'Publish English',
   },
   zh: {
     publicBefore: (id: number) => `仍有一张图片（ID ${id}）关联在这个事件上。它不再显示在时间线上。要删除这张图片，请先在这里移除，再发布这个事件。`,
@@ -22,7 +22,7 @@ const text = {
     draftAfter: '图片已移除，保存草稿后生效。',
     saved: '图片已移除并保存。',
     unknown: '暂时读不到这个事件的发布状态，请刷新页面重试。',
-    remove: '移除图片', saveDraft: '保存草稿', publishEnglish: '发布英文',
+    remove: '移除图片', saveDraft: '保存草稿', publishWindow: '发布…', englishChoice: /^英文/, chineseChoice: /^中文/, publishEnglish: '发布英文',
   },
 } as const
 type Ui = keyof typeof text
@@ -49,6 +49,16 @@ async function save(page: Page, ui: Ui) {
   await expect(button).toBeEnabled()
   await Promise.all([page.waitForResponse((response) => response.request().method() === 'PATCH' && response.ok()), button.click()])
   await expect(button).toBeDisabled()
+}
+
+// Publishing opens a window in which the languages to publish are chosen. Only English is chosen here.
+async function chooseEnglish(page: Page, ui: Ui) {
+  await page.getByRole('button', { name: text[ui].publishWindow, exact: true }).click()
+  const checkbox = page.getByRole('dialog').getByRole('checkbox', { name: text[ui].englishChoice })
+  if (!(await checkbox.isChecked())) await checkbox.check()
+  const chinese = page.getByRole('dialog').getByRole('checkbox', { name: text[ui].chineseChoice })
+  if (await chinese.isChecked()) await chinese.uncheck()
+  return page.getByRole('dialog').getByRole('button', { name: text[ui].publishEnglish, exact: true })
 }
 
 async function shoot(page: Page, name: string, target: Locator) {
@@ -101,23 +111,40 @@ for (const ui of ['en', 'zh'] as const) {
       expect((await deleteImage(cms, image)).status()).toBe(200)
     })
 
-    test('an event that cannot be published yet: a rejected publication does not turn the removal into a saved one', async ({ cms, page }) => {
+    // Opening the publish window saves the draft first. When that save fails, nothing was saved, and the notice must not say it was.
+    test('an event whose draft cannot be saved: the removal is not shown as saved', async ({ cms, page }) => {
       test.setTimeout(120_000)
       const image = await cms.upload(`notice-rejected-${ui}.webp`, 'Notice rejected')
-      // No date: the draft can be saved, but the event cannot be published.
-      const event = await cms.create('biographyEvents', { title: `Notice Rejected ${ui}`, image }, '?draft=true&locale=en')
+      const event = await cms.create('biographyEvents', { title: `Notice Rejected ${ui}`, dateValue: '1996', datePrecision: 'year', image }, '?draft=true&locale=en')
       await page.goto(`/admin/collections/biographyEvents/${event}`)
       await expect(field(page)).toContainText(text[ui].draftBefore(image))
       await page.getByRole('button', { name: text[ui].remove }).click()
       await expect(removed(page)).toHaveText(text[ui].draftAfter)
 
-      await page.getByRole('button', { name: text[ui].publishEnglish, exact: true }).click()
+      await page.route('**/api/biographyEvents/*', (route) => route.request().method() === 'PATCH'
+        ? route.fulfill({ status: 400, contentType: 'application/json', body: '{"errors":[{"message":"rejected"}]}' })
+        : route.continue())
       const rejected = page.waitForResponse((response) => response.request().method() === 'PATCH' && !response.ok())
-      await page.getByRole('dialog').getByRole('button', { name: text[ui].publishEnglish, exact: true }).click()
+      await page.getByRole('button', { name: text[ui].publishWindow, exact: true }).click()
       await rejected
       await page.waitForTimeout(1500)
       await expect(removed(page)).toHaveText(text[ui].draftAfter)
       expect((await deleteImage(cms, image)).status()).toBe(409)
+    })
+
+    // An event that cannot be published yet still has its draft saved by the window, and the removal is then saved for real.
+    test('an event that cannot be published yet: the publish window saves the removal, and the notice says so', async ({ cms, page }) => {
+      test.setTimeout(120_000)
+      const image = await cms.upload(`notice-unpublishable-${ui}.webp`, 'Notice unpublishable')
+      // No date: the draft can be saved, but the event cannot be published.
+      const event = await cms.create('biographyEvents', { title: `Notice Unpublishable ${ui}`, image }, '?draft=true&locale=en')
+      await page.goto(`/admin/collections/biographyEvents/${event}`)
+      await page.getByRole('button', { name: text[ui].remove }).click()
+      await expect(removed(page)).toHaveText(text[ui].draftAfter)
+      await page.getByRole('button', { name: text[ui].publishWindow, exact: true }).click()
+      await expect(page.getByRole('dialog').getByRole('checkbox', { name: text[ui].englishChoice })).toBeDisabled()
+      await expect(removed(page)).toHaveText(text[ui].saved)
+      expect((await deleteImage(cms, image)).status()).toBe(200)
     })
 
     test('an event whose removal is saved: editing the title does not take the saved notice back', async ({ cms, page }) => {
@@ -159,8 +186,7 @@ for (const ui of ['en', 'zh'] as const) {
       expect((await deleteImage(cms, image)).status()).toBe(409)
 
       // Publishing ends the wait, without a reload.
-      await page.getByRole('button', { name: text[ui].publishEnglish, exact: true }).click()
-      await page.getByRole('dialog').getByRole('button', { name: text[ui].publishEnglish, exact: true }).click()
+      await (await chooseEnglish(page, ui)).click()
       await expect(field(page)).toHaveCount(0)
       expect((await deleteImage(cms, image)).status()).toBe(200)
     })

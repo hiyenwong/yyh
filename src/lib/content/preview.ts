@@ -38,9 +38,10 @@ export function previewLink(collection: PreviewCollection): GeneratePreviewURL {
   return (doc, { locale, req }) => {
     const secret = process.env.PREVIEW_SECRET
     if (!secret || !req.user || typeof doc.id !== 'number') return null
-    const language = locale === 'zh' ? 'zh' : 'en'
-    const token = signPreview(secret, previewScope(language, collection, doc.id, req.user.id))
-    return `${siteBasePath()}/${language}/preview/${collection}/${doc.id}?token=${token}`
+    // The page is edited in Chinese, so the link is Chinese. It carries the English token as "other".
+    const token = (language: Locale) => signPreview(secret, previewScope(language, collection, doc.id as number, req.user!.id))
+    const shown = locale === 'en' ? 'en' : 'zh'
+    return `${siteBasePath()}/${shown}/preview/${collection}/${doc.id}?token=${token(shown)}&other=${token(shown === 'zh' ? 'en' : 'zh')}`
   }
 }
 
@@ -61,9 +62,10 @@ export function verifyHomePreview(secret: string, locale: Locale, userId: number
   return verifyPreview(secret, homePreviewScope(locale, userId), token, now, homePreviewSeconds)
 }
 
-export function homePreviewLink(locale: string | undefined, req: PayloadRequest): string | null {
+// The first link is Chinese. It also carries the English link's token, so the admin can switch language
+// without asking again: the token of the language shown is "token", the other one is "other".
+export function homePreviewLink(_locale: string | undefined, req: PayloadRequest): string | null {
   const secret = process.env.PREVIEW_SECRET
   if (!secret || !req.user) return null
-  const language = locale === 'zh' ? 'zh' : 'en'
-  return `${siteBasePath()}/${language}/preview/home?token=${signHomePreview(secret, language, req.user.id)}`
+  return `${siteBasePath()}/zh/preview/home?token=${signHomePreview(secret, 'zh', req.user.id)}&other=${signHomePreview(secret, 'en', req.user.id)}`
 }

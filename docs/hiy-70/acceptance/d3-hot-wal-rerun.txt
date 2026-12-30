@@ -1,0 +1,28 @@
+=== D3r3 热 WAL 四组合补采：逐格目录权限/ACL + 扩展码 2026-12-29T13:11:51Z ===
+uid=501 user=hiyenwong
+--- hot side files (0444 前提由用例设置) ---
+-rw-r--r--@ 1 hiyenwong  wheel   4096 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/hot.db
+-rw-r--r--@ 1 hiyenwong  wheel  32768 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/hot.db-shm
+-rw-r--r--@ 1 hiyenwong  wheel  12392 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/hot.db-wal
+--- combo shm=1 writable=1 前置状态 ---
+drwxr-xr-x@ 6 hiyenwong  wheel  192 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s1-w1
+-r--r--r--@ 1 hiyenwong  wheel   4096 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s1-w1/yyh.db
+-r--r--r--@ 1 hiyenwong  wheel  32768 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s1-w1/yyh.db-shm
+-r--r--r--@ 1 hiyenwong  wheel  12392 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s1-w1/yyh.db-wal
+BACKUP-OK row={"v":"hot"}
+--- combo shm=1 writable=0 前置状态 ---
+dr-xr-xr-x@ 6 hiyenwong  wheel  192 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s1-w0
+-r--r--r--@ 1 hiyenwong  wheel   4096 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s1-w0/yyh.db
+-r--r--r--@ 1 hiyenwong  wheel  32768 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s1-w0/yyh.db-shm
+-r--r--r--@ 1 hiyenwong  wheel  12392 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s1-w0/yyh.db-wal
+BACKUP-OK row={"v":"hot"}
+--- combo shm=0 writable=1 前置状态 ---
+drwxr-xr-x@ 5 hiyenwong  wheel  160 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s0-w1
+-r--r--r--@ 1 hiyenwong  wheel   4096 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s0-w1/yyh.db
+-r--r--r--@ 1 hiyenwong  wheel  12392 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s0-w1/yyh.db-wal
+BACKUP-OK row={"v":"hot"}
+--- combo shm=0 writable=0 前置状态 ---
+dr-xr-xr-x@ 5 hiyenwong  wheel  160 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s0-w0
+-r--r--r--@ 1 hiyenwong  wheel   4096 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s0-w0/yyh.db
+-r--r--r--@ 1 hiyenwong  wheel  12392 Dec 29 21:11 /tmp/hiy70-acc/hotwal4/case-s0-w0/yyh.db-wal
+BACKUP-FAIL code=ERR_SQLITE_ERROR errcode=14 extended=unable to open database file msg=unable to open database file

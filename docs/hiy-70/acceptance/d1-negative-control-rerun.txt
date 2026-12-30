@@ -1,0 +1,6 @@
+=== D1.7r 篡改 restore 负控重采 2026-12-29T12:49:36Z ===
+tamper-restore exit=1 (期望 1)
+    at async <anonymous> (/Users/hiyenwong/orca/workspaces/yyh/thresher/scripts/archive-backup.ts:15:3)
+ ELIFECYCLE  Command failed with exit code 1.
+结论：CLI 正确传递失败退出码（payload run exit 1 → pnpm 透传）；先前 d1 记录 exit=0 为采集缺陷
+（当时经 grep 管道后引用 PIPESTATUS 的复合结构记录有误），非 CLI 丢码。

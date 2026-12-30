@@ -1,0 +1,129 @@
+
+> yyh@1.1.1 test:int /Users/hiyenwong/orca/workspaces/yyh/hiy-74-bulk-unpublish
+> vitest run --config vitest.integration.config.ts tests/integration/cms/bulk-unpublish.test.ts
+
+
+ RUN  v5.1.2 /Users/hiyenwong/orca/workspaces/yyh/hiy-74-bulk-unpublish
+
+[01:15:26] [33mWARN[39m: [36mNo email adapter provided. Email will be written to console. More info at https://payloadcms.com/docs/email/overview.[39m
+[01:15:26] [32mINFO[39m: [36mReading migration files from /Users/hiyenwong/orca/workspaces/yyh/hiy-74-bulk-unpublish/src/migrations[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261208_163358_initial[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261208_163358_initial (13ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261208_163654_media_taxonomy[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261208_163654_media_taxonomy (7ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261208_163945_artworks[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261208_163945_artworks (17ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261208_164102_editorial[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261208_164102_editorial (65ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261209_000034_connect_archive_design[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261209_000034_connect_archive_design (5ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261209_122801_curate_home_page[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261209_122801_curate_home_page (2ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261222_083545_quotes_and_home_drafts[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261222_083545_quotes_and_home_drafts (23ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261222_095534_home_sections[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261222_095534_home_sections (9ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261222_105424_artwork_languages[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261222_105424_artwork_languages (15ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261222_150846_editorial_languages[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261222_150846_editorial_languages (47ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261224_084632_hiy40_feedback_fields[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261224_084632_hiy40_feedback_fields (7ms)[39m
+[01:15:26] [32mINFO[39m: [36mMigrating: 20261226_162208_media_rights_optional[39m
+[01:15:26] [32mINFO[39m: [36mMigrated:  20261226_162208_media_rights_optional (11ms)[39m
+[01:15:26] [32mINFO[39m: [36mNot Found[39m
+ ❯ |integration| tests/integration/cms/bulk-unpublish.test.ts (4 tests | 4 failed) 511ms
+   × reproduction: search uses the latest draft and preserves both languages 19ms
+   × reproduction: reverse search must not take down a mismatching latest draft 16ms
+   × reproduction: native selection removes only its leading automatic status condition 11ms
+   × reproduction: take down every published language 51ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |integration| tests/integration/cms/bulk-unpublish.test.ts > reproduction: search uses the latest draft and preserves both languages
+AssertionError: expected [] to include 1
+ ❯ tests/integration/cms/bulk-unpublish.test.ts:40:61
+     38|   const result = await down({ text: { like: 'New needle' } })
+     39|   expect(result.status).toBe(200)
+     40|   expect(result.json.docs.map((d: { id: number }) => d.id)).toContain(…
+       |                                                             ^
+     41|   expect((await api('GET', `/quotes/${id}`, undefined, false)).status)…
+     42|   expect((await latest(id)).text).toEqual({ en: 'New needle', zh: '未完成…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |integration| tests/integration/cms/bulk-unpublish.test.ts > reproduction: reverse search must not take down a mismatching latest draft
+AssertionError: expected [ { text: 'Reverse needle', …(7) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "_status": "draft",
++     "author": null,
++     "createdAt": "2026-12-28T17:15:26.493Z",
++     "id": 2,
++     "sourceArticle": null,
++     "sourceUrl": null,
++     "text": "Reverse needle",
++     "updatedAt": "2026-12-28T17:15:26.503Z",
++   },
++ ]
+
+ ❯ tests/integration/cms/bulk-unpublish.test.ts:47:28
+     45|   const id = await quote('Reverse needle', 'Changed away')
+     46|   const result = await down({ text: { like: 'Reverse needle' } })
+     47|   expect(result.json.docs).toEqual([])
+       |                            ^
+     48|   expect((await api('GET', `/quotes/${id}`, undefined, false)).status)…
+     49| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |integration| tests/integration/cms/bulk-unpublish.test.ts > reproduction: native selection removes only its leading automatic status condition
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/integration/cms/bulk-unpublish.test.ts:53:28
+     51|   const id = await quote()
+     52|   const result = await down({ and: [{ id: { equals: id } }, { _status:…
+     53|   expect(result.json.docs).toHaveLength(1)
+       |                            ^
+     54|   expect((await latest(id)).text).toEqual({ en: 'Unfinished', zh: '未完成…
+     55| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |integration| tests/integration/cms/bulk-unpublish.test.ts > reproduction: take down every published language
+AssertionError: expected 200 to be 404 // Object.is equality
+
+- Expected
++ Received
+
+- 404
++ 200
+
+ ❯ tests/integration/cms/bulk-unpublish.test.ts:63:126
+     61|   const result = await down({ id: { equals: id } }, 'articles')
+     62|   expect(result.json.docs).toHaveLength(1)
+     63|   for (const locale of ['en', 'zh']) expect((await api('GET', `/articl…
+       |                                                                                                                              ^
+     64|   expect((await cms.findByID({ collection: 'articles', id, locale: 'zh…
+     65| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  01:15:23
+   Duration  3.23s (import 79%, tests 16%, transform 5%)
+
+ ELIFECYCLE  Command failed with exit code 1.

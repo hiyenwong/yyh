@@ -1,0 +1,33 @@
+=== D5.1 首次切换（DELETE 起）：payload migrate 应打 Enabling WAL 日志 2026-12-29T12:28:38Z ===
+[20:28:39] [32mINFO[39m: [36m[db-sqlite] Enabling WAL mode with journal size limit 67108864.[39m
+[20:28:39] [32mINFO[39m: [36mDone.[39m
+migrate-exit=0
+--- readback after first switch ---
+wal
+2
+-1
+ok
+--- side files after migrate process exited ---
+-rw-r--r--@ 1 hiyenwong  wheel  1437696 Dec 29 20:28 /tmp/hiy70-acc/drills/staging.db
+=== D5.2 已 WAL 重启：不应再打 Enabling 日志，journal_mode 持久 wal 2026-12-29T12:29:09Z ===
+0
+enabling-count-exit=0 (0=未再打日志)
+wal
+=== D5.3 备份还原（WAL 库真实入口）===
+
+create-exit=0
+[{"path":"yyh.db","sha256":"1f35cd1c06af8211095916a0461ef19254ef333e9cafadbe8e82fd82ec18ce3f"}]
+
+verify-exit=0
+
+restore-exit=0
+ok
+0
+=== D5.4 显式切回 DELETE（全部连接已关，唯一连接执行）===
+delete
+delete
+-rw-r--r--@ 1 hiyenwong  wheel  1437696 Dec 29 20:29 /tmp/hiy70-acc/drills/staging.db
+=== D5.4b 切回后 c1 基线重跑（合成 DELETE 库备份→还原）===
+rebaseline-create-exit=0
+rebaseline-restore-exit=0
+x
