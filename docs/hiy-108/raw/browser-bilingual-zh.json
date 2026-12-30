@@ -1,0 +1,47 @@
+{
+  "id": "40b220f1-e753-430c-8455-2b3d271b6e18",
+  "ok": true,
+  "result": {
+    "url": "http://127.0.0.1:3188/yyh/zh/no-such-page",
+    "title": "页面未找到 | 余友涵档案",
+    "effects": {
+      "settled": true,
+      "page": {
+        "lines": [
+          "- generic",
+          "  - generic [ref=e112] clickable [onclick]",
+          "    - StaticText \"Drag to move the badge to another corner.\"",
+          "    - StaticText \" To move it with a keyboard, open Preferences and choose Position.\"",
+          "    - button \"Open Next.js Dev Tools\" [expanded=false, ref=e122]",
+          "      - image",
+          "  - generic",
+          "    - link \"跳到内容\" [ref=e111]",
+          "    - banner",
+          "      - link \"余友涵档案\" [ref=e113]",
+          "      - navigation \"主导航\" [ref=e114]",
+          "        - link \"作品\" [ref=e117]",
+          "        - link \"展览\" [ref=e118]",
+          "        - link \"年表\" [ref=e119]",
+          "        - link \"简介\" [ref=e120]",
+          "      - link \"搜索\" [ref=e115]",
+          "      - link \"EN\" [ref=e116]",
+          "    - main",
+          "      - generic",
+          "        - heading \"Page not found / 页面未找到\" [level=1, ref=e121]",
+          "        - paragraph",
+          "          - link \"Home\" [ref=e123]",
+          "          - StaticText \" · \"",
+          "          - link \"首页\" [ref=e124]",
+          "  - alert"
+        ],
+        "removedLines": 0,
+        "full": true,
+        "truncated": false
+      },
+      "httpStatus": 404
+    }
+  },
+  "_meta": {
+    "runtimeId": "677a354a-fa37-4732-bff9-fab4f1577785"
+  }
+}

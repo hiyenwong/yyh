@@ -1,0 +1,66 @@
+{
+  "id": "05bacae9-19fc-4192-8850-ea3042db77b6",
+  "ok": true,
+  "result": {
+    "origin": "http://127.0.0.1:3188/yyh/zh/preview/home",
+    "refs": {
+      "e1": {
+        "name": "跳到内容",
+        "role": "link"
+      },
+      "e10": {
+        "name": "Page not found",
+        "role": "heading"
+      },
+      "e11": {
+        "name": "Open Next.js Dev Tools",
+        "role": "button"
+      },
+      "e12": {
+        "name": "Home",
+        "role": "link"
+      },
+      "e2": {
+        "name": "",
+        "role": "generic"
+      },
+      "e3": {
+        "name": "余友涵档案",
+        "role": "link"
+      },
+      "e4": {
+        "name": "主导航",
+        "role": "navigation"
+      },
+      "e5": {
+        "name": "搜索",
+        "role": "link"
+      },
+      "e6": {
+        "name": "作品",
+        "role": "link"
+      },
+      "e7": {
+        "name": "展览",
+        "role": "link"
+      },
+      "e8": {
+        "name": "年表",
+        "role": "link"
+      },
+      "e9": {
+        "name": "简介",
+        "role": "link"
+      }
+    },
+    "removedRefs": [],
+    "snapshot": "- generic\n  - generic [ref=e2] clickable [onclick]\n    - StaticText \"Drag to move the badge to another corner.\"\n    - StaticText \" To move it with a keyboard, open Preferences and choose Position.\"\n    - button \"Open Next.js Dev Tools\" [expanded=false, ref=e11]\n      - image\n  - generic\n    - link \"跳到内容\" [ref=e1, url=http://127.0.0.1:3188/yyh/zh/preview/home#content]\n    - banner\n      - link \"余友涵档案\" [ref=e3, url=http://127.0.0.1:3188/yyh/zh]\n      - navigation \"主导航\" [ref=e4]\n        - link \"作品\" [ref=e6, url=http://127.0.0.1:3188/yyh/zh/works]\n        - link \"展览\" [ref=e7, url=http://127.0.0.1:3188/yyh/zh/timeline?types=exhibition]\n        - link \"年表\" [ref=e8, url=http://127.0.0.1:3188/yyh/zh/timeline]\n        - link \"简介\" [ref=e9, url=http://127.0.0.1:3188/yyh/zh/about]\n      - link \"搜索\" [ref=e5, url=http://127.0.0.1:3188/yyh/zh/search]\n    - main\n      - generic\n        - heading \"Page not found\" [level=1, ref=e10]\n        - paragraph\n          - link \"Home\" [ref=e12, url=http://127.0.0.1:3188/yyh/en]\n  - alert",
+    "browserPageId": "b2a22e16-dda5-4d0c-b488-be3f68dae6d7",
+    "url": "http://127.0.0.1:3188/yyh/zh/preview/home",
+    "title": "Draft preview",
+    "httpStatus": 404
+  },
+  "_meta": {
+    "runtimeId": "677a354a-fa37-4732-bff9-fab4f1577785"
+  }
+}

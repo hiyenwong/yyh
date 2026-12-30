@@ -1,0 +1,142 @@
+
+> yyh@1.1.2 dev /Users/hiyenwong/orca/workspaces/yyh/cockle
+> next dev --hostname 127.0.0.1 --port 3188
+
+⨯ Failed to start server
+Error: listen EADDRINUSE: address already in use 127.0.0.1:3188
+    at ignore-listed frames {
+  code: 'EADDRINUSE',
+  errno: -48,
+  syscall: 'listen',
+  address: '127.0.0.1',
+  port: 3188
+}
+[?25h
+ ELIFECYCLE  Command failed with exit code 1.
+
+> yyh@1.1.2 dev /Users/hiyenwong/orca/workspaces/yyh/cockle
+> next dev --hostname 127.0.0.1 --port 3188
+
+▲ Next.js 16.5.1 (Turbopack)
+- Local:         http://127.0.0.1:3188
+- Network:       http://127.0.0.1:3188
+✓ Ready in 130ms
+✓ Running next.config.ts took 36ms
+- Experiments (use with caution):
+  ⨯ turbopackServerFastRefresh
+
+ GET /en/no-such-page 404 in 593ms (next.js: 427ms, proxy.ts: 21ms, application-code: 146ms)
+ GET /en/no-such-page 404 in 186ms (next.js: 38ms, proxy.ts: 2ms, application-code: 146ms)
+ GET /en/no-such-page 404 in 28ms (next.js: 3ms, proxy.ts: 1.6ms, application-code: 24ms)
+ GET /en/no-such-page 404 in 29ms (next.js: 3ms, proxy.ts: 4ms, application-code: 23ms)
+ GET /en/no-such-page 404 in 35ms (next.js: 3ms, proxy.ts: 1.3ms, application-code: 30ms)
+ GET /en 200 in 1054ms (next.js: 685ms, proxy.ts: 2ms, application-code: 367ms)
+ GET /en/no-such-page 404 in 116ms (next.js: 60ms, proxy.ts: 1.5ms, application-code: 54ms)
+ GET /en 200 in 410ms (next.js: 288ms, proxy.ts: 2ms, application-code: 120ms)
+ GET /en 200 in 135ms (next.js: 38ms, proxy.ts: 3ms, application-code: 94ms)
+ GET /en/no/such/deep/page 404 in 39ms (next.js: 3ms, proxy.ts: 1.1ms, application-code: 35ms)
+ GET /en/no/such/deep/page 404 in 32ms (next.js: 2ms, proxy.ts: 1.4ms, application-code: 28ms)
+ GET /en/no/such/deep/page 404 in 34ms (next.js: 3ms, proxy.ts: 3ms, application-code: 28ms)
+ GET /en/no/such/deep/page 404 in 28ms (next.js: 4ms, proxy.ts: 1.7ms, application-code: 22ms)
+ GET /en/no/such/deep/page 404 in 22ms (next.js: 1.6ms, proxy.ts: 1.0ms, application-code: 20ms)
+ GET /en 200 in 28ms (next.js: 3ms, proxy.ts: 1.1ms, application-code: 23ms)
+ GET /en 200 in 22ms (next.js: 3ms, proxy.ts: 1.4ms, application-code: 18ms)
+ GET /en/no-such-page 404 in 21ms (next.js: 3ms, proxy.ts: 0.9ms, application-code: 17ms)
+ GET /en/works/missing-work 404 in 534ms (next.js: 490ms, proxy.ts: 1.0ms, application-code: 43ms)
+ GET /en/works/missing-work 404 in 327ms (next.js: 283ms, proxy.ts: 1.4ms, application-code: 43ms)
+ GET /en/works/missing-work 404 in 31ms (next.js: 4ms, proxy.ts: 1.5ms, application-code: 25ms)
+ GET /en/works/missing-work 404 in 44ms (next.js: 4ms, proxy.ts: 0.9ms, application-code: 39ms)
+ GET /en/works/missing-work 404 in 66ms (next.js: 19ms, proxy.ts: 0.8ms, application-code: 46ms)
+ GET /en 200 in 50ms (next.js: 15ms, proxy.ts: 1.5ms, application-code: 34ms)
+ GET /en 200 in 54ms (next.js: 2ms, proxy.ts: 1.4ms, application-code: 50ms)
+ GET /en 200 in 33ms (next.js: 9ms, proxy.ts: 3ms, application-code: 21ms)
+ GET /en/no/such/deep/page 404 in 28ms (next.js: 4ms, proxy.ts: 1.5ms, application-code: 23ms)
+ GET /en/no/such/deep/page 404 in 24ms (next.js: 2ms, proxy.ts: 1.5ms, application-code: 21ms)
+ GET /en 200 in 18ms (next.js: 3ms, proxy.ts: 1.0ms, application-code: 15ms)
+ GET /en/works/missing-work 404 in 26ms (next.js: 3ms, proxy.ts: 1.1ms, application-code: 22ms)
+ GET /en/works/missing-work 404 in 24ms (next.js: 2ms, proxy.ts: 1.2ms, application-code: 21ms)
+ GET /en/articles/missing-article 404 in 460ms (next.js: 404ms, proxy.ts: 1.3ms, application-code: 54ms)
+ GET /en/articles/missing-article 404 in 582ms (next.js: 526ms, proxy.ts: 1.6ms, application-code: 55ms)
+ GET /en/articles/missing-article 404 in 53ms (next.js: 13ms, proxy.ts: 1.4ms, application-code: 38ms)
+ GET /en/articles/missing-article 404 in 58ms (next.js: 6ms, proxy.ts: 2.0ms, application-code: 50ms)
+ GET /en/articles/missing-article 404 in 59ms (next.js: 9ms, proxy.ts: 2ms, application-code: 48ms)
+ GET /en 200 in 78ms (next.js: 7ms, proxy.ts: 2ms, application-code: 69ms)
+ GET /en 200 in 75ms (next.js: 23ms, proxy.ts: 1.4ms, application-code: 50ms)
+ GET /en 200 in 55ms (next.js: 10ms, proxy.ts: 19ms, application-code: 26ms)
+ GET /fr/missing 404 in 24ms (next.js: 2ms, application-code: 22ms)
+ GET /fr/missing 404 in 26ms (next.js: 0.4ms, application-code: 26ms)
+ GET /fr/missing 404 in 18ms (next.js: 0.3ms, application-code: 18ms)
+ GET /fr/missing 404 in 34ms (next.js: 0.4ms, application-code: 34ms)
+ GET /en/articles/missing-article 404 in 42ms (next.js: 12ms, proxy.ts: 1.5ms, application-code: 28ms)
+ GET /fr/missing 404 in 30ms (next.js: 1.4ms, application-code: 28ms)
+ GET /en/articles/missing-article 404 in 49ms (next.js: 4ms, proxy.ts: 1.8ms, application-code: 44ms)
+ GET /en 200 in 58ms (next.js: 8ms, proxy.ts: 3ms, application-code: 47ms)
+ GET /missing 404 in 32ms (next.js: 1.0ms, application-code: 31ms)
+ GET /missing 404 in 23ms (next.js: 0.5ms, application-code: 23ms)
+ GET /missing 404 in 22ms (next.js: 0.4ms, application-code: 22ms)
+ GET /en 200 in 84ms (next.js: 4ms, proxy.ts: 0.9ms, application-code: 79ms)
+ GET /en 200 in 55ms (next.js: 14ms, proxy.ts: 3ms, application-code: 37ms)
+ GET /en 200 in 22ms (next.js: 3ms, proxy.ts: 1.1ms, application-code: 18ms)
+ GET /fr/missing 404 in 25ms (next.js: 2ms, application-code: 23ms)
+ GET /missing 404 in 51ms (next.js: 0.8ms, application-code: 51ms)
+ GET /fr/missing 404 in 26ms (next.js: 0.3ms, application-code: 26ms)
+ GET /missing 404 in 28ms (next.js: 0.3ms, application-code: 28ms)
+ GET /en 200 in 46ms (next.js: 2.0ms, proxy.ts: 1.2ms, application-code: 43ms)
+ GET /en 200 in 24ms (next.js: 3ms, proxy.ts: 1.4ms, application-code: 20ms)
+ GET /missing 404 in 22ms (next.js: 1.6ms, application-code: 21ms)
+ GET /missing 404 in 21ms (next.js: 0.4ms, application-code: 20ms)
+ GET /zh/preview/home 404 in 599ms (next.js: 552ms, proxy.ts: 0.9ms, application-code: 46ms)
+ GET /zh/preview/home 404 in 118ms (next.js: 68ms, proxy.ts: 3ms, application-code: 47ms)
+ GET /zh/preview/home 404 in 47ms (next.js: 3ms, proxy.ts: 1.3ms, application-code: 42ms)
+ GET /zh/preview/home 404 in 48ms (next.js: 17ms, proxy.ts: 0.7ms, application-code: 30ms)
+ GET /zh/preview/home 404 in 35ms (next.js: 3ms, proxy.ts: 1.3ms, application-code: 31ms)
+ GET /en 200 in 26ms (next.js: 2ms, proxy.ts: 1.3ms, application-code: 22ms)
+ GET /en 200 in 50ms (next.js: 3ms, proxy.ts: 1.8ms, application-code: 45ms)
+ GET /en 200 in 27ms (next.js: 4ms, proxy.ts: 2ms, application-code: 21ms)
+ GET /zh/preview/home 404 in 36ms (next.js: 2ms, proxy.ts: 1.7ms, application-code: 32ms)
+ GET /zh/preview/home 404 in 23ms (next.js: 2ms, proxy.ts: 1.2ms, application-code: 19ms)
+ GET /en 200 in 21ms (next.js: 3ms, proxy.ts: 1.2ms, application-code: 17ms)
+ GET /zh/preview/artworks/1 404 in 600ms (next.js: 530ms, proxy.ts: 1.4ms, application-code: 69ms)
+ GET /zh/preview/artworks/1 404 in 485ms (next.js: 415ms, proxy.ts: 1.1ms, application-code: 69ms)
+ GET /zh/preview/artworks/1 404 in 111ms (next.js: 41ms, proxy.ts: 1.1ms, application-code: 69ms)
+ GET /zh/preview/artworks/1 404 in 80ms (next.js: 6ms, proxy.ts: 1.8ms, application-code: 73ms)
+ GET /zh/preview/artworks/1 404 in 83ms (next.js: 18ms, proxy.ts: 1.4ms, application-code: 64ms)
+ GET /zh/preview/artworks/1 404 in 83ms (next.js: 41ms, proxy.ts: 0.9ms, application-code: 41ms)
+ GET /zh/preview/artworks/1 404 in 47ms (next.js: 6ms, proxy.ts: 3ms, application-code: 39ms)
+ GET /en 200 in 74ms (next.js: 6ms, proxy.ts: 2ms, application-code: 66ms)
+ GET /en 200 in 42ms (next.js: 6ms, proxy.ts: 3ms, application-code: 33ms)
+ GET /en 200 in 34ms (next.js: 3ms, proxy.ts: 3ms, application-code: 28ms)
+ GET /zh/preview/not-a-collection/1 404 in 39ms (next.js: 3ms, proxy.ts: 1.2ms, application-code: 35ms)
+ GET /zh/preview/not-a-collection/1 404 in 48ms (next.js: 5ms, proxy.ts: 1.9ms, application-code: 41ms)
+ GET /zh/preview/not-a-collection/1 404 in 60ms (next.js: 6ms, proxy.ts: 8ms, application-code: 46ms)
+ GET /zh/preview/not-a-collection/1 404 in 50ms (next.js: 12ms, proxy.ts: 15ms, application-code: 23ms)
+ GET /zh/preview/not-a-collection/1 404 in 43ms (next.js: 7ms, proxy.ts: 2ms, application-code: 34ms)
+ GET /zh/preview/not-a-collection/1 404 in 55ms (next.js: 3ms, proxy.ts: 1.0ms, application-code: 51ms)
+ GET /zh/preview/not-a-collection/1 404 in 63ms (next.js: 3ms, proxy.ts: 1.4ms, application-code: 59ms)
+ GET /zh/no-such-page 404 in 81ms (next.js: 23ms, proxy.ts: 13ms, application-code: 45ms)
+ GET /en 200 in 106ms (next.js: 15ms, proxy.ts: 3ms, application-code: 88ms)
+ GET /en 200 in 98ms (next.js: 36ms, proxy.ts: 3ms, application-code: 59ms)
+ GET /zh/preview 404 in 38ms (next.js: 4ms, proxy.ts: 1.2ms, application-code: 33ms)
+ GET /zh/preview 404 in 26ms (next.js: 2ms, proxy.ts: 1.4ms, application-code: 22ms)
+ GET /zh/preview 404 in 32ms (next.js: 2ms, proxy.ts: 1.2ms, application-code: 28ms)
+ GET /zh/preview 404 in 39ms (next.js: 6ms, proxy.ts: 3ms, application-code: 31ms)
+ GET /en 200 in 71ms (next.js: 4ms, proxy.ts: 1.3ms, application-code: 66ms)
+ GET /zh/preview 404 in 31ms (next.js: 2ms, proxy.ts: 1.6ms, application-code: 27ms)
+ GET /en 200 in 67ms (next.js: 7ms, proxy.ts: 6ms, application-code: 54ms)
+ GET /en 200 in 60ms (next.js: 31ms, proxy.ts: 2ms, application-code: 26ms)
+ GET /zh/preview 404 in 40ms (next.js: 5ms, proxy.ts: 1.5ms, application-code: 34ms)
+ GET /zh/preview 404 in 30ms (next.js: 1.6ms, proxy.ts: 1.3ms, application-code: 27ms)
+ GET /zh/missing 404 in 31ms (next.js: 3ms, proxy.ts: 1.2ms, application-code: 27ms)
+ GET /zh/missing 404 in 38ms (next.js: 4ms, proxy.ts: 1.6ms, application-code: 32ms)
+ GET /zh/missing 404 in 40ms (next.js: 6ms, proxy.ts: 1.9ms, application-code: 33ms)
+ GET /zh/missing 404 in 31ms (next.js: 4ms, proxy.ts: 1.6ms, application-code: 26ms)
+ GET /zh/missing 404 in 36ms (next.js: 3ms, proxy.ts: 1.7ms, application-code: 32ms)
+ GET /en 200 in 78ms (next.js: 5ms, proxy.ts: 2ms, application-code: 72ms)
+ GET /en 200 in 51ms (next.js: 7ms, proxy.ts: 1.6ms, application-code: 42ms)
+ GET /en 200 in 45ms (next.js: 4ms, proxy.ts: 1.7ms, application-code: 40ms)
+ GET /zh/missing 404 in 31ms (next.js: 4ms, proxy.ts: 1.5ms, application-code: 25ms)
+ GET /zh/missing 404 in 28ms (next.js: 2ms, proxy.ts: 1.7ms, application-code: 24ms)
+ GET /en 200 in 25ms (next.js: 4ms, proxy.ts: 1.5ms, application-code: 20ms)
+ GET /zh 200 in 50ms (next.js: 11ms, proxy.ts: 2ms, application-code: 37ms)
+[?25h
+ ELIFECYCLE  Command failed with exit code 143.

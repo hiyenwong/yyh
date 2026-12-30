@@ -1,3 +1,5 @@
+import { cache } from 'react'
+import { notFoundMetadata } from '../../../../../../lib/content/metadata'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
@@ -7,26 +9,34 @@ import { assertLocale } from '../../../../../../i18n/locale'
 import { isPreviewCollection, previewScope, verifyPreview } from '../../../../../../lib/content/preview'
 import { getPayloadClient } from '../../../../../../lib/payload/server'
 
-export const metadata = { title: 'Draft preview', robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
 
-export default async function DraftPreview({ params, searchParams }: {
-  params: Promise<{ locale: string; collection: string; id: string }>
-  searchParams: Promise<{ token?: string | string[] }>
-}) {
-  const { locale: rawLocale, collection, id: rawId } = await params
+const loadPreview = cache(async (rawLocale: string, collection: string, rawId: string, token: string | string[] | undefined) => {
   const locale = assertLocale(rawLocale)
-  const { token } = await searchParams
   const id = Number(rawId)
   const secret = process.env.PREVIEW_SECRET
   if (!secret || typeof token !== 'string' || !isPreviewCollection(collection) || !/^\d+$/.test(rawId) || !Number.isSafeInteger(id)) {
-    notFound()
+    return null
   }
   const cms = await getPayloadClient()
   const { user } = await cms.auth({ headers: await headers() })
-  if (!user || !verifyPreview(secret, previewScope(locale, collection, id, user.id), token)) notFound()
+  if (!user || !verifyPreview(secret, previewScope(locale, collection, id, user.id), token)) return null
   const doc = await cms.findByID({ collection, id, locale, fallbackLocale: false, depth: 1, draft: true, overrideAccess: false, user, disableErrors: true })
-  if (!doc) notFound()
+  if (!doc) return null
+  return { locale, cms, doc }
+})
+
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ locale: string; collection: string; id: string }>; searchParams: Promise<{ token?: string | string[] }> }) {
+  const preview = await loadPreview((await params).locale, (await params).collection, (await params).id, (await searchParams).token)
+  return preview
+    ? { title: 'Draft preview', robots: { index: false, follow: false } }
+    : notFoundMetadata(assertLocale((await params).locale))
+}
+
+export default async function DraftPreview({ params, searchParams }: { params: Promise<{ locale: string; collection: string; id: string }>; searchParams: Promise<{ token?: string | string[] }> }) {
+  const preview = await loadPreview((await params).locale, (await params).collection, (await params).id, (await searchParams).token)
+  if (!preview) notFound()
+  const { locale, cms, doc } = preview
   const media = 'images' in doc ? doc.images?.[0]
     : 'poster' in doc ? doc.poster : 'cover' in doc ? doc.cover : 'image' in doc ? doc.image : null
   return <article className={`${styles.contentSection} ${styles.reading}`}>
