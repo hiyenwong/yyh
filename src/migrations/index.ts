@@ -12,6 +12,7 @@ import * as migration_20261224_084632_hiy40_feedback_fields from './20261224_084
 import * as migration_20261226_162208_media_rights_optional from './20261226_162208_media_rights_optional';
 import * as exhibitionPreface from './20261230_002700_exhibition_preface'
 import * as migration_20261229_164029_editor_content_assignments from './20261229_164029_editor_content_assignments';
+import * as migration_20261230_075415_hiy81_autosave_sandbox from './20261230_075415_hiy81_autosave_sandbox';
 
 export const migrations = [
   {
@@ -77,7 +78,12 @@ export const migrations = [
   {
     up: migration_20261229_164029_editor_content_assignments.up,
     down: migration_20261229_164029_editor_content_assignments.down,
-    name: '20261229_164029_editor_content_assignments'
+    name: '20261229_164029_editor_content_assignments',
   },
   { name: '20261230_002700_exhibition_preface', up: exhibitionPreface.up, down: exhibitionPreface.down },
+  {
+    up: migration_20261230_075415_hiy81_autosave_sandbox.up,
+    down: migration_20261230_075415_hiy81_autosave_sandbox.down,
+    name: '20261230_075415_hiy81_autosave_sandbox',
+  },
 ];

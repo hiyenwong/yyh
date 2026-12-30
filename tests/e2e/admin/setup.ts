@@ -19,6 +19,15 @@ export default async function setup() {
         await cms.create({ collection: 'users', data })
       }
     }
+    // The autosave sandbox collection is visible only to this account, so dashboard and
+    // navigation assertions for the admin/editor accounts stay untouched.
+    await cms.create({
+      collection: 'users',
+      data: { email: 'sandbox-editor@example.test', password: process.env.E2E_EDITOR_PASSWORD, role: 'editor' },
+    }).catch(async () => {
+      const existing = await cms.find({ collection: 'users', where: { email: { equals: 'sandbox-editor@example.test' } }, limit: 1 })
+      if (existing.docs[0]) await cms.update({ collection: 'users', id: existing.docs[0].id, data: { password: process.env.E2E_EDITOR_PASSWORD } })
+    })
   } finally {
     await cms.destroy()
   }
