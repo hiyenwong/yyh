@@ -76,11 +76,11 @@
 .filterHeading a:hover, .clearFilter:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .18em; }
 .filterLine { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(.32rem, .52vw, .625rem); }
 .filterLine + .filterLine { margin-top: clamp(.35rem, .52vw, .625rem); }
-.catalogueFilter .filterChip { position: relative; display: inline-flex; align-items: center; justify-content: center; margin: 0; min-height: clamp(1.75rem, 2.08vw, 2.5rem); padding: 0 clamp(.42rem, .52vw, .625rem); background: transparent; color: var(--ink); border: 1px solid #bbbbbb; border-radius: clamp(.35rem, .52vw, .625rem); font: inherit; line-height: 1.2; cursor: pointer; white-space: nowrap; }
+.catalogueFilter .filterChip { position: relative; display: inline-flex; align-items: center; justify-content: center; margin: 0; min-height: clamp(1.75rem, 2.08vw, 2.5rem); padding: 0 clamp(.42rem, .52vw, .625rem); background: transparent; color: var(--ink); border: 1px solid #bbbbbb; border-radius: clamp(.35rem, .52vw, .625rem); font: inherit; line-height: 1.2; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .catalogueFilter .filterChip:hover { border-color: #606060; }
 .catalogueFilter .filterChip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .catalogueFilter .filterChip:has(:checked),
-.catalogueFilter .filterChip[aria-pressed="true"] { background: #111111; color: #ffffff; border-color: #111111; }
+.catalogueFilter .filterChip[aria-current="true"] { background: #111111; color: #ffffff; border-color: #111111; }
 .catalogueFilter .filterChip:has(:focus-visible),
 .catalogueFilter .filterChip:focus-visible,
 .yearsSelect:focus-visible,
@@ -137,10 +137,20 @@
 }
 
 .history { display: grid; grid-template-columns: minmax(5.4rem, 10%) minmax(0, 1fr); }
-.historyFilters { grid-column: 1 / -1; padding: .45rem .7rem; border-radius: .85rem; background: var(--surface); margin-block: .5rem; font: .88rem Georgia, serif; }
-.decades { display: flex; flex-wrap: wrap; gap: .26rem; margin-top: .35rem; }
-.decades a { border: 1px solid #d0d0cc; padding: .15rem .35rem; border-radius: .3rem; text-decoration: none; white-space: nowrap; }
+.historyFilters { grid-column: 1 / -1; min-width: 0; padding: 10px 20px 15px; border-radius: 20px; background: #ebebeb; margin-block: .5rem; font: 18px/24px Georgia, "Songti SC", serif; }
+.historyFilters .filterHeading { min-height: 42px; margin-bottom: 7px; }
+.historyFilters .filterHeading > span { line-height: 42px; }
+.historyFilters .filterHeading a { display: inline-flex; gap: 5px; margin-top: 4px; line-height: 18px; }
+.historyFilters .filterHeading a > :last-child { width: 18px; }
+:global(html[lang="en"]) .historyFilters .filterHeading a > :first-child { width: 88px; }
+.decades { display: flex; flex-wrap: wrap; gap: 10px; }
+.decades a { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; border: 1px solid #bbbbbb; padding: 7px 9px; border-radius: 10px; text-decoration: none; white-space: nowrap; }
 .decades a[aria-current] { background: var(--ink); color: white; }
+@media (min-width: 1920px) {
+  :global(html[lang="en"]) .decades a { width: 68px; }
+  :global(html[lang="en"]) .decades a:first-child { width: 121px; }
+  :global(html[lang="en"]) .decades a:last-child { width: 135px; }
+}
 .historySidebar { padding: .55rem .45rem 0 0; border-right: 1px solid var(--line); }
 .historyToggle { display: block; font-size: clamp(.7rem, 1vw, 1rem); font-weight: 700; text-decoration: none; padding: .12rem 0 .55rem; overflow-wrap: anywhere; }
 .historyToggle span { display: block; margin-top: .25rem; width: min(100%, 6.2vw); min-width: 2rem; height: clamp(.85rem, 2.6vw, 2.4rem); border-radius: 99px; background: var(--surface); padding: .24rem; }
@@ -170,8 +180,8 @@
 .detailSheet[data-entry-type="exhibition"] .detailImages > :first-child { grid-column: 1 / -1; }
 .detailImages button { display: block; padding: 0; background: none; border: 0; cursor: zoom-in; }
 .detailImages img { display: block; width: 100%; height: auto; }
-@media (min-width: 1050px) {
-  .historyFilters { position: absolute; top: clamp(1rem, 3.125vw, 4rem); right: 3.125vw; width: 46.375vw; margin: 0; z-index: 6; }
+@media (min-width: 1920px) {
+  .historyFilters { position: absolute; top: clamp(1rem, 2.291667vw, 2.75rem); right: 3.125vw; width: 46.375vw; margin: 0; z-index: 6; }
 }
 @media (max-width: 760px) {
   .historyRows .timelineGroup article { width: 100%; }
@@ -254,7 +264,6 @@
 .timelineGroup > .yearMore { display: block; text-align: right; margin-top: .35rem; }
 .historyRows [data-timeline-type=artwork] .grid { grid-template-columns: repeat(3,minmax(0,1fr)); max-width: 57vw; }
 .historyRows [data-timeline-type=artwork] .cardText, .detailSection .artCard .cardText { font-size: clamp(.7rem,.83vw,.9rem); line-height: 1.25; padding: .6rem .5rem; }
-@media (min-width: 1050px) { .historyFilters { height: var(--site-header-height, auto); box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; } }
 @media (max-width:760px) { .historyRows [data-timeline-type=artwork] .grid { max-width: none; grid-template-columns: repeat(2,minmax(0,1fr)); } }
 
 .eightLines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }

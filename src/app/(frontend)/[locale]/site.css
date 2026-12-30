@@ -28,6 +28,7 @@ a { color: inherit; }
   .archive:has([data-archive-page="works"]) > .site-footer { padding-bottom: 6.75rem; }
 }
 @media (min-width: 1050px) {
-  .archive:has([data-archive-page="works"]) { padding-top: 0; }
-  .archive:has([data-archive-page="works"]) > header { padding-top: clamp(1.2rem, 2.66vw, 3.19rem); padding-bottom: 0; width: max-content; background: transparent; z-index: 7; }
+  .archive { padding-top: 0; }
+  .archive > header { padding-top: clamp(1.2rem, 2.66vw, 3.19rem); }
+  .archive:has([data-archive-page="works"]) > header { padding-bottom: 0; width: max-content; background: transparent; z-index: 7; }
 }

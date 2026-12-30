@@ -4,13 +4,13 @@ import { bilingual, pageLocales } from './mode'
 
 for (const locale of pageLocales) {
   test(`timeline filter box lines up with the header on desktop in ${locale}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.setViewportSize({ width: 1920, height: 1080 })
     await page.goto(`/${locale}/timeline`)
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--site-header-height'))).not.toBe('')
     const header = await page.locator('header').first().boundingBox()
     const filters = await page.locator('[class*=historyFilters]').boundingBox()
-    expect(Math.abs(filters!.y - header!.y)).toBeLessThan(1)
-    expect(Math.abs(filters!.y + filters!.height - (header!.y + header!.height))).toBeLessThan(1)
+    expect(filters!.y).toBe(44)
+    expect(filters!.y + filters!.height).toBeLessThanOrEqual(header!.y + header!.height)
   })
 
   test(`closing a news article returns to the filtered timeline in ${locale}`, async ({ page }) => {

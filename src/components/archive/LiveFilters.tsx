@@ -274,14 +274,18 @@ export function WorksCatalogueShell({
           </div>
 
           <div className={styles.filterLine} role="group" aria-label={zh ? '题材与年代筛选' : 'Genre and year filters'}>
-            <button
-              type="button"
+            <Link
+              href={clearHref}
               className={styles.filterChip}
-              aria-pressed={allActive}
-              onClick={clearFilters}
+              aria-current={allActive ? 'true' : undefined}
+              onClick={(event) => {
+                if (!isPlainLeftClick(event)) return
+                event.preventDefault()
+                clearFilters()
+              }}
             >
               {zh ? '全部' : 'All'}
-            </button>
+            </Link>
 
             {genres.map(({ slug, name }) => (
               <label key={slug} className={styles.filterChip}>
