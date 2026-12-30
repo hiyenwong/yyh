@@ -7,7 +7,13 @@ import { sameOriginCookieStrategy } from '../lib/payload/same-origin-cookie'
 export const Users: CollectionConfig = {
   slug: 'users',
   labels: { singular: adminLabel('User', '用户'), plural: adminLabel('Users', '用户') },
-  admin: { useAsTitle: 'email' },
+  admin: {
+    useAsTitle: 'email',
+    components: {
+      // The default button wipes edits made while the save flies (HIY-81); this one merges like autosave.
+      edit: { SaveButton: '/components/admin/SaveKeepingChanges#SaveKeepingChanges' },
+    },
+  },
   auth: {
     maxLoginAttempts: 5,
     lockTime: 900_000,

@@ -39,6 +39,8 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
     admin: {
       useAsTitle: 'title', ...(isPaired && { listSearchableFields: ['title', 'title.en'] }), preview: previewLink(slug), defaultColumns: isPaired && defaultColumns ? withPairColumns(defaultColumns) : defaultColumns,
       components: { beforeList: ['/components/admin/ListLanguage#ListLanguage'], edit: {
+        // The default button wipes rich-text edits made while the save flies (HIY-81); this one merges like autosave.
+        SaveDraftButton: '/components/admin/SaveDraftKeepingChanges#SaveDraftKeepingChanges',
         beforeDocumentControls: ['/components/admin/LanguageStatus#LanguageStatus', ...(isPaired ? ['/components/admin/LanguagePair#LanguagePair'] : [])],
         ...(isPaired ? { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish' } : {}),
         PreviewButton: isPaired ? '/components/admin/PreviewLanguages#PreviewLanguages' : undefined,

@@ -30,6 +30,7 @@ import { LanguageStatus as LanguageStatus_234836b959a568034b2ec69a3233677f } fro
 import { LanguagePair as LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa } from '../../../components/admin/LanguagePair'
 import { PreviewLanguages as PreviewLanguages_e2973c45744b94cddc9908b8ca07e269 } from '../../../components/admin/PreviewLanguages'
 import { PublishPair as PublishPair_532658f424548410ffe3d030187dffaf } from '../../../components/admin/PublishPair'
+import { SaveDraftKeepingChanges as SaveDraftKeepingChanges_2d36034dba2dffe6a0ec88fa6a660612 } from '../../../components/admin/SaveDraftKeepingChanges'
 import { NoUnpublish as NoUnpublish_2cd51b07477114a79a4ba4c35a501f68 } from '../../../components/admin/NoUnpublish'
 import { SavedAtOnce as SavedAtOnce_e514af464b47c0c187f46e6080fca99f } from '../../../components/admin/SavedAtOnce'
 import { SaveAtOnce as SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822 } from '../../../components/admin/SaveAtOnce'
@@ -38,6 +39,7 @@ import { ExhibitionStatusCell as ExhibitionStatusCell_07f513c68167caf320c51b8dc6
 import { RetiredImage as RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819 } from '../../../components/admin/RetiredImage'
 import { PublishMenu as PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505 } from '../../../components/admin/PublishMenu'
 import { RevertToPublished as RevertToPublished_63cb1cc18249b09dfec7971044c30024 } from '../../../components/admin/RevertToPublished'
+import { SaveKeepingChanges as SaveKeepingChanges_1c404ef9ad490d44450a1ab8d73f555c } from '../../../components/admin/SaveKeepingChanges'
 import { HomeSection as HomeSection_5c066b59bcbcb7b4b53837c8a3842195 } from '../../../components/admin/HomeSection'
 import { HomeSelection as HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2 } from '../../../components/admin/HomeSelection'
 import { NarrowPreview as NarrowPreview_47bbcefae4dd71ff8a44104c091c4286 } from '../../../components/admin/NarrowPreview'
@@ -81,6 +83,7 @@ export const importMap = {
   "/components/admin/LanguagePair#LanguagePair": LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa,
   "/components/admin/PreviewLanguages#PreviewLanguages": PreviewLanguages_e2973c45744b94cddc9908b8ca07e269,
   "/components/admin/PublishPair#PublishPair": PublishPair_532658f424548410ffe3d030187dffaf,
+  "/components/admin/SaveDraftKeepingChanges#SaveDraftKeepingChanges": SaveDraftKeepingChanges_2d36034dba2dffe6a0ec88fa6a660612,
   "/components/admin/NoUnpublish#NoUnpublish": NoUnpublish_2cd51b07477114a79a4ba4c35a501f68,
   "/components/admin/SavedAtOnce#SavedAtOnce": SavedAtOnce_e514af464b47c0c187f46e6080fca99f,
   "/components/admin/SaveAtOnce#SaveAtOnce": SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822,
@@ -89,6 +92,7 @@ export const importMap = {
   "/components/admin/RetiredImage#RetiredImage": RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819,
   "/components/admin/PublishMenu#PublishMenu": PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505,
   "/components/admin/RevertToPublished#RevertToPublished": RevertToPublished_63cb1cc18249b09dfec7971044c30024,
+  "/components/admin/SaveKeepingChanges#SaveKeepingChanges": SaveKeepingChanges_1c404ef9ad490d44450a1ab8d73f555c,
   "/components/admin/HomeSection#HomeSection": HomeSection_5c066b59bcbcb7b4b53837c8a3842195,
   "/components/admin/HomeSelection#HomeSelection": HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2,
   "/components/admin/NarrowPreview#NarrowPreview": NarrowPreview_47bbcefae4dd71ff8a44104c091c4286,
