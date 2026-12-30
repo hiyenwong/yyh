@@ -1,4 +1,4 @@
-import { pageMetadata, typeLabel } from '../../../../lib/content/metadata'
+import { formAction, pageMetadata, typeLabel } from '../../../../lib/content/metadata'
 import Link from 'next/link'
 import { ArchiveCard } from '../../../../components/archive/ArchiveCard'
 import styles from '../../../../components/archive/archive.module.css'
@@ -29,7 +29,7 @@ export default async function SearchPage({ params, searchParams }: {
     : { biography: 'Biography', artwork: 'Works', exhibition: 'Exhibitions', article: 'Articles', publication: 'Publications' }
   return <section className={styles.contentSection}>
     <div className={styles.sectionHeader}><h1>{zh ? '搜索' : 'Search'}</h1></div>
-    <form action={route} role="search" className={styles.search}>
+    <form action={formAction(route)} role="search" className={styles.search}>
       <label htmlFor="archive-query">{zh ? '搜索档案' : 'Search the archive'}</label>
       <div><input id="archive-query" name="q" type="search" minLength={2} maxLength={80} defaultValue={query} required />
         <button type="submit">{zh ? '搜索' : 'Search'}</button></div>

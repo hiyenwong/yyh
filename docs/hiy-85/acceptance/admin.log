@@ -1,0 +1,87 @@
+[WebServer] (node:56207) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:56227) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:56245) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58143) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] ⨯ Error: Failed query: select "id", "role", "updated_at", "created_at", "email", "reset_password_token", "reset_password_expiration", "salt", "hash", "reset_password_requested_at", "login_attempts", "lock_until", (select coalesce(json_group_array(json_array("_order", "id", "created_at", "expires_at")), json_array()) as "data" from (select * from "users_sessions" "users_sessions" where "users_sessions"."_parent_id" = "users"."id" order by "users_sessions"."_order" asc) "users_sessions") as "sessions" from "users" "users" order by "users"."created_at" desc limit ?
+[WebServer] params: 1
+[WebServer]     at ignore-listed frames {
+[WebServer]   query: 'select "id", "role", "updated_at", "created_at", "email", "reset_password_token", "reset_password_expiration", "salt", "hash", "reset_password_requested_at", "login_attempts", "lock_until", (select coalesce(json_group_array(json_array("_order", "id", "created_at", "expires_at")), json_array()) as "data" from (select * from "users_sessions" "users_sessions" where "users_sessions"."_parent_id" = "users"."id" order by "users_sessions"."_order" asc) "users_sessions") as "sessions" from "users" "users" order by "users"."created_at" desc limit ?',
+[WebServer]   params: [ 1 ],
+[WebServer]   digest: '2313004491',
+[WebServer]   [cause]: Error [LibsqlError]: SQLITE_ERROR: no such table: users
+[WebServer]       at ignore-listed frames {
+[WebServer]     code: 'SQLITE_ERROR',
+[WebServer]     rawCode: 1,
+[WebServer]     [cause]: SqliteError: no such table: users
+[WebServer]         at ignore-listed frames {
+[WebServer]       code: 'SQLITE_ERROR',
+[WebServer]       rawCode: 1
+[WebServer]     }
+[WebServer]   }
+[WebServer] }
+[16:21:28] [33mWARN[39m: [36mNo email adapter provided. Email will be written to console. More info at https://payloadcms.com/docs/email/overview.[39m
+[16:21:28] [32mINFO[39m: [36mReading migration files from /Users/hiyenwong/orca/workspaces/yyh/booby/src/migrations[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261208_163358_initial[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261208_163358_initial (12ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261208_163654_media_taxonomy[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261208_163654_media_taxonomy (2ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261208_163945_artworks[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261208_163945_artworks (4ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261208_164102_editorial[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261208_164102_editorial (17ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261209_000034_connect_archive_design[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261209_000034_connect_archive_design (2ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261209_122801_curate_home_page[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261209_122801_curate_home_page (1ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261222_083545_quotes_and_home_drafts[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261222_083545_quotes_and_home_drafts (9ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261222_095534_home_sections[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261222_095534_home_sections (7ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261222_105424_artwork_languages[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261222_105424_artwork_languages (9ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261222_150846_editorial_languages[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261222_150846_editorial_languages (33ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261224_084632_hiy40_feedback_fields[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261224_084632_hiy40_feedback_fields (5ms)[39m
+[16:21:28] [32mINFO[39m: [36mMigrating: 20261226_162208_media_rights_optional[39m
+[16:21:28] [32mINFO[39m: [36mMigrated:  20261226_162208_media_rights_optional (10ms)[39m
+
+Running 3 tests using 1 worker
+
+(node:58200) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58453) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58701) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58702) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58718) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58719) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58733) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58737) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/e2e/admin/editing.spec.ts:4:1 › creates a text draft in the admin form and finds it in the collection list (4.1s)
+[WebServer] (node:58749) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58768) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58777) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 tests/e2e/admin/editing.spec.ts:35:1 › keeps a title changed in the admin form when it is published straight away (1.8s)
+[WebServer] (node:58779) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58783) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:58789) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 tests/e2e/admin/preview.spec.ts:4:1 › only the signed-in editor can open a signed draft preview (1.2s)
+
+  3 passed (27.1s)

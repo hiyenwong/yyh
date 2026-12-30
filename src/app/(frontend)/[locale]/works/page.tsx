@@ -1,4 +1,4 @@
-import { pageMetadata, siteBasePath, typeLabel } from '../../../../lib/content/metadata'
+import { formAction, pageMetadata, typeLabel } from '../../../../lib/content/metadata'
 import { WorksCatalogueShell } from '../../../../components/archive/LiveFilters'
 import { RestoreWorksScroll } from '../../../../components/archive/WorksScroll'
 import { ArchiveCard } from '../../../../components/archive/ArchiveCard'
@@ -73,7 +73,7 @@ export default async function Works({ params, searchParams }: {
       <h1 className="sr-only">{zh ? '作品' : 'Works'}</h1>
       <WorksCatalogueShell
         action={route}
-        formAction={`${siteBasePath()}${route}`}
+        formAction={formAction(route)}
         zh={zh}
         initial={{
           genre: selectedGenres,

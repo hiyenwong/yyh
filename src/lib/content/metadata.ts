@@ -7,9 +7,16 @@ export function siteOrigin(): string {
   return new URL(process.env.SITE_URL ?? 'http://localhost:3000').origin
 }
 
+/** Same precedence as next.config.ts and scripts/deploy.sh: BASE_PATH overrides the SITE_URL pathname. */
 export function siteBasePath(): string {
+  if (process.env.BASE_PATH !== undefined) return process.env.BASE_PATH
   const { pathname } = new URL(process.env.SITE_URL ?? 'http://localhost:3000')
   return pathname === '/' ? '' : pathname.replace(/\/+$/, '')
+}
+
+/** Native form actions bypass the router, so they need the base path spelled out. */
+export function formAction(route: string): string {
+  return `${siteBasePath()}${route}`
 }
 
 /** Title for pages that do not exist; every document needs a non-empty title. */

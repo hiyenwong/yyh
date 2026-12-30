@@ -1,0 +1,22 @@
+{
+  "id": "b8c0ba24-d97d-4ab0-9b97-4147d6c2fe9c",
+  "ok": true,
+  "result": {
+    "filled": "@e51",
+    "effects": {
+      "settled": true,
+      "page": {
+        "lines": [
+          "        - searchbox \"Search the archive\" [ref=e51]: Yu & circle + 中文",
+          "          - StaticText \"Yu & circle + 中文\""
+        ],
+        "removedLines": 1,
+        "full": false,
+        "truncated": false
+      }
+    }
+  },
+  "_meta": {
+    "runtimeId": "764d5fd0-547c-4557-a6e0-3fda2e4ea089"
+  }
+}

@@ -1,0 +1,13 @@
+
+> yyh@1.1.2 test:unit /Users/hiyenwong/orca/workspaces/yyh/booby
+> vitest run --config vitest.unit.config.ts
+
+
+ RUN  v5.1.2 /Users/hiyenwong/orca/workspaces/yyh/booby
+
+
+ Test Files  25 passed (25)
+      Tests  134 passed | 2 skipped (136)
+   Start at  16:18:32
+   Duration  3.27s (tests 61%, transform 24%, import 13%, worker 1%)
+

@@ -1,0 +1,49 @@
+{
+  "id": "1600f8c4-6724-4318-ba81-6dfcc39050e7",
+  "ok": true,
+  "result": {
+    "clicked": "@e52",
+    "effects": {
+      "settled": true,
+      "page": {
+        "lines": [
+          "- generic",
+          "  - link \"Skip to content\" [ref=e54]",
+          "  - banner",
+          "    - link \"YU YOUHAN ARCHIVE\" [ref=e55]",
+          "    - navigation \"Main navigation\" [ref=e56]",
+          "      - link \"works\" [ref=e59]",
+          "      - link \"exhibition\" [ref=e60]",
+          "      - link \"biography\" [ref=e61]",
+          "      - link \"about\" [ref=e62]",
+          "    - link \"Search\" [ref=e57]",
+          "  - main",
+          "    - generic",
+          "      - heading \"Search\" [level=1, ref=e63]",
+          "      - search",
+          "        - LabelText",
+          "          - StaticText \"Search the archive\"",
+          "        - searchbox \"Search the archive\" [ref=e64]: Yu & circle + 中文",
+          "          - StaticText \"Yu & circle + 中文\"",
+          "        - button \"Search\" [ref=e65]",
+          "      - paragraph",
+          "        - StaticText \"No results.\"",
+          "- generic [ref=e58] clickable [onclick]",
+          "  - StaticText \"Drag to move the badge to another corner.\"",
+          "  - StaticText \" To move it with a keyboard, open Preferences and choose Position.\"",
+          "  - button \"Open Next.js Dev Tools\" [expanded=false, ref=e66]",
+          "    - image",
+          "- alert"
+        ],
+        "removedLines": 0,
+        "full": true,
+        "truncated": false
+      },
+      "url": "http://127.0.0.1:3102/yyh/en/search?q=Yu+%26+circle+%2B+%E4%B8%AD%E6%96%87",
+      "title": "Search | Yu Youhan Archive"
+    }
+  },
+  "_meta": {
+    "runtimeId": "764d5fd0-547c-4557-a6e0-3fda2e4ea089"
+  }
+}
