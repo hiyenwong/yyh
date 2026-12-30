@@ -10,3 +10,5 @@ export const workDimensionsColumn = listColumn('dimensions', 'Dimensions', '尺�
 export const exhibitionVenueColumn = listColumn('exhibitionVenue', 'Venue', '举办场所', 'ExhibitionVenueCell')
 export const exhibitionPeriodColumn = listColumn('period', 'Period', '展期', 'ExhibitionPeriodCell')
 export const exhibitionStatusColumn = listColumn('exhibitionStatus', 'Status', '状态', 'ExhibitionStatusCell')
+
+export const exhibitionPublicationColumn = listColumn('publicationStatus', 'Publication Status', '发布状态', 'ExhibitionPublicationCell')

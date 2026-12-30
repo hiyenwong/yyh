@@ -36,6 +36,7 @@ import { SaveAtOnce as SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822 } from '../..
 import { ExhibitionVenueCell as ExhibitionVenueCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { ExhibitionPeriodCell as ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { ExhibitionStatusCell as ExhibitionStatusCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
+import { ExhibitionPublicationCell as ExhibitionPublicationCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { RetiredImage as RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819 } from '../../../components/admin/RetiredImage'
 import { PublishMenu as PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505 } from '../../../components/admin/PublishMenu'
 import { RevertToPublished as RevertToPublished_63cb1cc18249b09dfec7971044c30024 } from '../../../components/admin/RevertToPublished'
@@ -88,6 +89,7 @@ export const importMap = {
   "/components/admin/ListCells#ExhibitionVenueCell": ExhibitionVenueCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/ListCells#ExhibitionPeriodCell": ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/ListCells#ExhibitionStatusCell": ExhibitionStatusCell_07f513c68167caf320c51b8dc6c45309,
+  "/components/admin/ListCells#ExhibitionPublicationCell": ExhibitionPublicationCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/RetiredImage#RetiredImage": RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819,
   "/components/admin/PublishMenu#PublishMenu": PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505,
   "/components/admin/RevertToPublished#RevertToPublished": RevertToPublished_63cb1cc18249b09dfec7971044c30024,
