@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { WorkImage } from '../../../components/archive/WorkImage'
+import { MailIcon, StudioWechatDialog } from '../../../components/home/StudioWechatDialog'
 import type { Locale } from '../../../i18n/locale'
 import { belongsToGroup, exhibitionSlots, homeGenres, homeLimits, literatureSlots, workSlots, type HomeWorkGroup } from '../../../lib/content/home'
 import { entryHref, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from '../../../lib/content/types'
@@ -127,8 +128,33 @@ export function HomeView({ archive, locale }: { archive: Archive; locale: Locale
     </section>}
 
     {archive.studioLogo && <section aria-label={zh ? '工作室' : 'Studio'} data-home-section="studio" className={styles.studio}>
-      <Link href={`/${locale}/about`}><WorkImage image={archive.studioLogo} sizes="(max-width: 760px) 34vw, 14vw" /></Link>
-      {archive.studioEmail ? <a href={`mailto:${archive.studioEmail}`}>{zh ? '联系工作室' : 'Contact the studio'}</a> : <div aria-hidden="true" />}
+      <Link href={`/${locale}/about`} className={styles.studioLogoCard}>
+        <span className={styles.studioLogoFrame}>
+          <WorkImage image={archive.studioLogo} sizes="(max-width: 760px) 34vw, 16vw" />
+        </span>
+      </Link>
+      {(archive.studioEmail || archive.studioWechatId || archive.studioWechatQr) ? (
+        <div className={styles.studioContactCard}>
+          <div className={styles.studioContacts}>
+            {archive.studioEmail && (
+              <a href={`mailto:${archive.studioEmail}`} className={styles.studioContactItem}>
+                <MailIcon />
+                <span>Email</span>
+              </a>
+            )}
+            {(archive.studioWechatId || archive.studioWechatQr) && (
+              <StudioWechatDialog
+                locale={locale}
+                wechatId={archive.studioWechatId}
+                wechatQr={archive.studioWechatQr}
+                triggerClassName={styles.studioContactItem}
+              />
+            )}
+          </div>
+        </div>
+      ) : (
+        <div aria-hidden="true" />
+      )}
     </section>}
   </div>
 }

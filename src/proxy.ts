@@ -51,7 +51,7 @@ export async function proxy(request: NextRequest) {
       })
       return new NextResponse(request.method === 'HEAD' ? null : html, { status: 500, headers: {
         'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-cache, no-store', 'X-Robots-Tag': 'noindex',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       } })
     }
   }

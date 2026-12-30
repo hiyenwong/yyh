@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { bilingual } from './mode'
 
-// HIY-91: while only English is public, nothing a visitor can read, hear or copy from a public page is Chinese.
-// The one lawful exception is the ICP filing number (lang="zh-Hans"); it is let through here and nowhere else.
-const ICP_NUMBER = /沪ICP备2026041489号(?:-\d+)?/g
+// HIY-91 + HIY-106: while only English is public, nothing a visitor can read, hear or copy from a public page is Chinese.
+// The only lawful exceptions are the unified footer copyright entity and dual Chinese filing numbers (marked lang="zh-Hans" inside [data-site-footer]).
+const LAWFUL_FOOTER_CHINESE = /余友涵工作室|沪ICP备2026041489号(?:-\d+)?|沪公网安备 31011702892958号/g
 const HAN = /\p{Script=Han}/u
 test.skip(bilingual, 'single-language group: the bilingual group keeps the Chinese pages')
 
@@ -33,9 +33,13 @@ test('no English public page carries Chinese text, titles, metadata or JSON-LD',
   for (const route of routes) {
     await page.goto(route)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-    const text = (await readable(page)).replace(ICP_NUMBER, '')
+    const text = (await readable(page)).replace(LAWFUL_FOOTER_CHINESE, '')
     expect(HAN.test(text), `${route}: ${text.match(/.{0,20}\p{Script=Han}+.{0,20}/u)?.[0]}`).toBe(false)
-    expect(await page.locator('[lang="zh"], [lang="zh-Hans"], [lang="zh-CN"]').count(), `${route} lang attributes`).toBe(0)
+    expect(
+      await page.locator('[lang="zh"], [lang="zh-Hans"], [lang="zh-CN"]').count(),
+      `${route} total zh lang attributes`,
+    ).toBe(await page.locator('footer[data-site-footer] [lang="zh-Hans"]').count())
+    await expect(page.locator('footer[data-site-footer] [lang="zh-Hans"]')).toHaveCount(3)
   }
 })
 

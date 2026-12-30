@@ -42,6 +42,8 @@ export type Archive = {
   quote?: string
   collections?: string
   studioEmail?: string
+  studioWechatId?: string
+  studioWechatQr?: ArchiveImage
   featured?: string
   homeWorks?: Record<HomeWorkGroup, string[]>
   featuredPortrait?: ArchiveImage

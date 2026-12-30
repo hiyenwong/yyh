@@ -18,7 +18,6 @@ export default async function About({ params }: { params: Promise<{ locale: stri
     <div className={styles.aboutBio}>
       <h1>{archive.aboutTitle ?? (zh ? '余友涵' : 'Yu Youhan')}</h1>
       {archive.biography ? <RichText data={archive.biography} /> : archive.bioText && <p>{archive.bioText}</p>}
-      {archive.studioEmail && <p><a href={`mailto:${archive.studioEmail}`}>{zh ? '联系工作室' : 'Contact the studio'}</a></p>}
     </div>
     {archive.portrait && <div className={styles.portrait}><WorkImage image={archive.portrait} priority sizes="(max-width: 760px) 92vw, 45vw" /></div>}
     {archive.aboutPhotos?.map((image) => <figure className={styles.aboutPhoto} key={image.url}>

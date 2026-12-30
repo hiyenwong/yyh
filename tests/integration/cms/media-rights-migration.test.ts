@@ -38,7 +38,7 @@ async function references() {
 const mediaColumns = async () => Object.fromEntries((await rows(`PRAGMA table_info(media)`)).map((column) => [column.name, column]))
 
 it('makes credit and copyright optional without touching a single reference, and can be undone', async () => {
-  await cms.db.migrate({ migrations: [...migrations.slice(0, position), migrations.find(({ name }) => name.endsWith('exhibition_preface'))!] })
+  await cms.db.migrate({ migrations: migrations.filter((_, index) => index !== position) })
   expect((await mediaColumns()).credit).toMatchObject({ notnull: 1 })
 
   const data = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#765' } }).png().toBuffer()

@@ -1,11 +1,16 @@
 import { expect, it, vi } from 'vitest'
 import { createReadinessGuard } from '../../src/lib/http/readiness'
 import { renderErrorDocument } from '../../src/lib/http/error-document'
+import { GONGAN_RECORD, ICP_RECORD, SITE_COPYRIGHT_ENTITY } from '../../src/lib/site-footer'
 import { bilingual } from './mode'
 import { errorCopy } from '../../src/i18n/error-copy'
 
 const page = { basePath: '', retryPath: '/zh/works', reference: 'abc123' }
 const both = ['en', 'zh'] as const
+const stripLawfulFooter = (html: string) => html
+  .replaceAll(SITE_COPYRIGHT_ENTITY, '')
+  .replaceAll(ICP_RECORD.text, '')
+  .replaceAll(GONGAN_RECORD.text, '')
 
 it('renders a readable bilingual page with the requested language first and no script', () => {
   const html = renderErrorDocument({ ...page, locale: 'zh', languages: both })
@@ -28,6 +33,7 @@ it('keeps the base path on every link and escapes what it prints', () => {
   expect(html).toContain('<html lang="en">')
   expect(html).toContain('href="/yyh/en"')
   expect(html).toContain('href="/yyh/zh"')
+  expect(html).toContain('src="/yyh/beian-badge.png"')
   expect(html).toContain('href="/yyh/en/search?q=&quot;&gt;&lt;b&gt;"')
   expect(html).not.toContain('<b>')
   expect(html).toContain('&lt;x&gt;')
@@ -38,14 +44,16 @@ it('marks the language of each part of the reference line', () => {
   expect(html).toContain('<span lang="en">Reference</span> / <span lang="zh-Hans">参考编号</span>: abc123')
 })
 
-it.runIf(!bilingual)('prints only the public languages by default, with no Chinese anywhere', () => {
+it.runIf(!bilingual)('prints only the public languages by default, allowing only the lawful footer records', () => {
   for (const locale of ['en', 'zh'] as const) {
     const html = renderErrorDocument({ ...page, locale, retryPath: `/${locale}/works` })
     expect(html).toContain('<html lang="en">')
     expect(html).toContain(`<title>${errorCopy.en.title} | Yu Youhan Archive</title>`)
     expect(html).toContain('<span lang="en">Reference</span>: abc123')
     expect(html).toContain('href="/en"')
-    expect(html).not.toMatch(/\p{Script=Han}/u)
+    expect(html).toContain(ICP_RECORD.text)
+    expect(html).toContain(GONGAN_RECORD.text)
+    expect(stripLawfulFooter(html)).not.toMatch(/\p{Script=Han}/u)
     expect(html).not.toContain('href="/zh"')
   }
 })

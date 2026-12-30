@@ -139,7 +139,15 @@ export const HomePage: GlobalConfig = {
           },
           {
             name: 'studioEmail', label: adminLabel('Studio Email', '工作室邮箱'), type: 'email',
-            admin: { description: adminLabel('Also used for the contact link on the About page.', '也用于简介页的“联系工作室”链接。') },
+            admin: { description: adminLabel('Shown as the Email link in the homepage Studio section. Hidden when blank.', '用于首页工作室区的 Email 链接，留空时隐藏。') },
+          },
+          {
+            name: 'studioWechatId', label: adminLabel('Studio WeChat ID', '工作室微信号'), type: 'text',
+            admin: { description: adminLabel('Shown in the WeChat popup on the homepage Studio section. WeChat is hidden when both ID and QR code are blank.', '用于首页工作室区 WeChat 弹层展示。微信号和二维码均留空时隐藏 WeChat 入口。') },
+          },
+          {
+            name: 'studioWechatQr', label: adminLabel('Studio WeChat QR Code', '工作室微信二维码'), type: 'upload', relationTo: 'media',
+            admin: { description: adminLabel('Optional QR code image shown in the WeChat popup on the homepage.', '可选，用于首页 WeChat 弹层展示二维码图片。') },
           },
         ],
       },

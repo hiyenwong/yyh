@@ -146,10 +146,28 @@
   background: var(--surface);
   z-index: -1;
 }
-.studio { margin: 26.4vw auto 3vw; }
-.studio > * { display: flex; align-items: flex-end; justify-content: center; aspect-ratio: .94; padding: 8% 15%; }
+.studio { margin: 26.4vw auto 0; }
+.studio > * { display: flex; align-items: flex-end; justify-content: center; aspect-ratio: .94; padding: 8% 14% 6.4%; }
 .studio > :first-child { grid-column: 2; }
-.studio img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+.studioLogoFrame { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 310px; aspect-ratio: 310 / 87; overflow: hidden; }
+.studioLogoFrame img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.studioContactCard { padding: 8% 10% 4.5%; }
+.studioContacts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem 1.25rem; }
+.studioContactItem {
+  display: inline-flex;
+  align-items: center;
+  gap: .3125rem;
+  min-height: 2.75rem;
+  padding: .25rem .15rem;
+  border: 0;
+  background: transparent;
+  color: #333333;
+  font: 400 1rem/1 Inter, Arial, "PingFang SC", sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.studioContactItem:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+.studioContactItem:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 
 @media (min-width: 1000px) {
   .excerpt[data-tone="mid"] { background: #949494; color: white; font-size: max(1.5rem, 1.42vw); }

@@ -105,3 +105,25 @@ it('lets a former logo be deleted and refuses a restore that would bypass the dr
   const { docs: [version] } = await cms.findGlobalVersions({ slug: 'homePage', limit: 1 })
   await expect(cms.restoreGlobalVersion({ slug: 'homePage', id: version.id })).rejects.toThrow(/Restore home page versions/)
 })
+
+it('stores and clears studio WeChat ID and QR code while protecting the referenced QR media', async () => {
+  const sharp = (await import('sharp')).default
+  const data = await sharp({ create: { width: 48, height: 48, channels: 3, background: '#333' } }).png().toBuffer()
+  const qr = await cms.create({
+    collection: 'media',
+    data: { alt: 'Studio WeChat QR', credit: 'Studio', copyright: 'Studio' },
+    file: { data, mimetype: 'image/png', name: 'wechat-qr.png', size: data.length },
+  })
+  await save({ studioLogo: image, studioEmail: 'studio@example.test', studioWechatId: 'yyh_studio_wx', studioWechatQr: qr.id })
+  const published = await getArchive('en')
+  expect(published.studioWechatId).toBe('yyh_studio_wx')
+  expect(published.studioWechatQr?.url).toContain('/api/media/file/')
+  await expect(cms.delete({ collection: 'media', id: qr.id })).rejects.toThrow(/homePage/)
+
+  await save({ studioEmail: '', studioWechatId: '', studioWechatQr: null })
+  const cleared = await getArchive('en')
+  expect(cleared.studioEmail).toBeUndefined()
+  expect(cleared.studioWechatId).toBeUndefined()
+  expect(cleared.studioWechatQr).toBeUndefined()
+  await cms.delete({ collection: 'media', id: qr.id })
+})

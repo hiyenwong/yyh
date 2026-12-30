@@ -2,6 +2,7 @@ import { errorCss } from '../../components/shell/error-css'
 import { errorCopy, siteName } from '../../i18n/error-copy'
 import type { Locale } from '../../i18n/locale'
 import { publicLocales } from '../../i18n/public-locales'
+import { renderSiteFooterHtml } from '../site-footer'
 
 const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => entities[character])
@@ -50,6 +51,7 @@ export function renderErrorDocument({ locale, basePath, retryPath, reference, la
 ${sections.join('\n')}
 <p class="reference">${order.map((language) => `<span lang="${htmlLang(language)}">${escapeHtml(errorCopy[language].reference)}</span>`).join(' / ')}: ${escapeHtml(reference)}</p>
 </main>
+${renderSiteFooterHtml(basePath)}
 </body>
 </html>
 `

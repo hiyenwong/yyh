@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { SiteFooter } from '../components/shell/SiteFooter'
 import { errorCss } from '../components/shell/error-css'
 import { errorCopy, siteName } from '../i18n/error-copy'
 
@@ -31,6 +32,7 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
           ))}
           {error.digest && <p className="reference">{shown.map((locale) => errorCopy[locale].reference).join(' / ')}: {error.digest}</p>}
         </main>
+        <SiteFooter basePath={basePath} />
       </body>
     </html>
   )

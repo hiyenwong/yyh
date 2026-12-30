@@ -74,5 +74,5 @@ export const mediaReferences: Reference[] = [
   { collection: 'biographyEvents', fields: ['image'], whilePublic: true },
   { global: 'aboutPage', fields: ['portrait', 'photos'] },
   { global: 'siteSettings', fields: ['seo.image'] },
-  { global: 'homePage', fields: ['featuredPortrait', 'studioLogo'] },
+  { global: 'homePage', fields: ['featuredPortrait', 'studioLogo', 'studioWechatQr'] },
 ]

@@ -10,7 +10,8 @@ import * as migration_20261222_105424_artwork_languages from './20261222_105424_
 import * as migration_20261222_150846_editorial_languages from './20261222_150846_editorial_languages';
 import * as migration_20261224_084632_hiy40_feedback_fields from './20261224_084632_hiy40_feedback_fields';
 import * as migration_20261226_162208_media_rights_optional from './20261226_162208_media_rights_optional';
-import * as exhibitionPreface from './20261230_002700_exhibition_preface'
+import * as migration_20261230_002700_exhibition_preface from './20261230_002700_exhibition_preface';
+import * as migration_20261230_124842_home_studio_wechat from './20261230_124842_home_studio_wechat';
 
 export const migrations = [
   {
@@ -66,12 +67,21 @@ export const migrations = [
   {
     up: migration_20261224_084632_hiy40_feedback_fields.up,
     down: migration_20261224_084632_hiy40_feedback_fields.down,
-    name: '20261224_084632_hiy40_feedback_fields'
+    name: '20261224_084632_hiy40_feedback_fields',
   },
   {
     up: migration_20261226_162208_media_rights_optional.up,
     down: migration_20261226_162208_media_rights_optional.down,
-    name: '20261226_162208_media_rights_optional'
+    name: '20261226_162208_media_rights_optional',
   },
-  { name: '20261230_002700_exhibition_preface', up: exhibitionPreface.up, down: exhibitionPreface.down },
+  {
+    up: migration_20261230_002700_exhibition_preface.up,
+    down: migration_20261230_002700_exhibition_preface.down,
+    name: '20261230_002700_exhibition_preface',
+  },
+  {
+    up: migration_20261230_124842_home_studio_wechat.up,
+    down: migration_20261230_124842_home_studio_wechat.down,
+    name: '20261230_124842_home_studio_wechat'
+  },
 ];

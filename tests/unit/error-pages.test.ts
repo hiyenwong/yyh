@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { errorCopy } from '../../src/i18n/error-copy'
+import { GONGAN_RECORD, ICP_RECORD, SITE_COPYRIGHT_ENTITY } from '../../src/lib/site-footer'
 
 const params = vi.hoisted(() => ({ locale: 'en' as string | undefined }))
 vi.mock('next/navigation', () => ({ useParams: () => params }))
@@ -46,14 +47,20 @@ it('falls back to English for an unknown locale', () => {
   expect(renderToStaticMarkup(createElement(LocaleError, { error: new Error('x'), retry }))).toContain(errorCopy.en.title)
 })
 
-it('shows only English, with the English reference label, when the layout fails and Chinese is not public', async () => {
+it('shows only English, with the English reference label and lawful footer, when the layout fails and Chinese is not public', async () => {
   const GlobalError = await globalError()
   const html = renderToStaticMarkup(createElement(GlobalError, { error: Object.assign(new Error('x'), { digest: 'abc123' }), retry }))
   expect(html).toContain('<html lang="en">')
   expect(html).toContain(errorCopy.en.title)
   expect(html).toContain('>Reference: abc123<')
   expect(html).toContain('href="/en"')
-  expect(html).not.toMatch(/\p{Script=Han}/u)
+  expect(html).toContain(ICP_RECORD.text)
+  expect(html).toContain(GONGAN_RECORD.text)
+  const withoutFooter = html
+    .replaceAll(SITE_COPYRIGHT_ENTITY, '')
+    .replaceAll(ICP_RECORD.text, '')
+    .replaceAll(GONGAN_RECORD.text, '')
+  expect(withoutFooter).not.toMatch(/\p{Script=Han}/u)
   expect(html).not.toContain('/zh')
 })
 
