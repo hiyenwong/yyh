@@ -54,7 +54,7 @@ for (const ui of ['en', 'zh'] as const) {
 
   test(`home page: going back to the published version in the ${ui} admin leaves the public page as it was`, async ({ cms, page, baseURL }) => {
     const visitor = await playwrightRequest.newContext({ baseURL })
-    const publish = (locale: string, introduction: string) => cms.request.post(`/api/globals/homePage?locale=${locale}`, { headers: cms.headers, data: { introduction, _status: 'published' } })
+    const publish = (locale: string, introduction: string) => cms.request.post(`/api/globals/homePage?locale=${locale}`, { headers: cms.headers, data: { introduction, featuredArtwork: null, _status: 'published' } })
     expect((await publish('en', `Public intro ${ui}`)).ok()).toBeTruthy()
     expect((await publish('zh', `公开简介 ${ui}`)).ok()).toBeTruthy()
     const draftIn = ui === 'zh' ? 'en' : 'zh'

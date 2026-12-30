@@ -26,7 +26,8 @@ async function searchPublished(locale: Locale, query: string): Promise<ArchiveEn
     cms.find({ ...options, collection: 'exhibitions', where: criteria(query, ['title', 'searchText']), select: { ...searchFields, searchText: true, startDate: true, poster: true } }),
     cms.find({
       // 文章的摘要已并入正文（A16）：按正文纯文字列匹配，卡片摘要从正文提取。
-      ...options, collection: 'articles', where: criteria(query, ['title', 'searchText', 'author']),
+      // searchText 仅允许文章管理者经 API 读取；此处已限定 draft: false、单语言 locale 且 _status = published。
+      ...options, overrideAccess: true, collection: 'articles', where: criteria(query, ['title', 'searchText', 'author']),
       select: { ...searchFields, publishedAt: true, author: true, image: true, body: true },
     }),
     cms.find({

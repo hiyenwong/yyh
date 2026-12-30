@@ -142,6 +142,34 @@ it('drops the added columns on rollback only while no row holds a backup, and a 
   expect(await rows('PRAGMA foreign_key_check')).toEqual([])
 })
 
+it('keeps unpublished draft text out of live search_text and hides system columns from non-managers', async () => {
+  await run(`DELETE FROM payload_migrations WHERE name LIKE '%article_body_merge'`)
+  await cms.db.migrate()
+  const { searchArchive } = await import('../../../src/lib/content/search')
+  const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '单语公开', body: doc('公开中文正文。') } as never })
+  await cms.update({ collection: 'articles', id: created.id, locale: 'en', draft: true, data: { title: 'Secret EN', body: doc('SECRET_UNPUBLISHED_EN') } as never })
+  await cms.update({ collection: 'articles', id: created.id, locale: 'zh', data: { _status: 'published' } as never })
+  expect((await rows(`SELECT search_text FROM articles WHERE id = ${created.id}`))[0].search_text).toBe('公开中文正文。')
+  expect((await searchArchive('zh', 'SECRET_UNPUBLISHED_EN', 1)).totalDocs).toBe(0)
+  expect((await searchArchive('zh', '公开中文正文', 1)).totalDocs).toBe(1)
+  const anon = await cms.findByID({ collection: 'articles', id: created.id, locale: 'zh', overrideAccess: false })
+  expect('searchText' in anon).toBe(false)
+  expect('bodyBackup' in anon).toBe(false)
+
+  // 发布英文后再保存新的英文草稿，重发中文时 live search_text 仍只保留已公开英文，不泄露新草稿。
+  await cms.update({ collection: 'articles', id: created.id, locale: 'en', data: { body: doc('PUBLIC_EN_V1'), _status: 'published' } as never })
+  await cms.update({ collection: 'articles', id: created.id, locale: 'en', draft: true, data: { body: doc('SECRET_EN_V2') } as never })
+  await cms.update({ collection: 'articles', id: created.id, locale: 'zh', data: { body: doc('公开中文第二版。'), _status: 'published' } as never })
+  expect((await rows(`SELECT search_text FROM articles WHERE id = ${created.id}`))[0].search_text).toBe('PUBLIC_EN_V1\n公开中文第二版。')
+  expect((await searchArchive('zh', 'SECRET_EN_V2', 1)).totalDocs).toBe(0)
+
+  // 下线英文后，live search_text 立即移除英文正文。
+  await cms.update({ collection: 'articles', id: created.id, locale: 'en', data: { _status: 'draft' } as never })
+  expect((await rows(`SELECT search_text FROM articles WHERE id = ${created.id}`))[0].search_text).toBe('公开中文第二版。')
+  expect((await searchArchive('zh', 'PUBLIC_EN_V1', 1)).totalDocs).toBe(0)
+  expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+})
+
 async function textOfRefreshed() {
   const found = (await rows(`SELECT body FROM articles_locales WHERE _parent_id = 1 AND _locale = 'en'`))[0]
   return JSON.parse(String(found.body)).root.children.map((paragraph: { children: { text: string }[] }) => paragraph.children.map((child) => child.text).join('')).join('\n')

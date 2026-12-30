@@ -82,10 +82,12 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
     await publish(id, 'zh')
     const { en, zh } = await shown('solo')
     expect(en).toBeUndefined()
-    // A16 后文章摘要取自正文：正文在时摘要是正文的纯文字。
+    // A16 后文章摘要取自正文，HIY-62 后展览摘要取自前言。
     expect(zh).toMatchObject(type === 'article'
       ? { title: 'solo中文', summary: '中文正文', body: plainTextBody(['中文正文']) }
-      : { title: 'solo中文', summary: undefined, body: null })
+      : type === 'exhibition'
+        ? { title: 'solo中文', summary: 'Preface', body: plainTextBody(['Preface']) }
+        : { title: 'solo中文', summary: undefined, body: null })
     expect(await entryLanguages({ type, slug: `${type}-solo` })).toEqual(['zh'])
     for (const locale of ['', 'locale=en', 'locale=zh', 'locale=all', 'locale=zh&fallback-locale=en', 'locale=all&draft=true']) {
       for (const path of [`/${collection}?${locale}`, `/${collection}/${id}?${locale}`]) {

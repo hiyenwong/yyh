@@ -80,7 +80,7 @@ function collect(fields: AnyField[], prefix: string, localized: boolean, group?:
     if ('fields' in field && (field.type === 'group' || !name)) {
       return collect(field.fields as AnyField[], name ? `${prefix}${name}.` : prefix, localized, name && 'label' in field ? field.label : group)
     }
-    if (!name || field.type === 'ui' || read(field.admin, 'hidden') || name.startsWith('_') || ['id', 'createdAt', 'updatedAt'].includes(name)) return []
+    if (!name || field.type === 'ui' || read(field.admin, 'hidden') || read(read(field.admin, 'custom'), 'system') || name.startsWith('_') || ['id', 'createdAt', 'updatedAt'].includes(name)) return []
     const isLocalized = Boolean('localized' in field && field.localized)
     const kind = kindOf(field.type)
     return isLocalized === localized ? [{ path: prefix + name, label: 'label' in field ? field.label : name, group, isReadOnly, kind, ...(kind === 'select' && { options: optionsOf(field) }) }] : []

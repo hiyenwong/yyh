@@ -126,11 +126,12 @@ interface Shape {
   backupColumn: string
   bodyColumn: string
   summaryColumn: string
+  statusColumn: string
 }
 
 const shapes: Shape[] = [
-  { label: 'articles', table: 'articles', locales: 'articles_locales', searchColumn: 'search_text', backupColumn: 'body_backup', bodyColumn: 'body', summaryColumn: 'summary' },
-  { label: 'article versions', table: '_articles_v', locales: '_articles_v_locales', searchColumn: 'version_search_text', backupColumn: 'version_body_backup', bodyColumn: 'version_body', summaryColumn: 'version_summary' },
+  { label: 'articles', table: 'articles', locales: 'articles_locales', searchColumn: 'search_text', backupColumn: 'body_backup', bodyColumn: 'body', summaryColumn: 'summary', statusColumn: '_status' },
+  { label: 'article versions', table: '_articles_v', locales: '_articles_v_locales', searchColumn: 'version_search_text', backupColumn: 'version_body_backup', bodyColumn: 'version_body', summaryColumn: 'version_summary', statusColumn: 'version__status' },
 ]
 
 function parseJsonColumn(value: unknown, shape: Shape, id: unknown, locale: unknown): unknown {
@@ -146,11 +147,12 @@ function parseJsonColumn(value: unknown, shape: Shape, id: unknown, locale: unkn
 // 一条记录（内容行或历史草稿行）的合并结果与落库语句。
 async function mergeRecord(db: Db, shape: Shape, record: Row): Promise<{ merged: boolean; summaryRows: number }> {
   const locales = await db.all(sql.raw(
-    `SELECT _locale, ${shape.bodyColumn} AS body, ${shape.summaryColumn} AS summary FROM ${shape.locales} WHERE _parent_id = ${Number(record.id)}`,
+    `SELECT _locale, ${shape.bodyColumn} AS body, ${shape.summaryColumn} AS summary, ${shape.statusColumn} AS status FROM ${shape.locales} WHERE _parent_id = ${Number(record.id)}`,
   )) as Row[]
   let merged = false
   let summaryRows = 0
   const backup: Record<string, unknown> = {}
+  const hasPublished = shape.table === 'articles' && locales.some((locale) => locale.status === 'published')
   const plains: string[] = []
   for (const locale of locales) {
     const language = String(locale._locale)
@@ -159,7 +161,7 @@ async function mergeRecord(db: Db, shape: Shape, record: Row): Promise<{ merged:
     if (summary.trim()) summaryRows++
     backup[language] = original ?? null
     const result = mergeSummaryIntoBody(summary, original)
-    plains.push(plainTextOfRichText(result).trim())
+    if (!hasPublished || locale.status === 'published') plains.push(plainTextOfRichText(result).trim())
     if (result !== original) {
       await db.run(sql.raw(`UPDATE ${shape.locales} SET ${shape.bodyColumn} = ${sqlString(JSON.stringify(result))} WHERE _parent_id = ${Number(record.id)} AND _locale = ${sqlString(language)}`))
       merged = true

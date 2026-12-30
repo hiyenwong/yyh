@@ -6,6 +6,7 @@ import { getPayloadClient } from '../../../src/lib/payload/server'
 import { mediaReferenceReport } from '../../../src/lib/media/references'
 import { restoreHomeAsDraft } from '../../../src/globals/home-versions'
 import { languageEndpoints } from '../../../src/fields/languages'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
 beforeAll(async () => { cms = await getPayloadClient(); await cms.db.migrate() })
@@ -23,7 +24,7 @@ it('blocks rich-text uses in published text, latest drafts and about quote bodie
   await cms.update({ collection: 'articles', id: article.id, locale: 'zh', data: { _status: 'published' } })
   await cms.update({ collection: 'articles', id: article.id, locale: 'zh', draft: true, data: { body: null } })
   await expect(cms.delete({ collection: 'media', id: media.id })).rejects.toMatchObject({ status: 409 })
-  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', data: { body: null, _status: 'published' } })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', data: { body: plainTextBody(['已移除图片']), _status: 'published' } })
   const report = await mediaReferenceReport(await createLocalReq({}, cms), media.id)
   expect(report.blocking).toEqual([])
   expect(report.historical.some((use) => use.resource === 'articles' && use.field === 'body')).toBe(true)
