@@ -1,0 +1,44 @@
+{
+  "id": "705329c3-a62c-4e5e-91ad-01441727937d",
+  "ok": true,
+  "result": {
+    "url": "http://127.0.0.1:3188/yyh/en/no/such/deep/page",
+    "title": "Page not found | Yu Youhan Archive",
+    "effects": {
+      "settled": true,
+      "page": {
+        "lines": [
+          "- generic",
+          "  - generic [ref=e46] clickable [onclick]",
+          "    - StaticText \"Drag to move the badge to another corner.\"",
+          "    - StaticText \" To move it with a keyboard, open Preferences and choose Position.\"",
+          "    - button \"Open Next.js Dev Tools\" [expanded=false, ref=e55]",
+          "      - image",
+          "  - generic",
+          "    - link \"Skip to content\" [ref=e45]",
+          "    - banner",
+          "      - link \"YU YOUHAN ARCHIVE\" [ref=e47]",
+          "      - navigation \"Main navigation\" [ref=e48]",
+          "        - link \"works\" [ref=e50]",
+          "        - link \"exhibition\" [ref=e51]",
+          "        - link \"biography\" [ref=e52]",
+          "        - link \"about\" [ref=e53]",
+          "      - link \"Search\" [ref=e49]",
+          "    - main",
+          "      - generic",
+          "        - heading \"Page not found\" [level=1, ref=e54]",
+          "        - paragraph",
+          "          - link \"Home\" [ref=e56]",
+          "  - alert"
+        ],
+        "removedLines": 0,
+        "full": true,
+        "truncated": false
+      },
+      "httpStatus": 404
+    }
+  },
+  "_meta": {
+    "runtimeId": "677a354a-fa37-4732-bff9-fab4f1577785"
+  }
+}

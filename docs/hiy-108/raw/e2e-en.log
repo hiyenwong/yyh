@@ -1,0 +1,18 @@
+
+Running 11 tests using 1 worker
+
+(node:74573) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /en/no-such-page (1.7s)
+  ✓   2 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /en/no/such/deep/page (365ms)
+  ✓   3 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /en/works/missing-work (782ms)
+  ✓   4 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /en/articles/missing-article (818ms)
+  ✓   5 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /fr/missing (390ms)
+  ✓   6 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /missing (342ms)
+  ✓   7 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /zh/preview/home (922ms)
+  ✓   8 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /zh/preview/artworks/1 (943ms)
+  ✓   9 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /zh/preview/not-a-collection/1 (422ms)
+  ✓  10 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /zh/preview (396ms)
+  ✓  11 [chromium] › tests/e2e/public/not-found.spec.ts:9:3 › custom 404 keeps the public language: /zh/missing (387ms)
+
+  11 passed (7.8s)

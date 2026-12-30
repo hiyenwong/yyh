@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { assertLocale } from '../../../i18n/locale'
 import { publicLocales } from '../../../i18n/public-locales'
 import { SiteHeader } from '../../../components/shell/SiteHeader'
 import './site.css'
@@ -8,7 +7,9 @@ export default async function LocaleLayout({ children, params }: {
   children: ReactNode
   params: Promise<{ locale: string }>
 }) {
-  const locale = assertLocale((await params).locale)
+  // Draft content keeps its requested language; public navigation follows the released languages.
+  const requestedLocale = (await params).locale
+  const locale = requestedLocale === 'zh' && publicLocales.includes('zh') ? 'zh' : 'en'
   const chinese = locale === 'zh'
   return (
     <html lang={chinese ? 'zh-Hans' : 'en'}>
