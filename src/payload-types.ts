@@ -2097,9 +2097,17 @@ export interface HomePage {
    */
   studioLogo?: (number | null) | Media;
   /**
-   * Also used for the contact link on the About page.
+   * Shown as the Email link in the homepage Studio section. Hidden when blank.
    */
   studioEmail?: string | null;
+  /**
+   * Shown in the WeChat popup on the homepage Studio section. WeChat is hidden when both ID and QR code are blank.
+   */
+  studioWechatId?: string | null;
+  /**
+   * Optional QR code image shown in the WeChat popup on the homepage.
+   */
+  studioWechatQr?: (number | null) | Media;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -2353,6 +2361,8 @@ export interface HomePageSelect<T extends boolean = true> {
   quotes?: T;
   studioLogo?: T;
   studioEmail?: T;
+  studioWechatId?: T;
+  studioWechatQr?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;

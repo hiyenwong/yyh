@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { GONGAN_RECORD, ICP_RECORD, SITE_COPYRIGHT_ENTITY } from '../../src/lib/site-footer'
 
 beforeEach(() => {
   vi.resetModules()
@@ -88,7 +89,7 @@ it('answers pages with the server-rendered 500 document while the catalogue cann
   expect(await (await visit('/en', {}, 'HEAD')).text()).toBe('')
 })
 
-it('answers a 500 in English only while Chinese is not public', async () => {
+it('answers a 500 in English only while Chinese is not public, allowing only the lawful footer records', async () => {
   vi.stubEnv('APP_ENV', 'production')
   vi.spyOn(console, 'error').mockImplementation(() => {})
   stubCatalogue(503)
@@ -99,7 +100,13 @@ it('answers a 500 in English only while Chinese is not public', async () => {
     expect(response.status).toBe(500)
     expect(html).toContain('<html lang="en">')
     expect(html).toMatch(/<span lang="en">Reference<\/span>: [0-9a-f]{8}</)
-    expect(html).not.toMatch(/\p{Script=Han}/u)
+    expect(html).toContain(ICP_RECORD.text)
+    expect(html).toContain(GONGAN_RECORD.text)
+    const withoutFooter = html
+      .replaceAll(SITE_COPYRIGHT_ENTITY, '')
+      .replaceAll(ICP_RECORD.text, '')
+      .replaceAll(GONGAN_RECORD.text, '')
+    expect(withoutFooter).not.toMatch(/\p{Script=Han}/u)
   }
 })
 
