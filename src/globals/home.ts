@@ -10,6 +10,7 @@ import { homePreviewLink } from '../lib/content/preview'
 import { checkPairedLanguage, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage } from '../fields/language-pair'
 import { publishOneLanguage } from '../lib/payload/publish-one-language'
 import { discardGlobalDraft } from '../lib/payload/discard-draft'
+import { releaseLockOnError } from '../lib/payload/serialized-write'
 
 type HomeSection = 'hero' | 'works' | 'exhibitions' | 'literature' | 'studio'
 
@@ -44,8 +45,14 @@ export const HomePage: GlobalConfig = {
   versions: { drafts: { validate: true }, max: 50 },
   hooks: {
     beforeOperation: [guardManagedOperations('homePage'), blockDirectRestore, rememberPair, oneLanguage.beforeOperation],
-    beforeChange: [protectLockedHomeItems, refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), keepHomePublished],
-    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status')],
+    beforeChange: [
+      releaseLockOnError(protectLockedHomeItems),
+      releaseLockOnError(refusePairedPublication('shared-status')),
+      releaseLockOnError(checkPairedLanguage('shared-status')),
+      releaseLockOnError(keepHomePublished),
+    ],
+    // Globals have no afterError hook: beforeChange throws release immediately and afterChange/watchdog backstop the rest.
+    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status'), oneLanguage.releaseLock],
   },
   endpoints: [restoreHomeAsDraft, discardGlobalDraft('homePage')],
   admin: {
