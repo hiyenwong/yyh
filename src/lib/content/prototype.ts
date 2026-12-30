@@ -72,6 +72,7 @@ export function prototypeArchive(locale: Locale, { includeTestExamples = true }:
       ),
       images: [image('exhibition', exhibition), image('gallery', local('Installation view', '展览现场')),
         image('museum', local('Installation view', '展览现场'))],
+      related: ['landscape-study', 'blue', 'abstract', 'landscape', 'circle', 'figure-study'],
     },
     {
       type: 'article', slug: 'early-experience-exhibition-note', category: 'news', date: '2025',
