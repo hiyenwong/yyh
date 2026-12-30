@@ -77,7 +77,7 @@ Optional deploy settings:
                               # then .env.production, then .env)
   APP_ROOT                    # default: parent dir when the checkout is named
                               # "repo", otherwise the checkout dir itself
-  RELEASE_KEEP=5              # releases to keep when pruning (current and the
+  RELEASE_KEEP=3              # releases to keep when pruning (current and the
                               # release rolled back from are never pruned)
   BACKUP_ROOT=$APP_ROOT/data/backups
                               # parent dir for pre-deploy snapshots
@@ -150,7 +150,7 @@ SITE_BASE_PATH="$(pnpm exec node -e 'const u = new URL(process.argv[1]); process
 HEALTH_URL="${HEALTH_URL-http://127.0.0.1:${PORT}${SITE_BASE_PATH}/api/health}"
 SERVICE_MANAGER="${SERVICE_MANAGER:-auto}"
 SERVICE_NAME="${SERVICE_NAME:-yyh}"
-RELEASE_KEEP="${RELEASE_KEEP:-5}"
+RELEASE_KEEP="${RELEASE_KEEP:-3}"
 BACKUP_ROOT="${BACKUP_ROOT:-$APP_ROOT/data/backups}"
 
 command -v pnpm >/dev/null 2>&1 || die "pnpm is required. Activate it with: corepack enable && corepack prepare pnpm@10.31.0 --activate"
@@ -262,8 +262,10 @@ pnpm build
 log "Staging release $RELEASE_DIR"
 # Copy the built tree so the release is self-contained and old releases can be
 # pruned by simply deleting their directory. Shared state (.env*, data/) and
-# VCS metadata never enter a release.
-rsync -a --delete \
+# VCS metadata never enter a release. Releases are immutable after staging.
+# -H preserves hard links within this transfer only; separate releases do not
+# share inodes automatically (there is no --link-dest).
+rsync -aH --delete \
   --exclude '.git' \
   --exclude 'data' \
   --exclude '.env' \

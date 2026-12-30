@@ -10,7 +10,7 @@
 #   /srv/yyh/bootstrap-backup/  old deploy.sh, old unit file, manifest (for rollback.sh)
 #
 # Rehearse first on a copy of the directory:
-#   rsync -a /srv/yyh/ /srv/yyh-sandbox/
+#   rsync -aH /srv/yyh/ /srv/yyh-sandbox/
 #   ./scripts/bootstrap.sh --target /srv/yyh-sandbox          # full rehearsal, no unit install
 #   ./scripts/bootstrap.sh --dry-run                          # print the plan only
 # Real run (installs the new systemd unit and restarts the service):
@@ -134,8 +134,10 @@ else
 fi
 
 # --- 2. Stage the first release: an exact copy of the currently running tree.
+# Releases are immutable after staging. -H preserves hard links within each
+# transfer only; separate releases/repo do not automatically share inodes.
 run mkdir -p "$TARGET/releases"
-run rsync -a --delete \
+run rsync -aH --delete \
   --exclude '.git' \
   --exclude 'data' \
   --exclude '.env' \
@@ -148,7 +150,7 @@ run rsync -a --delete \
 
 # --- 3. Move the git checkout into <target>/repo.
 run mkdir -p "$TARGET/repo"
-run rsync -a \
+run rsync -aH \
   --exclude '.git' \
   --exclude 'data' \
   --exclude '.env' \
@@ -158,7 +160,7 @@ run rsync -a \
   --exclude 'bootstrap-backup' \
   --exclude 'repo' \
   "$TARGET/" "$TARGET/repo/"
-run rsync -a "$TARGET/.git/" "$TARGET/repo/.git/"
+run rsync -aH "$TARGET/.git/" "$TARGET/repo/.git/"
 
 if [[ "$DRY_RUN" == false ]]; then
   log "Verifying the moved checkout"

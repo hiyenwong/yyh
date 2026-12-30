@@ -28,14 +28,16 @@
 | 1.2 | 全量快照（快照是第 4 节回滚触发条件的兜底）：`ssh root@47.106.100.243 'systemctl stop yyh && tar -C /srv -czf /srv/yyh-pre-hiy68-step2-$(date +%Y%m%dT%H%M%SZ).tar.gz yyh && systemctl start yyh'` | `ls -lh /srv/yyh-pre-hiy68-step2-*.tar.gz`；`curl -fsS http://127.0.0.1:3000/yyh/api/health` 返回 `"status":"ok"` |
 | 1.3 | 确认 `.env` 已改绝对路径（否则 bootstrap 拒绝）：`grep -E '^(DATABASE_URL\|MEDIA_DIR)' /srv/yyh/.env` | 输出 `DATABASE_URL=file:/srv/yyh/data/yyh.db` 与 `MEDIA_DIR=/srv/yyh/data/media`；缺则先编辑 `.env`，**不要**继续 |
 | 1.4 | 确认 rsync 可用：`command -v rsync` | 有路径输出；没有则 `yum install -y rsync` |
+| 1.5 | 磁盘门槛：`df -h /srv`，结合 §2 演练的单 release 实测体积 S；用 `df -k /srv` 的 Available 与 `du -sk` 同单位比较 | **可用余量低于 2 × S 不得进入窗口**；另需预留 sandbox、全量快照、repo 构建、DB/media/backups 和日志空间，先清理或扩容并复查 |
 
 ## 2. 演练（在备份目录上完整跑一遍，不动生产）
 
 | # | 步骤 | 验证命令与预期 |
 |---|------|----------------|
-| 2.1 | 目录级拷贝：`rsync -a /srv/yyh/ /srv/yyh-sandbox/` | `ls /srv/yyh-sandbox` 有 `scripts data .env`（`.env` 为隐藏文件，`ls -a` 确认） |
+| 2.1 | 目录级拷贝：`rsync -aH /srv/yyh/ /srv/yyh-sandbox/` | `ls /srv/yyh-sandbox` 有 `scripts data .env`（`.env` 为隐藏文件，`ls -a` 确认） |
 | 2.2 | 空跑：`bash /tmp/hiy-68/bootstrap.sh --target /srv/yyh-sandbox --dry-run` | 全程 `[bootstrap] DRY-RUN:` 前缀，结尾 `Dry run finished; no changes were made.`，**无任何真实改动** |
 | 2.3 | 实跑（不装 unit）：`bash /tmp/hiy-68/bootstrap.sh --target /srv/yyh-sandbox` | 结尾打印 Verify 清单；`readlink /srv/yyh-sandbox/current` → `releases/<40位sha>`；`git -C /srv/yyh-sandbox/repo rev-parse HEAD` 输出该 sha；`ls /srv/yyh-sandbox` 只剩 `.env bootstrap-backup current data releases repo` |
+| 2.3a | 回滚前测量 release：`du -sk /srv/yyh-sandbox/releases/*`；`du -sh /srv/yyh-sandbox/releases/*` | 工单记录单 release 体积 S、keep=3 的 3 × S 估算及 `df -h /srv`；不把跨 release 硬链共享计入预算 |
 | 2.4 | 演练回滚：`bash /tmp/hiy-68/rollback.sh --target /srv/yyh-sandbox --yes --health-url ""` | 结尾 `Rollback complete`；`git -C /srv/yyh-sandbox rev-parse HEAD` 在根目录可用；`diff <(tar -tf ...) ` 或抽查 `scripts/deploy.sh` 内容为旧版（grep 不到 `releases/`） |
 | 2.5 | 演练后清理：`rm -rf /srv/yyh-sandbox` | 目录不存在；生产 `/srv/yyh` 结构未变：`systemctl status yyh` 仍 active |
 
@@ -64,13 +66,21 @@
   - 3.5 发现 `current/data` 存在或 db 异常。
 - 回滚后验证：`readlink /srv/yyh/current` 不存在、`git -C /srv/yyh rev-parse HEAD` 可用、`curl -fsS http://127.0.0.1:3000/yyh/api/health` 恢复 `status:ok`。验证不过则改用 1.2 的全量快照：`systemctl stop yyh && rm -rf /srv/yyh && tar -C /srv -xzf /srv/yyh-pre-hiy68-step2-*.tar.gz && systemctl daemon-reload && systemctl start yyh`。
 
+**整体回滚后的 CI 状态缺口（运维必须处理，防事后遗忘）：**
+- 背景：rollback.sh 把服务器还原成 legacy 原地布局后（无 `/srv/yyh/repo`），main 上的 deploy.yml 已是 `cd $DEPLOY_PATH/repo`——下一次 main 触发的 CI 部署必然在 ssh 第一步失败（生产不受影响，服务继续跑旧代码，但 deploy 队列会卡红，后续提交都堵着）。
+- 执行 rollback.sh 时必须同时二选一，并在工单/值班记录里写明走哪条：
+  1. **尽快重新 bootstrap**：按 §3 窗口重跑 bootstrap（§2 演练产物还在 `/tmp/hiy-68/` 时可直接复用），恢复 `repo` 布局后 CI 自动恢复；或
+  2. **在 main 上回退 #27**：revert 合并提交，deploy.yml 回到 `cd $DEPLOY_PATH`，服务器 legacy 布局与 CI 重新一致。
+- 只回滚服务器、不处理 main 是不完整回滚：CI 会卡到上述两条之一被执行为止。rollback.sh 结尾会打印同样的提示。
+
 **deploy.sh 阶段（合并后 CI 部署）health 门不过：**
 - 无需人工介入：deploy.sh 内置回滚——软链自动回指上一 release 并 restart，再次健康探测通过后以非零退出报警，失败的 release 目录被删除。验证：`readlink /srv/yyh/current` 指向上一 SHA，`curl -fsS http://127.0.0.1:3000/yyh/api/health` 正常。
 - 若连上一 release 也起不来（极 unlikely）：`bash /tmp/hiy-68/rollback.sh --target /srv/yyh --yes`，或 1.2 快照兜底。
 
 ## 5. 风险与说明
 
-- **磁盘占用**：每个 release 是含 `node_modules` 的自包含目录（rsync 复制为真实文件，非硬链）。keep=5 时约占 5 份构建体积，请窗口前 `df -h /srv` 确认余量，必要时设 `RELEASE_KEEP`（deploy.sh 环境变量）调小。
+- **磁盘占用与不可变性**：每个 release 是含 `node_modules` 的自包含构建产物，staging 完成后不可原地修改。`deploy.sh` 默认 `RELEASE_KEEP=3`；`deploy.sh` 与 `bootstrap.sh` 使用 `rsync -aH`，只保留同一次传输集合内部已有的硬链关系，没有 `--link-dest`，不同 release（以及 repo）不会自动共享 inode。按单 release 的实占 S 预算，keep=3 常态约 3 × S；prune 在健康门后才执行，构建新 release 时至少会短暂多一份，受保护旧 release 也可能使数量超过 3。§1.5 的 2 × S 可用余量是最低入窗门槛，不能替代快照、sandbox、构建和共享状态的额外预算。
+- **本地沙箱测量（2026-12-30）**：macOS 上以测试环境变量完成 `pnpm build`，用 deploy.sh 的实际 `rsync -aH --delete` staging 命令生成 `/tmp/hiy68-pr27-sandbox/releases/review`（含 `.next`、`node_modules`，排除共享状态）；`du -sk` 为 **1,587,976 KiB ≈ 1.514 GiB**，keep=3 约 **4.543 GiB**，额外 2 × S 门槛约 **3.029 GiB**。这是本地构建实占参考，依赖平台与文件系统不同，不能替代 §2.3a 的服务器 sandbox 实测。若此前报告的 `/srv` 余量 3.9 GiB 仍成立，只高于该参考最低门槛约 0.87 GiB，且容不下三份 release 的新增空间；仍须按现存 release/repo 占用、快照、sandbox 与构建峰值重新核算，不能据此直接批准进窗口。本次未读取或修改生产，实时 `df -h /srv` 结论留待窗口前验证。
 - **mv -T 依赖 GNU coreutils**：生产为 Linux 无问题；脚本内置探测，非 GNU 环境（如 macOS 本地演练）自动退回等价的两步替换。
 - **CI/workflow 时序**：deploy job 改为 `cd $DEPLOY_PATH/repo`。bootstrap 未完成前合并会导致 deploy job 失败（不影响生产）；务必按 3.2 → 3.6 顺序执行。
 - **`.env` 双保险**：unit 用 `EnvironmentFile` 注入，app 自身的 dotenv 加载对 `current/` 内文件不生效（`.env` 在软链外），两者都以 `/srv/yyh/.env` 为准。

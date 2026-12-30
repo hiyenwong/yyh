@@ -131,3 +131,14 @@ fi
 
 log "Rollback complete. $TARGET is back on the legacy in-place layout."
 log "bootstrap-backup/ is kept for audit; delete it when the new layout is retried."
+cat <<'EOF'
+
+[rollback] IMPORTANT (CI gap): the server is back on the legacy layout, but if
+[rollback] main already contains the release-symlink deploy.yml (cd $DEPLOY_PATH/repo),
+[rollback] the next CI deploy will fail at the ssh step until you EITHER:
+[rollback]   1. re-run bootstrap (scripts/bootstrap.sh --install-unit ...) to restore
+[rollback]      the repo/ layout, OR
+[rollback]   2. revert PR #27 on main so deploy.yml points at $DEPLOY_PATH again.
+[rollback] Pick one now and record which in the ops ticket; production keeps running
+[rollback] either way, but the deploy queue stays red until this is resolved.
+EOF
