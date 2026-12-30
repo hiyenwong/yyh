@@ -4,7 +4,7 @@ export type Outcome =
   // marks its answer when the other language still has a draft that is not public (`_pairUnpublished`).
   | { kind: 'done'; updatedAt?: string; hasUnpublished: boolean }
   // The server answered, and refused. It says why.
-  | { kind: 'refused'; problem: string }
+  | { kind: 'refused'; problem: string; status?: number }
   // The request got no answer, so the server may or may not have done it.
   | { kind: 'lost' }
 
@@ -47,5 +47,5 @@ export async function requestStatus(
   if (gatewayStatuses.has(response.status)) return { kind: 'lost' }
   const problem = await problemOf(response)
   if (response.status >= 500 && !problem) return { kind: 'lost' }
-  return { kind: 'refused', problem: problem || fallback }
+  return { kind: 'refused', problem: problem || fallback, status: response.status }
 }

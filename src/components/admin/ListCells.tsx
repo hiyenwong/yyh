@@ -4,6 +4,8 @@ import type { ReactNode } from 'react'
 import { formatDimensions } from '../../lib/content/dimensions'
 import { exhibitionPeriod, exhibitionState, exhibitionStateLabels, studioToday } from '../../lib/content/exhibition-status'
 import { CellLink } from './CellLink'
+import { languages, publishedLanguages, readPath, sameValue, sharedFields, textPaths } from '../../lib/content/languages'
+import styles from './exhibition-publication.module.css'
 
 // Columns of a list that combine several fields of a record. Payload also renders a cell without a record, as a placeholder.
 const empty = '—'
@@ -43,4 +45,27 @@ export async function ExhibitionStatusCell(props: DefaultServerCellComponentProp
     endDate: typeof row.endDate === 'string' ? row.endDate : undefined,
   }, studioToday())]
   return <Cell props={props}><span data-exhibition-status>{props.i18n.language === 'zh' ? labels.zh : labels.en}</span></Cell>
+}
+
+// Compare complete content, not the list's selected columns or version timestamps. The live row survives
+// version pruning; depth zero keeps relationship comparisons independent of populated document metadata.
+export async function ExhibitionPublicationCell(props: DefaultServerCellComponentProps) {
+  const id = record(props.rowData).id
+  if (typeof id !== 'number') return <span>{empty}</span>
+  const options = { collection: 'exhibitions' as const, id, locale: 'all' as const, fallbackLocale: false as const, depth: 0, overrideAccess: true }
+  const [live, draft] = await Promise.all([
+    props.payload.findByID({ ...options, draft: false }),
+    props.payload.findByID({ ...options, draft: true }),
+  ])
+  const published = publishedLanguages(live._status).length > 0
+  const fields = props.payload.collections.exhibitions.config.fields
+  const changed = published && (
+    sharedFields(fields).some(({ path, isReadOnly }) => !isReadOnly && !sameValue(readPath(live, path), readPath(draft, path)))
+    || textPaths(fields).some((path) => languages.some((language) => !sameValue(readPath(live, `${path}.${language}`), readPath(draft, `${path}.${language}`))))
+  )
+  const zh = props.i18n.language === 'zh'
+  return <Cell props={props}><span className={styles.status} data-publication-status>
+    <span className="pill">{published ? (zh ? '已发布' : 'Published') : (zh ? '草稿' : 'Draft')}</span>
+    {changed && <span className={`pill ${styles.changed}`} data-unpublished-changes>{zh ? '有未发布的修改' : 'Unpublished changes'}</span>}
+  </span></Cell>
 }

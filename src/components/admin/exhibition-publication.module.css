@@ -1,0 +1,15 @@
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.changed {
+  border: 1px solid #a1874f;
+  background: transparent;
+  color: var(--theme-elevation-800);
+  white-space: normal;
+}

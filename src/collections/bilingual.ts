@@ -44,6 +44,7 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
         ...(isPaired ? { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish' } : {}),
         PreviewButton: isPaired ? '/components/admin/PreviewLanguages#PreviewLanguages' : undefined,
         PublishButton: isPaired ? '/components/admin/PublishPair#PublishPair' : '/components/admin/PublishLanguage#PublishLanguage',
+        ...(slug === 'biographyEvents' ? { Status: '/components/admin/BiographyRestore#BiographyRestore' } : {}),
       } },
     },
     // Which text a visitor may receive depends on the status, so a query always reads it.

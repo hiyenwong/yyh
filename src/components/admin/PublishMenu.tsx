@@ -1,13 +1,14 @@
 'use client'
 
 import {
-  FormSubmit, PopupList, toast, useConfig, useDocumentInfo, useForm, useFormModified, useLocale, useTranslation,
+  FormSubmit, PopupList, useConfig, useDocumentInfo, useForm, useFormModified, useLocale, useTranslation,
 } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
 import { adminMessage } from '../../i18n/admin'
 import { type Language } from '../../lib/content/languages'
 import { englishOf, englishPublishBody, writeUnpublishedMark } from './english-publish'
 import { requestStatus } from './publish-requests'
+import { showOperationNotice } from './operation-notice'
 
 // Payload's publish button, with both languages in its menu. Its own menu names only the language being edited,
 // and the page is always edited in Chinese, so English could not be published on its own from there.
@@ -60,22 +61,28 @@ export function PublishMenu() {
     const opened = englishOf(getData())
     // A global is updated with POST, a record of a collection with PATCH; a new record is created with POST.
     const method = globalSlug || !id ? 'POST' : 'PATCH'
+    let draftSaved = false
     if (isModified) {
-      const saved = await submit({ action: address({ locale: code, draft: 'true', autosave: 'false', 'fallback-locale': 'null' }), method, overrides: { _status: 'draft' } })
+      const saved = await submit({ action: address({ locale: code, draft: 'true', autosave: 'false', 'fallback-locale': 'null' }), method, disableSuccessStatus: true, overrides: { _status: 'draft' } })
       if (!saved?.res.ok) return
+      draftSaved = true
     }
     const outcome = await requestStatus(
       address({ locale: language, publishSpecificLocale: language, 'fallback-locale': 'null' }), 'published',
       adminMessage(ui, 'It could not be published.', '没有发布成功。'), method, englishPublishBody(opened, getData()),
     )
     if (outcome.kind !== 'done') {
-      toast.error(outcome.kind === 'refused' ? outcome.problem : adminMessage(ui, 'It may not have been published. Reload to check.', '不确定是否已发布，请刷新页面确认。'))
+      showOperationNotice({
+        target: `${collectionSlug ?? globalSlug}/${id ?? 'new'}`,
+        kind: draftSaved && outcome.kind === 'refused' && outcome.status === 409 ? 'partial-conflict' : 'error',
+        detail: outcome.kind === 'refused' ? outcome.problem : adminMessage(ui, 'It may not have been published. Reload to check.', '不确定是否已发布，请刷新页面确认。'),
+      })
       return
     }
     incrementVersionCount()
     done()
     markUnpublished(outcome.hasUnpublished)
-    toast.success(adminMessage(ui, 'Published English.', '已发布英文。'))
+    showOperationNotice({ target: `${collectionSlug ?? globalSlug}/${id ?? 'new'}`, kind: 'success' })
   }
 
   const entry = (language: Language) => language === 'zh'
