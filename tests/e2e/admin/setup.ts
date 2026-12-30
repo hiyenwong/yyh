@@ -7,10 +7,16 @@ export default async function setup() {
     for (const role of ['admin', 'editor'] as const) {
       const password = process.env[role === 'admin' ? 'E2E_ADMIN_PASSWORD' : 'E2E_EDITOR_PASSWORD']
       if (!password) throw new Error('Missing generated test account password')
-      await cms.create({
-        collection: 'users',
-        data: { email: `${role}@example.test`, password, role },
-      })
+      const email = `${role}@example.test`
+      // The setup runs against a fresh database on every CI run, but a developer reusing one
+      // server and database across runs (the workaround for the webServer /api/health gate on a
+      // not-yet-migrated database) needs a second run not to fail on the existing account.
+      const existing = await cms.find({ collection: 'users', where: { email: { equals: email } }, limit: 1 })
+      if (existing.docs.length > 0) {
+        await cms.update({ collection: 'users', id: existing.docs[0].id, data: { password, role } })
+      } else {
+        await cms.create({ collection: 'users', data: { email, password, role } })
+      }
     }
   } finally {
     await cms.destroy()
