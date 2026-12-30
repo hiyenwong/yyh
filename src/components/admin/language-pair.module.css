@@ -1,6 +1,7 @@
 /* The Chinese field and its English copy sit in one row. The row, not the screen, decides when
    they stack: text and text areas need 600px, an editor with its toolbar needs 840px. */
 .layout { display: none; }
+.notice { width: 100%; min-width: 0; overflow-wrap: anywhere; }
 
 :global(.language-pair) {
   container-type: inline-size;
