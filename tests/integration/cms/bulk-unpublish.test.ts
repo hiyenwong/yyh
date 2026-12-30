@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { GET, PATCH } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
 let token: string
@@ -212,9 +213,9 @@ it.each([
 const bilingual = ['artworks', 'articles', 'exhibitions', 'publications', 'biographyEvents'] as const
 it.each(bilingual.flatMap((slug) => ['en', 'zh', 'both', 'one-down'].map((mode) => ({ slug, mode }))))(
   '$slug takes down $mode and preserves the complete latest version', async ({ slug, mode }) => {
-    const data = { title: `Original en ${mode}`, summary: 'Summary', images: [image], poster: image, startDate: '2020-01-01', dateValue: '1980', datePrecision: 'year' as const }
+    const data = { title: `Original en ${mode}`, summary: 'Summary', ...(slug === 'exhibitions' && { body: plainTextBody(['Preface']) }), images: [image], poster: image, startDate: '2020-01-01', dateValue: '1980', datePrecision: 'year' as const }
     const { id } = await cms.create({ collection: slug, locale: 'en', draft: true, data })
-    await cms.update({ collection: slug, id, locale: 'zh', draft: true, data: { title: '原文', summary: '摘要' } })
+    await cms.update({ collection: slug, id, locale: 'zh', draft: true, data: { title: '原文', summary: '摘要', ...(slug === 'exhibitions' && { body: plainTextBody(['前言']) }) } })
     for (const locale of (mode === 'en' ? ['en'] : mode === 'zh' ? ['zh'] : ['en', 'zh']) as ('en' | 'zh')[]) {
       await cms.update({ collection: slug, id, locale, data: { _status: 'published' } })
     }

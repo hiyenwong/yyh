@@ -41,13 +41,13 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
   await expect(row(page, 'B1 Column Work')).toContainText('2062')
   await expect(row(page, 'B1 Column Work').locator('img').first()).toBeVisible()
 
-  await expectColumns('exhibitions', ['Poster', 'Title', 'Venue', 'Period', 'Exhibition Status'])
+  await expectColumns('exhibitions', ['Poster', 'Title', 'Venue', 'Period', 'Status'])
   await expect(row(page, 'B1 Past Show')).toContainText('过去厅')
   await expect(row(page, 'B1 Past Show')).toContainText('2020-01-01 – 2020-02-01')
   await expect(row(page, 'B1 Past Show')).toContainText('Ended')
-  await expect(row(page, 'B1 Running Show')).toContainText('On view')
+  await expect(row(page, 'B1 Running Show')).toContainText('Now on')
   await expect(row(page, 'B1 Coming Show')).toContainText('Upcoming')
-  await expect(row(page, 'B1 Draft Show')).toContainText('Draft')
+  await expect(row(page, 'B1 Draft Show')).toContainText('Now on')
 
   await expectColumns('articles', ['Title', 'Type', 'Author', 'Source', 'Published At', 'Status'])
   await expect(row(page, 'B1 Essay')).toContainText('B1 期刊')
@@ -62,10 +62,10 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
   await page.getByRole('combobox', { name: 'Interface language' }).selectOption('zh')
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh')
   await expect(row(page, 'B1 Past Show')).toContainText('已结束')
-  await expect(page.locator('table thead th').filter({ hasText: '展览状态' })).toBeVisible()
-  await expect(row(page, 'B1 Running Show')).toContainText('展览中')
-  await expect(row(page, 'B1 Coming Show')).toContainText('未开始')
-  await expect(row(page, 'B1 Draft Show')).toContainText('草稿')
+  await expect(page.locator('table thead th').filter({ hasText: '状态' })).toBeVisible()
+  await expect(row(page, 'B1 Running Show')).toContainText('展出中')
+  await expect(row(page, 'B1 Coming Show')).toContainText('即将展出')
+  await expect(row(page, 'B1 Draft Show')).toContainText('展出中')
 })
 
 test('forms no longer ask for what was hidden, and keep what is stored', async ({ cms, page }) => {

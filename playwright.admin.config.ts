@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { DatabaseSync } from 'node:sqlite'
 import { defineConfig } from '@playwright/test'
 
 // 3101 unless E2E_ADMIN_PORT says otherwise, for a machine where that port is taken.
@@ -12,6 +13,8 @@ if (!process.env.YYH_ADMIN_TEST_RUN) {
   const directory = resolve('test-results/admin-state')
   mkdirSync(directory, { recursive: true })
   const workspace = mkdtempSync(join(directory, 'run-'))
+  // The server health check runs before globalSetup migrates this isolated database.
+  new DatabaseSync(join(workspace, 'yyh.db')).close()
 
   Object.assign(process.env, {
     YYH_ADMIN_TEST_RUN: workspace,

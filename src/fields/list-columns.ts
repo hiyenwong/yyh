@@ -7,5 +7,6 @@ function listColumn(name: string, en: string, zh: string, cell: string): Field {
 }
 
 export const workDimensionsColumn = listColumn('dimensions', 'Dimensions', '尺寸', 'WorkDimensionsCell')
-export const exhibitionPeriodColumn = listColumn('period', 'Period', '起止时间', 'ExhibitionPeriodCell')
-export const exhibitionStatusColumn = listColumn('exhibitionStatus', 'Exhibition Status', '展览状态', 'ExhibitionStatusCell')
+export const exhibitionVenueColumn = listColumn('exhibitionVenue', 'Venue', '举办场所', 'ExhibitionVenueCell')
+export const exhibitionPeriodColumn = listColumn('period', 'Period', '展期', 'ExhibitionPeriodCell')
+export const exhibitionStatusColumn = listColumn('exhibitionStatus', 'Status', '状态', 'ExhibitionStatusCell')
