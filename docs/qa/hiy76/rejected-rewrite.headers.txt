@@ -1,0 +1,13 @@
+HTTP/1.1 200 OK
+accept-ch: Sec-CH-Prefers-Color-Scheme
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+critical-ch: Sec-CH-Prefers-Color-Scheme
+x-powered-by: Next.js, Payload
+x-middleware-rewrite: http://localhost:3116/en/archive-not-found
+cache-control: private, no-cache, no-store, max-age=0, must-revalidate
+content-type: text/html; charset=utf-8
+date: Wed, 30 Dec 2026 08:31:48 GMT
+connection: keep-alive
+keep-alive: timeout=5
+transfer-encoding: chunked
+
