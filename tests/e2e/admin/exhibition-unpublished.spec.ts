@@ -11,9 +11,11 @@ test('HIY-69 distinguishes drafts, published content and substantive unpublished
   // A new version and updatedAt alone are not content changes.
   await cms.update(`/api/exhibitions/${published}?locale=zh&draft=true`, { title: `HIY69 published ${suffix}` })
   expect((await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })).ok()).toBeTruthy()
+  // Explicit columns isolate this check from another spec's saved column preferences.
+  const columns = encodeURIComponent(JSON.stringify(['poster', 'title', '_other_title', 'exhibitionVenue', 'period', 'exhibitionStatus', 'publicationStatus']))
   const show = async (ui: string, width = 1440) => {
     await page.setViewportSize({ width, height: 1000 })
-    await page.goto('/admin/collections/exhibitions?locale=zh')
+    await page.goto(`/admin/collections/exhibitions?locale=zh&columns=${columns}`)
     await page.getByLabel(/Interface language|界面语言/).selectOption(ui)
     await page.waitForLoadState('networkidle')
   }

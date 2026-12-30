@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { test } from './archive-fixtures'
 
 async function signIn(page: Page) {
@@ -130,7 +131,7 @@ test('publishes the other types of content one language at a time', async ({ cms
   page.setDefaultTimeout(10_000)
   const poster = await cms.upload('one-language-poster.webp', 'One language poster')
   const contents = [
-    { collection: 'exhibitions', missing: '海报', data: { poster, startDate: '2081-01-01' } },
+    { collection: 'exhibitions', missing: '海报', data: { poster, startDate: '2081-01-01', body: plainTextBody(['展览前言。']) } },
     { collection: 'articles', missing: '正文或摘要', data: { summary: '只有摘要的节选', publishedAt: '2081-01-01' } },
     { collection: 'publications', missing: '', data: { publishedAt: '2081-01-01' } },
     { collection: 'biographyEvents', missing: '日期', data: { dateValue: '2081', datePrecision: 'year' } },
