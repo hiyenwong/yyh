@@ -1,0 +1,78 @@
+# HIY-68 部署加固第二步：release 目录软链切换 + systemd — 执行步骤单
+
+> 范围：只实施仓库侧改动（本 PR）。**合并且仅当**本步骤单在服务器上全部演练通过后，由人工按窗口执行；任何一步验证失败即触发对应回滚动作。
+> 服务器：`ssh root@47.106.100.243`，应用根 `/srv/yyh`，systemd 服务 `yyh`，端口 `3000`，健康门 `http://127.0.0.1:3000/yyh/api/health`（要求 HTTP 200 且 JSON 含顶层 `"status":"ok"` 与 `"database":"ok"`）。
+
+## 0. 目标结构
+
+```
+/srv/yyh/
+├── repo/                 # git 检出（构建用），由 bootstrap 从根目录迁入
+├── releases/<sha>/       # 自包含构建产物（deploy.sh 写入，prune 按 keep N 清理）
+├── current -> releases/<sha>   # 原子软链（ln -sfn tmp + mv -T 同目录替换）
+├── data/                 # 共享状态，永不进 release：yyh.db、media/、backups/、deployed-sha
+├── .env                  # 共享环境，unit 用 EnvironmentFile 绝对路径加载
+└── bootstrap-backup/     # bootstrap 保存的旧 deploy.sh / 旧 unit / manifest（rollback.sh 依赖）
+```
+
+验收第一条（共享状态在软链外）由三层保证：
+1. `deploy.sh` 对 `DATABASE_URL`/`MEDIA_DIR` 做解析校验：release 布局下相对路径会解析进 `current/` 软链内 → 直接拒绝退出；
+2. `rsync` Staging release 时显式排除 `.git`、`data`、`.env*`；
+3. 新 unit `deploy/yyh.service`：`WorkingDirectory=/srv/yyh/current`，`EnvironmentFile=/srv/yyh/.env`（`.env` 内必须是绝对路径：`DATABASE_URL=file:/srv/yyh/data/yyh.db`、`MEDIA_DIR=/srv/yyh/data/media`）。
+
+## 1. 前置准备（合并且窗口开始前）
+
+| # | 步骤 | 验证命令与预期 |
+|---|------|----------------|
+| 1.1 | PR 合并前，先把本 PR 的三个脚本与 unit 模板传到服务器临时目录（bootstrap 不依赖脚本位于仓库内）：`scp scripts/bootstrap.sh scripts/rollback.sh deploy/yyh.service root@47.106.100.243:/tmp/hiy-68/` | `ssh root@47.106.100.243 ls -la /tmp/hiy-68/` 列出 3 个文件 |
+| 1.2 | 全量快照（快照是第 4 节回滚触发条件的兜底）：`ssh root@47.106.100.243 'systemctl stop yyh && tar -C /srv -czf /srv/yyh-pre-hiy68-step2-$(date +%Y%m%dT%H%M%SZ).tar.gz yyh && systemctl start yyh'` | `ls -lh /srv/yyh-pre-hiy68-step2-*.tar.gz`；`curl -fsS http://127.0.0.1:3000/yyh/api/health` 返回 `"status":"ok"` |
+| 1.3 | 确认 `.env` 已改绝对路径（否则 bootstrap 拒绝）：`grep -E '^(DATABASE_URL\|MEDIA_DIR)' /srv/yyh/.env` | 输出 `DATABASE_URL=file:/srv/yyh/data/yyh.db` 与 `MEDIA_DIR=/srv/yyh/data/media`；缺则先编辑 `.env`，**不要**继续 |
+| 1.4 | 确认 rsync 可用：`command -v rsync` | 有路径输出；没有则 `yum install -y rsync` |
+
+## 2. 演练（在备份目录上完整跑一遍，不动生产）
+
+| # | 步骤 | 验证命令与预期 |
+|---|------|----------------|
+| 2.1 | 目录级拷贝：`rsync -a /srv/yyh/ /srv/yyh-sandbox/` | `ls /srv/yyh-sandbox` 有 `scripts data .env`（`.env` 为隐藏文件，`ls -a` 确认） |
+| 2.2 | 空跑：`bash /tmp/hiy-68/bootstrap.sh --target /srv/yyh-sandbox --dry-run` | 全程 `[bootstrap] DRY-RUN:` 前缀，结尾 `Dry run finished; no changes were made.`，**无任何真实改动** |
+| 2.3 | 实跑（不装 unit）：`bash /tmp/hiy-68/bootstrap.sh --target /srv/yyh-sandbox` | 结尾打印 Verify 清单；`readlink /srv/yyh-sandbox/current` → `releases/<40位sha>`；`git -C /srv/yyh-sandbox/repo rev-parse HEAD` 输出该 sha；`ls /srv/yyh-sandbox` 只剩 `.env bootstrap-backup current data releases repo` |
+| 2.4 | 演练回滚：`bash /tmp/hiy-68/rollback.sh --target /srv/yyh-sandbox --yes --health-url ""` | 结尾 `Rollback complete`；`git -C /srv/yyh-sandbox rev-parse HEAD` 在根目录可用；`diff <(tar -tf ...) ` 或抽查 `scripts/deploy.sh` 内容为旧版（grep 不到 `releases/`） |
+| 2.5 | 演练后清理：`rm -rf /srv/yyh-sandbox` | 目录不存在；生产 `/srv/yyh` 结构未变：`systemctl status yyh` 仍 active |
+
+## 3. 正式窗口（低峰期，预估 10 分钟停机 + 观察）
+
+> 顺序约束：**先 bootstrap，后合并 PR**。合并会触发 CI deploy，新 workflow `cd $DEPLOY_PATH/repo`；若 repo 尚未就位，deploy job 会失败但不影响生产（脚本在服务器本地执行失败，服务保持运行）。
+
+| # | 步骤 | 验证命令与预期 |
+|---|------|----------------|
+| 3.1 | 合并前再确认生产健康：`curl -fsS http://127.0.0.1:3000/yyh/api/health` | `"status":"ok"`,`"database":"ok"`；不健康则停止窗口，先修生产 |
+| 3.2 | 正式 bootstrap（含 unit 安装与重启）：`bash /tmp/hiy-68/bootstrap.sh --install-unit --unit-file /tmp/hiy-68/yyh.service` | 结尾 `Bootstrap complete`；`ls /srv/yyh` 只剩 `.env bootstrap-backup current data releases repo` |
+| 3.3 | unit 生效验证：`systemctl show -p WorkingDirectory -p EnvironmentFiles yyh` | `WorkingDirectory=/srv/yyh/current`；`EnvironmentFiles=/srv/yyh/.env` |
+| 3.4 | 服务健康：`systemctl status yyh --no-pager` + `curl -fsS http://127.0.0.1:3000/yyh/api/health` | active (running)；health JSON `status:ok`、`database:ok`；`journalctl -u yyh -n 50 --no-pager` 无启动报错 |
+| 3.5 | 共享状态抽查：`ls -la /srv/yyh/current/data 2>&1`；`sqlite3 /srv/yyh/data/yyh.db '.tables'`（或 `ls -la /srv/yyh/data/yyh.db*`） | `current/data` 不存在（证明 app 没把数据写进软链内）；db 文件在 `/srv/yyh/data/` 且 mtime 正常 |
+| 3.6 | 合并 PR，观察 Actions deploy job | job 绿；服务器上 `readlink /srv/yyh/current` 变为新 SHA；`/srv/yyh/data/deployed-sha` 内容与新 SHA 一致 |
+| 3.7 | 合并后健康观察 10 分钟：`watch -n5 'curl -fsS http://127.0.0.1:3000/yyh/api/health'` | 持续 `status:ok`；`journalctl -u yyh -n 100 --no-pager` 无循环重启（`Restart=on-failure` 触发会在日志留痕） |
+
+## 4. 回滚触发条件与动作
+
+**bootstrap 阶段（3.2–3.5）任一验证不过：**
+- 动作：`bash /tmp/hiy-68/rollback.sh --target /srv/yyh --yes`（自动恢复旧 deploy.sh、旧 unit、回迁 repo 与文件树、重启服务并做健康门）。
+- 触发条件清单：
+  - 3.2 bootstrap 脚本本身报错退出（trap 会打印失败行号）；
+  - 3.3 unit 字段与预期不符；
+  - 3.4 服务起不来或 health 门 30 秒不过；
+  - 3.5 发现 `current/data` 存在或 db 异常。
+- 回滚后验证：`readlink /srv/yyh/current` 不存在、`git -C /srv/yyh rev-parse HEAD` 可用、`curl -fsS http://127.0.0.1:3000/yyh/api/health` 恢复 `status:ok`。验证不过则改用 1.2 的全量快照：`systemctl stop yyh && rm -rf /srv/yyh && tar -C /srv -xzf /srv/yyh-pre-hiy68-step2-*.tar.gz && systemctl daemon-reload && systemctl start yyh`。
+
+**deploy.sh 阶段（合并后 CI 部署）health 门不过：**
+- 无需人工介入：deploy.sh 内置回滚——软链自动回指上一 release 并 restart，再次健康探测通过后以非零退出报警，失败的 release 目录被删除。验证：`readlink /srv/yyh/current` 指向上一 SHA，`curl -fsS http://127.0.0.1:3000/yyh/api/health` 正常。
+- 若连上一 release 也起不来（极 unlikely）：`bash /tmp/hiy-68/rollback.sh --target /srv/yyh --yes`，或 1.2 快照兜底。
+
+## 5. 风险与说明
+
+- **磁盘占用**：每个 release 是含 `node_modules` 的自包含目录（rsync 复制为真实文件，非硬链）。keep=5 时约占 5 份构建体积，请窗口前 `df -h /srv` 确认余量，必要时设 `RELEASE_KEEP`（deploy.sh 环境变量）调小。
+- **mv -T 依赖 GNU coreutils**：生产为 Linux 无问题；脚本内置探测，非 GNU 环境（如 macOS 本地演练）自动退回等价的两步替换。
+- **CI/workflow 时序**：deploy job 改为 `cd $DEPLOY_PATH/repo`。bootstrap 未完成前合并会导致 deploy job 失败（不影响生产）；务必按 3.2 → 3.6 顺序执行。
+- **`.env` 双保险**：unit 用 `EnvironmentFile` 注入，app 自身的 dotenv 加载对 `current/` 内文件不生效（`.env` 在软链外），两者都以 `/srv/yyh/.env` 为准。
+- **releases prune 保护**：当前 release 与回滚来源 release 永不被 prune 删除；`data/backups` 仍按 keep 7 轮转。
+- **回滚后重试**：rollback.sh 保留 `bootstrap-backup/` 供审计；重新尝试第二步前需先清理（脚本会提示）。
