@@ -75,6 +75,7 @@ export interface Config {
     biographyEvents: BiographyEvent;
     media: Media;
     quotes: Quote;
+    autosaveSandbox: AutosaveSandbox;
     users: User;
     translationReviews: TranslationReview;
     'payload-kv': PayloadKv;
@@ -92,6 +93,7 @@ export interface Config {
     biographyEvents: BiographyEventsSelect<false> | BiographyEventsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     quotes: QuotesSelect<false> | QuotesSelect<true>;
+    autosaveSandbox: AutosaveSandboxSelect<false> | AutosaveSandboxSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     translationReviews: TranslationReviewsSelect<false> | TranslationReviewsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -1349,6 +1351,32 @@ export interface Quote {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "autosaveSandbox".
+ */
+export interface AutosaveSandbox {
+  id: number;
+  title?: string | null;
+  note?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
@@ -1843,6 +1871,17 @@ export interface QuotesSelect<T extends boolean = true> {
   _orig_author?: T;
   sourceArticle?: T;
   sourceUrl?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "autosaveSandbox_select".
+ */
+export interface AutosaveSandboxSelect<T extends boolean = true> {
+  title?: T;
+  note?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
