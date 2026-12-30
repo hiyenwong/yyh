@@ -37,7 +37,12 @@ export default defineConfig({
   outputDir: 'test-results/admin',
   use: { baseURL: siteUrl },
   webServer: {
-    command: `pnpm dev --hostname 127.0.0.1 --port ${port}`,
+    // A fresh test database does not exist until it is migrated, and /api/health opens the file
+    // read-only, so it 503s before that; migrating first is what lets the health gate pass.
+    command: `pnpm payload migrate && pnpm dev --hostname 127.0.0.1 --port ${port}`,
     url: `${siteUrl}/api/health`,
+    // Lets a developer run the tests against a server they already started (the workaround for
+    // the health gate on a fresh, not-yet-migrated database); CI always starts its own.
+    reuseExistingServer: !process.env.CI,
   },
 })

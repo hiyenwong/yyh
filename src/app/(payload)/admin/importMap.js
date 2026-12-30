@@ -31,6 +31,7 @@ import { LanguageStatus as LanguageStatus_234836b959a568034b2ec69a3233677f } fro
 import { LanguagePair as LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa } from '../../../components/admin/LanguagePair'
 import { PreviewLanguages as PreviewLanguages_e2973c45744b94cddc9908b8ca07e269 } from '../../../components/admin/PreviewLanguages'
 import { PublishPair as PublishPair_532658f424548410ffe3d030187dffaf } from '../../../components/admin/PublishPair'
+import { SaveDraftKeepingChanges as SaveDraftKeepingChanges_2d36034dba2dffe6a0ec88fa6a660612 } from '../../../components/admin/SaveDraftKeepingChanges'
 import { NoUnpublish as NoUnpublish_2cd51b07477114a79a4ba4c35a501f68 } from '../../../components/admin/NoUnpublish'
 import { SavedAtOnce as SavedAtOnce_e514af464b47c0c187f46e6080fca99f } from '../../../components/admin/SavedAtOnce'
 import { SaveAtOnce as SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822 } from '../../../components/admin/SaveAtOnce'
@@ -90,6 +91,7 @@ export const importMap = {
   "/components/admin/LanguagePair#LanguagePair": LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa,
   "/components/admin/PreviewLanguages#PreviewLanguages": PreviewLanguages_e2973c45744b94cddc9908b8ca07e269,
   "/components/admin/PublishPair#PublishPair": PublishPair_532658f424548410ffe3d030187dffaf,
+  "/components/admin/SaveDraftKeepingChanges#SaveDraftKeepingChanges": SaveDraftKeepingChanges_2d36034dba2dffe6a0ec88fa6a660612,
   "/components/admin/NoUnpublish#NoUnpublish": NoUnpublish_2cd51b07477114a79a4ba4c35a501f68,
   "/components/admin/SavedAtOnce#SavedAtOnce": SavedAtOnce_e514af464b47c0c187f46e6080fca99f,
   "/components/admin/SaveAtOnce#SaveAtOnce": SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822,
