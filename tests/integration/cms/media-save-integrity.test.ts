@@ -105,7 +105,7 @@ it.each(cases)('$name', async c => {
   const url = new URL(`/api/media/${created.id}?${c.locale === '' ? '' : `locale=${c.locale ?? 'en'}&`}${c.query ?? ''}`, origin)
   const response = await PATCH(new Request(url, { method: 'PATCH', body, headers }), { params: Promise.resolve({ slug: ['media', String(created.id)] }) })
   const responseBody = await response.json()
-  if (c.lock) expect(responseBody.errors[0].message).toBe(`Document with ID ${created.id} is currently locked by another user and cannot be modified.`)
+  if (c.lock) expect(responseBody.errors[0].message).toBe('Document locked. Another user is editing this record. You cannot save changes right now. Try again later.')
   const after = await snap(created.id, art.id)
   const oldNames = fileNames(before.doc)
   const currentNames = fileNames(after.doc)

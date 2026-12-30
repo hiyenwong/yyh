@@ -16,6 +16,7 @@ import { Quotes } from './collections/Quotes'
 import { TranslationReviews } from './collections/TranslationReviews'
 import { Users } from './collections/Users'
 import { getEnv } from './lib/env'
+import { localizeLockError } from './lib/payload/lock-message'
 
 const env = getEnv()
 const secret = process.env.PAYLOAD_SECRET
@@ -36,6 +37,7 @@ if (env.APP_ENV === 'production' && siteUrl.protocol !== 'https:' && !isIpAddres
 
 export default buildConfig({
   secret,
+  hooks: { afterError: [localizeLockError] },
   serverURL: siteUrl.origin,
   cors: [siteUrl.origin],
   csrf: [siteUrl.origin],
