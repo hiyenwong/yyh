@@ -23,7 +23,10 @@ it('leaves an existing or unassigned editor without write permission', async () 
 
 it('keeps an explicit resource and endpoint inventory so new collections cannot inherit a permissive default', () => {
   const resources = cms.config.collections.filter(({ slug }) => !slug.startsWith('payload-')).map(({ slug }) => slug).sort()
-  expect(resources).toEqual([...contentKeys, 'users', 'media', 'taxonomyTerms', 'translationReviews'].sort())
+  // autosaveSandbox is the e2e-only surface for the HIY-81 autosave/save coexistence checks:
+  // hidden from every real account, read/write restricted to authenticated staff, not part of
+  // the managed content keys.
+  expect(resources).toEqual([...contentKeys, 'users', 'media', 'taxonomyTerms', 'translationReviews', 'autosaveSandbox'].sort())
   expect(cms.config.globals.map(({ slug }) => slug).sort()).toEqual(['aboutPage', 'homePage', 'siteSettings'])
   for (const key of contentKeys) expect(cms.collections[key].config.access.update).toBeTypeOf('function')
   const endpoints = cms.collections.media.config.endpoints
