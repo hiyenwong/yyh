@@ -70,7 +70,7 @@ test('recovers invalid catalogue query bounds and keeps sort/perPage when cleari
 test('matches MoDao works filters, Years linkage, rapid clicks, focus retention and pagination rules (PROD-05)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/en/works')
-  const filterForm = page.locator('[data-archive-page=works] form')
+  const filterForm = page.locator('#works-filter')
   await expect(filterForm.getByText('works search by', { exact: true })).toBeVisible()
   await expect(filterForm.getByRole('link', { name: /Clear Filter/ })).toBeVisible()
   // No visible Apply filters button, no From/To year inputs, no XL, no Unknown, no fabricated medium/support.
@@ -351,7 +351,7 @@ test('switches decades and overrides an active year when JavaScript is disabled 
 
 test('restores scroll position after closing an artwork opened from out-of-bounds ?page=99 (QA-06)', async ({ page }) => {
   await page.setViewportSize({ width: 540, height: 500 })
-  await page.goto('/en/works?page=99', { waitUntil: 'networkidle' })
+  await page.goto('/en/works?perPage=40&page=99', { waitUntil: 'networkidle' })
   const work = page.getByRole('link', { name: /Trees/ })
   await work.scrollIntoViewIfNeeded()
   await page.evaluate(() => {
@@ -365,7 +365,7 @@ test('restores scroll position after closing an artwork opened from out-of-bound
   expect(previousScroll).toBeGreaterThan(300)
   await expect(page.getByRole('navigation', { name: 'Artwork navigation' })).toHaveAttribute('data-keyboard-ready', 'true')
   await page.keyboard.press('Escape')
-  await expect(page).toHaveURL(/\/en\/works$/)
+  await expect(page).toHaveURL(/\/en\/works\?perPage=40$/)
   await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - previousScroll)).toBeLessThan(5)
 })
 

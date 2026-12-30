@@ -7,31 +7,24 @@ import {
   decades,
   isPlainLeftClick,
   queryString,
+  paramsFromUrl,
   resolveOptimisticBase,
   selectedDecade,
   selectedYearDropdown,
   syncOptimisticState,
+  worksControlState,
   type OptimisticSyncState,
   type PageSize,
   type SearchParams,
   type SortOption,
+  type WorksControlState,
 } from '../../lib/content/queries'
 import { WorksPagination } from './WorksPagination'
 import styles from './archive.module.css'
 
 type Term = { slug: string; name: string }
 
-export type WorksControlState = {
-  genre: string[]
-  medium: string[]
-  support: string[]
-  size: string[]
-  from?: string
-  to?: string
-  sort: SortOption
-  perPage: PageSize
-  page: number
-}
+export type { WorksControlState } from '../../lib/content/queries'
 
 export function worksStateToSearchParams(state: WorksControlState): SearchParams {
   return {
@@ -52,6 +45,7 @@ export function WorksCatalogueShell({
   formAction,
   zh,
   initial,
+  requested = initial,
   genres,
   mediums,
   supports,
@@ -65,6 +59,7 @@ export function WorksCatalogueShell({
   formAction?: string
   zh: boolean
   initial: WorksControlState
+  requested?: WorksControlState
   genres: Term[]
   mediums: Term[]
   supports: Term[]
@@ -83,7 +78,7 @@ export function WorksCatalogueShell({
     pending: null,
   }))
   const latest = useRef<{ epoch: number; state: WorksControlState } | null>(null)
-  const currentSync = syncOptimisticState(synced, syncKey)
+  const currentSync = syncOptimisticState(synced, syncKey, synced.pending ? JSON.stringify(synced.pending) : undefined, JSON.stringify(requested))
   if (currentSync !== synced) setSynced(currentSync)
   const { epoch } = currentSync
   const draft = currentSync.pending ?? initial
@@ -94,10 +89,15 @@ export function WorksCatalogueShell({
 
   // Clear pending optimistic state when an external navigation targets this works route (e.g. header Works link during an in-flight RSC transition) or on browser history navigation.
   useEffect(() => {
-    const invalidateOptimistic = () => {
-      latest.current = null
-      setSynced((prev) => ({ key: prev.key, epoch: prev.epoch + 1, pending: null }))
+    const acceptNavigation = (destination: URL) => {
+      const state = worksControlState(paramsFromUrl(destination))
+      setSynced((prev) => {
+        const epoch = prev.epoch + 1
+        latest.current = { epoch, state }
+        return { key: prev.key, epoch, pending: state }
+      })
     }
+    const onPopState = () => acceptNavigation(new URL(window.location.href))
 
     const onDocumentClick = (event: MouseEvent) => {
       if (!isPlainLeftClick(event)) return
@@ -109,7 +109,7 @@ export function WorksCatalogueShell({
       try {
         const destination = new URL(target.href, window.location.href)
         if (destination.origin === window.location.origin && destination.pathname === window.location.pathname) {
-          invalidateOptimistic()
+          acceptNavigation(destination)
         }
       } catch {
         // Ignore malformed hrefs.
@@ -117,10 +117,10 @@ export function WorksCatalogueShell({
     }
 
     document.addEventListener('click', onDocumentClick, true)
-    window.addEventListener('popstate', invalidateOptimistic)
+    window.addEventListener('popstate', onPopState)
     return () => {
       document.removeEventListener('click', onDocumentClick, true)
-      window.removeEventListener('popstate', invalidateOptimistic)
+      window.removeEventListener('popstate', onPopState)
     }
   }, [])
 
@@ -190,7 +190,7 @@ export function WorksCatalogueShell({
   }
 
   function goToPage(targetPage: number) {
-    apply((current) => ({ ...current, page: targetPage }), 'push')
+    apply((current) => ({ ...current, page: Math.max(1, Math.min(targetPage, Math.ceil(total / current.perPage))) }), 'push')
   }
 
   function toggleOnEnter(event: KeyboardEvent<HTMLInputElement>) {
@@ -436,10 +436,11 @@ export function WorksCatalogueShell({
 
       <WorksPagination
         action={action}
+        formAction={formAction}
         zh={zh}
         draft={draft}
         total={total}
-        totalPages={totalPages}
+        totalPages={draft.perPage === initial.perPage ? totalPages : Math.max(1, Math.ceil(total / draft.perPage))}
         onPageChange={goToPage}
         onPerPageChange={changePerPage}
       />

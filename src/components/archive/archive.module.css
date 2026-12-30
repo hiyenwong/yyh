@@ -224,7 +224,7 @@
 .pageButton { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding-inline: .3rem; border: 1px solid #d0d0cc; border-radius: 5px; background: #ffffff; color: var(--ink); text-decoration: none; font: inherit; cursor: pointer; }
 .pageButton:hover:not(:disabled):not([aria-current="page"]) { border-color: #8f8f87; }
 .pageButton[aria-current="page"] { background: #333333; color: #ffffff; border-color: #333333; }
-.pageButton:disabled { opacity: .48; cursor: not-allowed; color: #606060; }
+.pageButton:disabled, .pageButton[aria-disabled="true"] { opacity: .48; cursor: not-allowed; color: #606060; }
 .pageEllipsis { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid #d0d0cc; border-radius: 5px; background: #ffffff; color: #4f4f4f; user-select: none; }
 .perPageWrap { display: inline-flex; align-items: center; order: 3; }
 .perPageSelect { appearance: none; -webkit-appearance: none; width: 150px; height: 30px; padding: 0 1.65rem 0 .55rem; border: 1px solid #d0d0cc; border-radius: 5px; background-color: #ffffff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8L9.5 4.5' stroke='%23606060' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .5rem center; background-size: .72rem; color: #4f4f4f; font: inherit; cursor: pointer; }

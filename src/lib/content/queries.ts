@@ -6,6 +6,17 @@ export type SortOption = (typeof sortOptions)[number]
 export const sizes = ['s', 'm', 'l'] as const
 export const pageSizes = [20, 40, 60] as const
 export type PageSize = (typeof pageSizes)[number]
+export type WorksControlState = {
+  genre: string[]
+  medium: string[]
+  support: string[]
+  size: string[]
+  from?: string
+  to?: string
+  sort: SortOption
+  perPage: PageSize
+  page: number
+}
 export const decades = [1970, 1980, 1990, 2000, 2010] as const
 export const entryTypes = ['biography', 'artwork', 'exhibition', 'article', 'publication'] as const
 
@@ -25,8 +36,20 @@ export function positivePage(params: SearchParams): number {
 
 export function clampPage(params: SearchParams, totalPages: number): number {
   const maxPage = Math.max(1, totalPages)
-  const parsed = positivePage(params)
+  const jump = values(params, 'goToPage')[0]
+  const parsed = jump === undefined ? positivePage(params) : resolveGoToPage(jump, maxPage) ?? positivePage(params)
   return parsed < 1 ? 1 : Math.min(parsed, maxPage)
+}
+
+/** Server snapshots and external navigations use the same validated filter state. */
+export function worksControlState(params: SearchParams, totalPages = Number.MAX_SAFE_INTEGER): WorksControlState {
+  const range = resolvedYearRange(params)
+  return {
+    genre: values(params, 'genre'), medium: values(params, 'medium'),
+    support: values(params, 'support'), size: values(params, 'size'),
+    from: range.from?.toString(), to: range.to?.toString(),
+    sort: parseSort(params), perPage: pageSize(params), page: clampPage(params, totalPages),
+  }
 }
 
 export function pageSize(params: SearchParams): PageSize {
@@ -209,6 +232,13 @@ export function listWorks(entries: ArchiveEntry[], params: SearchParams, locale:
     && (!size.length || size.includes(entry.size ?? 'unknown'))
     && facets.every(([facet, selected]) => !selected.length || selected.some((value) => entry[facet]?.includes(value))))
     .sort((left, right) => {
+      if (sort !== 'title-asc') {
+        // Missing values belong at the end in either direction. Zero area is
+        // a real measurement; keep the existing comparator and tie-breaks.
+        const missingLeft = sort.startsWith('size-') ? left.area == null : !left.date
+        const missingRight = sort.startsWith('size-') ? right.area == null : !right.date
+        if (missingLeft !== missingRight) return missingLeft ? 1 : -1
+      }
       switch (sort) {
         case 'title-asc': return left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug)
         case 'date-asc': return left.date.localeCompare(right.date) || left.slug.localeCompare(right.slug)
@@ -278,9 +308,14 @@ export function canonicalWorksRoute(route: string): string {
 
 export type OptimisticSyncState<T> = { key: string; epoch: number; pending: T | null }
 
-/** Advances the epoch and clears optimistic state whenever the server snapshot key changes, preventing ABA resurrection. */
-export function syncOptimisticState<T>(current: OptimisticSyncState<T>, nextKey: string): OptimisticSyncState<T> {
+/** Accept matching snapshots; preserve a newer pending intent across older responses. */
+export function syncOptimisticState<T>(current: OptimisticSyncState<T>, nextKey: string, pendingKey?: string, responseKey = nextKey): OptimisticSyncState<T> {
+  // The latest request may legitimately be normalized by the server (for
+  // example page 2 becomes page 1 after a filter reduces the result count).
+  if (current.pending && pendingKey !== undefined && pendingKey === responseKey) return { key: nextKey, epoch: current.epoch + 1, pending: null }
   if (current.key === nextKey) return current
+  // An older in-flight response must not replace a newer user intent.
+  if (current.pending && pendingKey !== undefined && pendingKey !== nextKey) return { ...current, key: nextKey }
   return { key: nextKey, epoch: current.epoch + 1, pending: null }
 }
 

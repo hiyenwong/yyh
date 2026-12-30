@@ -150,6 +150,14 @@ export function prototypeArchive(locale: Locale, { includeTestExamples = true }:
     },
   )
   if (includeTestExamples) {
+    // Exactly 21 fixture works cross the 20/40 page-size boundary. These records
+    // never enter the local-design import (which passes includeTestExamples:false).
+    for (let index = 0; index < 4; index++) entries.push({
+      type: 'artwork', slug: `test-pagination-${index + 1}`,
+      title: local(`ZZ pagination test work ${index + 1}`, `ZZ 分页测试作品 ${index + 1}`),
+      date: '', genre: ['figure'], area: [0, 10, 10, undefined][index],
+      images: [image('blue', local('Pagination test artwork', '分页测试作品'))],
+    })
     // Test-only overflow example exercises yearly expansion without inventing archive dates.
     entries.push({ type: 'article', slug: 'test-undated-literature', category: 'literature', date: '', title: local('Additional undated literature (test fixture)', '未标年文献（测试样例）'), images: [] })
     entries.push({
