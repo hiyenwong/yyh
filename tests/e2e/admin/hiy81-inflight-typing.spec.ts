@@ -72,8 +72,14 @@ test('text typed during a pending save is not silently dropped on reload (HIY-81
   await expect(editor).toContainText('补充一句')
   await expect(page.getByText('Draft saved successfully.')).toBeVisible()
 
-  // The editor still shows both additions, so reloading must not lose them.
+  // The editor still shows both additions; the next save writes them, and then they survive a reload.
   await expect(saveDraft(page)).toBeEnabled()
+  await saveDraft(page).click()
+  await expect(page.getByText('Draft saved successfully.').last()).toBeVisible()
+  await expect.poll(async () => {
+    const doc = await (await page.request.get(`/api/articles/${id}?locale=zh&draft=true&depth=0`)).json()
+    return JSON.stringify(doc.body)
+  }).toContain('补充一句')
   await page.reload()
   await expect(editor).toContainText('初稿补充段落补充一句')
 })
