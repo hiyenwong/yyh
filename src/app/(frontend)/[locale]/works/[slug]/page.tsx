@@ -39,7 +39,7 @@ export default async function Viewer({ params, searchParams }: {
       <EntryJsonLd entry={work} />
       <ViewerNav previous={destination(-1)} next={destination(1)} close={root + query} zh={locale === 'zh'} />
       <div className={styles.viewerImage}>
-        {work.images[0] && <ZoomImage image={work.images[0]} zh={locale === 'zh'} />}
+        {work.images[0] && <ZoomImage key={work.slug} image={work.images[0]} zh={locale === 'zh'} />}
       </div>
       <div className={styles.viewerFacts}>
       <h1>{work.title}</h1>
