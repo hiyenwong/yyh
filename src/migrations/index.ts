@@ -16,6 +16,7 @@ import * as migration_20261230_075415_hiy81_autosave_sandbox from './20261230_07
 import * as migration_20261230_124842_home_studio_wechat from './20261230_124842_home_studio_wechat';
 import * as migration_20261230_130803_hiy9_mfa_email from './20261230_130803_hiy9_mfa_email';
 import * as migration_20261231_040457_article_body_merge from './20261231_040457_article_body_merge';
+import * as migration_20261231_043841_hiy118_artwork_relations from './20261231_043841_hiy118_artwork_relations';
 
 export const migrations = [
   {
@@ -106,6 +107,11 @@ export const migrations = [
   {
     up: migration_20261231_040457_article_body_merge.up,
     down: migration_20261231_040457_article_body_merge.down,
-    name: '20261231_040457_article_body_merge'
+    name: '20261231_040457_article_body_merge',
+  },
+  {
+    up: migration_20261231_043841_hiy118_artwork_relations.up,
+    down: migration_20261231_043841_hiy118_artwork_relations.down,
+    name: '20261231_043841_hiy118_artwork_relations',
   },
 ];

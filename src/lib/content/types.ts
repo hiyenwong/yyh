@@ -3,6 +3,23 @@ import type { HomeWorkGroup } from './home'
 
 export type EntryType = 'artwork' | 'exhibition' | 'article' | 'publication' | 'biography'
 export type ArchiveImage = { url: string; alt: string; width: number; height: number; credit?: string; caption?: string; section?: string }
+export type RelatedExhibition = {
+  slug: string
+  title: string
+  venue?: string
+  city?: string
+  country?: string
+  startDate?: string
+  year?: string
+}
+export type RelatedPublication = {
+  slug: string
+  title: string
+  publisher?: string
+  place?: string
+  publishedAt?: string
+  year?: string
+}
 export type ArchiveEntry = {
   type: EntryType
   slug: string
@@ -24,6 +41,8 @@ export type ArchiveEntry = {
   author?: string
   category?: string
   related?: string[]
+  relatedExhibitions?: RelatedExhibition[]
+  relatedPublications?: RelatedPublication[]
   contents?: string
 }
 export type ArchiveQuote = { key: string; text: string; author?: string; href?: string }

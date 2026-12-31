@@ -1,12 +1,136 @@
-import { adminLabel, adminOption } from '../i18n/admin'
+import { canManage } from '../access/collections'
+import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { homeWorkFields } from '../lib/content/home'
 import { protectReferences } from '../lib/content/references'
-import type { CollectionBeforeChangeHook, Field } from 'payload'
+import type { CollectionBeforeChangeHook, CollectionBeforeValidateHook, Field, PayloadRequest } from 'payload'
 import { checkDate, dateFields } from '../fields/date'
 import { workDimensionsColumn } from '../fields/list-columns'
+import { failField, nestedRequest } from '../fields/publishing'
 import { retiredAdmin } from '../fields/retired'
 import { seoField } from '../fields/seo'
 import { bilingualCollection } from './bilingual'
+
+type ArtworkRelationField = 'relatedExhibitions' | 'relatedPublications'
+type ArtworkRelationTarget = 'exhibitions' | 'publications'
+
+const ARTWORK_RELATION_FIELDS: readonly { field: ArtworkRelationField; target: ArtworkRelationTarget }[] = [
+  { field: 'relatedExhibitions', target: 'exhibitions' },
+  { field: 'relatedPublications', target: 'publications' },
+]
+
+function parsePositiveId(value: unknown): number | null {
+  const raw = typeof value === 'object' && value !== null && 'id' in value
+    ? (value as { id: unknown }).id
+    : value
+  if (typeof raw === 'number') {
+    return Number.isSafeInteger(raw) && raw > 0 ? raw : null
+  }
+  if (typeof raw === 'string' && /^[1-9]\d*$/.test(raw)) {
+    const parsed = Number(raw)
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
+  }
+  return null
+}
+
+function extractLinkedIds(value: unknown): Set<number> {
+  const linked = new Set<number>()
+  if (!Array.isArray(value)) return linked
+  for (const item of value) {
+    const id = parsePositiveId(item)
+    if (id !== null) linked.add(id)
+  }
+  return linked
+}
+
+async function normalizeArtworkRelation(
+  req: PayloadRequest,
+  field: ArtworkRelationField,
+  target: ArtworkRelationTarget,
+  value: unknown,
+  originalDoc: Record<string, unknown> | undefined,
+): Promise<number[] | null> {
+  if (value === null) return null
+  if (!Array.isArray(value)) {
+    failField(req, field, adminMessage(req.i18n.language, 'Invalid selection.', '所选关联项无效。'))
+  }
+  if (value.length === 0) return []
+
+  const seen = new Set<number>()
+  const deduped: number[] = []
+  for (const item of value) {
+    const id = parsePositiveId(item)
+    if (id === null) {
+      failField(req, field, adminMessage(req.i18n.language, 'Invalid reference ID.', '包含无效的关联 ID。'))
+    }
+    if (!seen.has(id)) {
+      seen.add(id)
+      deduped.push(id)
+    }
+  }
+
+  const alreadyLinked = extractLinkedIds(originalDoc?.[field])
+  const kept = deduped.filter((id) => alreadyLinked.has(id))
+  const added = deduped.filter((id) => !alreadyLinked.has(id))
+  const valid = new Set<number>()
+
+  if (kept.length > 0) {
+    const keptFound = await req.payload.find({
+      collection: target,
+      where: { id: { in: kept } },
+      depth: 0,
+      limit: kept.length,
+      pagination: false,
+      draft: false,
+      overrideAccess: true,
+      req: nestedRequest(req),
+    })
+    for (const doc of keptFound.docs) valid.add(Number(doc.id))
+  }
+
+  if (added.length > 0) {
+    const restrictTarget = Boolean(req.user && !canManage(req.user, target))
+    const addedFound = await req.payload.find({
+      collection: target,
+      where: { id: { in: added } },
+      depth: 0,
+      limit: added.length,
+      pagination: false,
+      draft: false,
+      ...(restrictTarget ? { overrideAccess: false, user: req.user } : { overrideAccess: true }),
+      req: nestedRequest(req),
+    })
+    for (const doc of addedFound.docs) valid.add(Number(doc.id))
+  }
+
+  const missing = deduped.filter((id) => !valid.has(id))
+  if (missing.length > 0) {
+    const enTarget = target === 'exhibitions' ? 'exhibition' : 'publication'
+    const zhTarget = target === 'exhibitions' ? '展览' : '出版物'
+    failField(
+      req,
+      field,
+      adminMessage(
+        req.i18n.language,
+        `Referenced ${enTarget} not found or inaccessible: ${missing.map((id) => `#${id}`).join(', ')}.`,
+        `所选${zhTarget}不存在或无权引用：${missing.map((id) => `#${id}`).join('、')}。`,
+      ),
+    )
+  }
+
+  return deduped
+}
+
+const normalizeArtworkRelations: CollectionBeforeValidateHook = async ({ data, originalDoc, req }) => {
+  if (!data) return data
+  let updated: Record<string, unknown> | undefined
+  for (const { field, target } of ARTWORK_RELATION_FIELDS) {
+    if (data[field] === undefined) continue
+    const normalized = await normalizeArtworkRelation(req, field, target, data[field], originalDoc as Record<string, unknown> | undefined)
+    updated ??= { ...data }
+    updated[field] = normalized
+  }
+  return updated ?? data
+}
 
 function taxonomyField(name: 'genre' | 'medium' | 'support', en: string, zh: string): Field {
   return {
@@ -26,6 +150,7 @@ export const Artworks = bilingualCollection({
   labels: { singular: adminLabel('Artwork', '作品'), plural: adminLabel('Artworks', '作品') },
   defaultColumns: ['images', 'title', 'year', 'genre', 'medium', 'dimensions', 'sizeBucket', '_status'],
   hooks: {
+    beforeValidate: [normalizeArtworkRelations],
     beforeChange: [checkDate, setSizeBucket],
     beforeDelete: [protectReferences([
       { collection: 'exhibitions', fields: ['artworks'] },
@@ -47,6 +172,28 @@ export const Artworks = bilingualCollection({
     { name: 'sizeBucket', label: adminLabel('Size Bucket', '尺寸档位'), type: 'select', options: [adminOption('s', 'S', '小'), adminOption('m', 'M', '中'), adminOption('l', 'L', '大'), adminOption('unknown', 'Unknown', '未注明')], index: true, admin: { readOnly: true } },
     { name: 'images', label: adminLabel('Images', '作品图片'), type: 'upload', relationTo: 'media', hasMany: true },
     workDimensionsColumn,
+    {
+      name: 'relatedExhibitions',
+      label: adminLabel('Related Exhibitions', '相关展览'),
+      type: 'relationship',
+      relationTo: 'exhibitions',
+      hasMany: true,
+      admin: {
+        className: 'yyh-artwork-relations',
+        description: adminLabel('Search exhibition title, venue, or year…', '搜索展览标题、场馆或年份…'),
+      },
+    },
+    {
+      name: 'relatedPublications',
+      label: adminLabel('Related Publications', '相关出版物'),
+      type: 'relationship',
+      relationTo: 'publications',
+      hasMany: true,
+      admin: {
+        className: 'yyh-artwork-relations',
+        description: adminLabel('Search publication title, publisher, or year…', '搜索出版物标题、出版社或年份…'),
+      },
+    },
     seoField,
   ],
 }, [{ path: 'images', label: adminLabel('primary image', '主图') }])
