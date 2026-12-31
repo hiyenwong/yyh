@@ -41,7 +41,7 @@ export default async function Viewer({ params, searchParams }: {
   const dimensionsLine = work.dimensions?.trim() ?? ''
   const dateLine = work.date.trim()
   const summaryLine = work.summary?.trim() ?? ''
-  const { exhibitions: relatedExhibitions, publications: relatedPublications } = relatedLinksForWork(archive.entries, work, locale)
+  const { exhibitions: relatedExhibitions, publications: relatedPublications } = relatedLinksForWork(work, locale)
   const hasRelated = relatedExhibitions.length > 0 || relatedPublications.length > 0
   return (
     <article className={styles.viewer} data-archive-page="viewer">

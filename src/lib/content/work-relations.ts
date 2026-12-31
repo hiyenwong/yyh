@@ -1,5 +1,5 @@
 import type { Locale } from '../../i18n/locale'
-import type { ArchiveEntry } from './types'
+import type { ArchiveEntry, RelatedExhibition, RelatedPublication } from './types'
 
 export type RelationRef = number | { id: number; _status?: string | null; slug?: string | null }
 export type RelationList = RelationRef[] | null | undefined
@@ -39,38 +39,39 @@ export function extractFourDigitYear(raw?: string | null): string | undefined {
   return Number(match[1]) > 0 ? match[1] : undefined
 }
 
-export function formatRelatedExhibitionLabel(
-  entry: Pick<ArchiveEntry, 'title' | 'venue' | 'city' | 'country' | 'date'>,
-  locale: Locale,
-): string {
+// Prefer item.year when supplied (PR #41 frozen contract); fall back to the 4-digit year of startDate/publishedAt.
+export function resolveRelatedYear(year?: string | null, fallbackDate?: string | null): string | undefined {
+  return extractFourDigitYear(year) ?? extractFourDigitYear(fallbackDate)
+}
+
+export function formatRelatedExhibitionLabel(item: RelatedExhibition, locale: Locale): string {
   return joinNonEmpty([
-    entry.title,
-    entry.venue,
-    entry.city,
-    entry.country,
-    extractFourDigitYear(entry.date),
+    item.title,
+    item.venue,
+    item.city,
+    item.country,
+    resolveRelatedYear(item.year, item.startDate),
   ], locale)
 }
 
-export function formatRelatedPublicationLabel(
-  entry: Pick<ArchiveEntry, 'title' | 'publisher' | 'publicationPlace' | 'date'>,
-  locale: Locale,
-): string {
+export function formatRelatedPublicationLabel(item: RelatedPublication, locale: Locale): string {
   return joinNonEmpty([
-    entry.title,
-    entry.publisher,
-    entry.publicationPlace,
-    extractFourDigitYear(entry.date),
+    item.title,
+    item.publisher,
+    item.place,
+    resolveRelatedYear(item.year, item.publishedAt),
   ], locale)
 }
 
-export function compareRelatedEntries(
-  left: Pick<ArchiveEntry, 'title' | 'date' | 'slug'>,
-  right: Pick<ArchiveEntry, 'title' | 'date' | 'slug'>,
+function compareByYearTitleSlug(
+  left: { slug: string; title: string; year?: string },
+  leftFallbackDate: string | undefined,
+  right: { slug: string; title: string; year?: string },
+  rightFallbackDate: string | undefined,
   locale: Locale,
 ): number {
-  const leftYearStr = extractFourDigitYear(left.date)
-  const rightYearStr = extractFourDigitYear(right.date)
+  const leftYearStr = resolveRelatedYear(left.year, leftFallbackDate)
+  const rightYearStr = resolveRelatedYear(right.year, rightFallbackDate)
   const leftYear = leftYearStr ? Number(leftYearStr) : null
   const rightYear = rightYearStr ? Number(rightYearStr) : null
   if (leftYear !== rightYear) {
@@ -81,28 +82,37 @@ export function compareRelatedEntries(
   return left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug)
 }
 
-// Unions optional forward relation references with reverse links from already-published
-// current-locale documents, filtering strictly to published targets and deduplicating by id/slug.
-export function collectPublishedRelationSlugs(
-  publishedTargets: PublishedDocRef[],
+export function compareRelatedExhibitions(left: RelatedExhibition, right: RelatedExhibition, locale: Locale): number {
+  return compareByYearTitleSlug(left, left.startDate, right, right.startDate, locale)
+}
+
+export function compareRelatedPublications(left: RelatedPublication, right: RelatedPublication, locale: Locale): number {
+  return compareByYearTitleSlug(left, left.publishedAt, right, right.publishedAt, locale)
+}
+
+// Temporary HIY-118 fallback helper until PR #41 merges into main: unions optional forward relation refs
+// with reverse links from published current-locale documents, filtering strictly to _status === 'published'
+// and deduplicating by id and slug.
+export function collectPublishedRelatedDocs<T extends PublishedDocRef>(
+  publishedTargets: T[],
   forwardRefs: RelationList,
   reverseTargets: (PublishedDocRef & { refs: RelationList })[],
   ownerId: number,
-): string[] {
-  const publishedById = new Map<number, string>()
+): T[] {
+  const publishedById = new Map<number, T>()
   for (const target of publishedTargets) {
-    if (isPublishedDoc(target) && target.slug) publishedById.set(target.id, target.slug)
+    if (isPublishedDoc(target) && target.slug) publishedById.set(target.id, target)
   }
   const seenIds = new Set<number>()
   const seenSlugs = new Set<string>()
-  const result: string[] = []
+  const result: T[] = []
   const addById = (id: number) => {
     if (seenIds.has(id)) return
-    const slug = publishedById.get(id)
-    if (!slug || seenSlugs.has(slug)) return
+    const target = publishedById.get(id)
+    if (!target || seenSlugs.has(target.slug)) return
     seenIds.add(id)
-    seenSlugs.add(slug)
-    result.push(slug)
+    seenSlugs.add(target.slug)
+    result.push(target)
   }
   for (const ref of forwardRefs ?? []) {
     if (typeof ref !== 'number' && ref._status != null && ref._status !== 'published') continue
@@ -117,46 +127,55 @@ export function collectPublishedRelationSlugs(
   return result
 }
 
+export function collectPublishedRelationSlugs(
+  publishedTargets: PublishedDocRef[],
+  forwardRefs: RelationList,
+  reverseTargets: (PublishedDocRef & { refs: RelationList })[],
+  ownerId: number,
+): string[] {
+  return collectPublishedRelatedDocs(publishedTargets, forwardRefs, reverseTargets, ownerId).map(({ slug }) => slug)
+}
+
 export function relatedLinksForWork(
-  entries: ArchiveEntry[],
-  work: ArchiveEntry,
+  work: Pick<ArchiveEntry, 'relatedExhibitions' | 'relatedPublications'>,
   locale: Locale,
 ): { exhibitions: RelatedLinkItem[]; publications: RelatedLinkItem[] } {
-  const resolve = (
-    kind: 'exhibition' | 'publication',
-    forwardSlugs: string[] | undefined,
-    format: (entry: ArchiveEntry, locale: Locale) => string,
-  ): RelatedLinkItem[] => {
-    const bySlug = new Map<string, ArchiveEntry>()
-    const matched = new Map<string, ArchiveEntry>()
-    for (const entry of entries) {
-      if (entry.type !== kind) continue
-      bySlug.set(entry.slug, entry)
-      if ((entry.related ?? []).includes(work.slug)) {
-        matched.set(entry.slug, entry)
-      }
+  const dedupeBySlug = <T extends { slug: string }>(items: T[] | undefined): T[] => {
+    const seen = new Set<string>()
+    const unique: T[] = []
+    for (const item of items ?? []) {
+      if (!item.slug || seen.has(item.slug)) continue
+      seen.add(item.slug)
+      unique.push(item)
     }
-    for (const slug of forwardSlugs ?? []) {
-      const target = bySlug.get(slug)
-      if (target) matched.set(target.slug, target)
-    }
-    const route = kind === 'exhibition' ? 'exhibitions' : 'publications'
-    return [...matched.values()]
-      .sort((left, right) => compareRelatedEntries(left, right, locale))
-      .map((entry) => {
-        const yearStr = extractFourDigitYear(entry.date)
-        return {
-          slug: entry.slug,
-          title: entry.title,
-          label: format(entry, locale),
-          href: `/${locale}/${route}/${entry.slug}`,
-          year: yearStr ? Number(yearStr) : null,
-        }
-      })
+    return unique
   }
 
-  return {
-    exhibitions: resolve('exhibition', work.relatedExhibitions, formatRelatedExhibitionLabel),
-    publications: resolve('publication', work.relatedPublications, formatRelatedPublicationLabel),
-  }
+  const exhibitions = dedupeBySlug(work.relatedExhibitions)
+    .sort((left, right) => compareRelatedExhibitions(left, right, locale))
+    .map((item): RelatedLinkItem => {
+      const yearStr = resolveRelatedYear(item.year, item.startDate)
+      return {
+        slug: item.slug,
+        title: item.title,
+        label: formatRelatedExhibitionLabel(item, locale),
+        href: `/${locale}/exhibitions/${item.slug}`,
+        year: yearStr ? Number(yearStr) : null,
+      }
+    })
+
+  const publications = dedupeBySlug(work.relatedPublications)
+    .sort((left, right) => compareRelatedPublications(left, right, locale))
+    .map((item): RelatedLinkItem => {
+      const yearStr = resolveRelatedYear(item.year, item.publishedAt)
+      return {
+        slug: item.slug,
+        title: item.title,
+        label: formatRelatedPublicationLabel(item, locale),
+        href: `/${locale}/publications/${item.slug}`,
+        year: yearStr ? Number(yearStr) : null,
+      }
+    })
+
+  return { exhibitions, publications }
 }
