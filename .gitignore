@@ -1,6 +1,8 @@
 .DS_Store
 node_modules/
 .next/
+.next.staging/
+.next.prev/
 next-env.d.ts
 *.tsbuildinfo
 .env*

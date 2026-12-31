@@ -15,21 +15,40 @@ SKIP_RESTART=false
 SKIP_PRUNE=false
 DEPLOY_REF=""
 DEPLOYED_SHA=""
+ARTIFACT_PATH=""
+ARTIFACT_MANIFEST=""
+ARTIFACT_SHA256=""
+
+STAGING_DIR="$ROOT_DIR/.next.staging"
+PREV_NEXT_DIR="$ROOT_DIR/.next.prev"
+SWAPPED_NEXT=false
+HAD_PREV_NEXT=false
+SNAPSHOT_DIR=""
+MIGRATION_RAN=false
+
+cleanup_staging() {
+  rm -rf "$STAGING_DIR"
+}
+trap cleanup_staging EXIT
 
 usage() {
   cat <<'EOF'
 Usage: scripts/deploy.sh [options]
 
 Options:
-  --pull          Pull latest code with git (fast-forward only) before deploying
-  --ref <SHA>     Fetch origin and check out the given 40-character commit SHA
-                  (detached HEAD; mutually exclusive with --pull; the SHA is
-                  recorded to data/deployed-sha once the health gate passes)
-  --checks        Run lint and typecheck before building
-  --skip-backup   Skip the pre-deploy SQLite + media snapshot
-  --skip-restart  Install, build, backup and migrate without restarting the app
-  --skip-prune    Skip pruning of old pre-deploy backups after a healthy deploy
-  -h, --help      Show this help
+  --pull                     Pull latest code with git (fast-forward only) before deploying
+  --ref <SHA>                Fetch origin and check out the given 40-character commit SHA
+                             (detached HEAD; mutually exclusive with --pull; the SHA is
+                             recorded to data/deployed-sha once the health gate passes)
+  --artifact <path>          Deploy a prebuilt .next tarball (.tar.gz) instead of running
+                             a local `next build` (requires --artifact-manifest and --artifact-sha256)
+  --artifact-manifest <path> JSON manifest accompanying --artifact
+  --artifact-sha256 <hex>    Expected 64-character hex SHA-256 of --artifact
+  --checks                   Run lint and typecheck before building
+  --skip-backup              Skip the pre-deploy SQLite + media snapshot
+  --skip-restart             Install, stage/build, backup and migrate without restarting the app
+  --skip-prune               Skip pruning of old pre-deploy backups after a healthy deploy
+  -h, --help                 Show this help
 
 Environment (loaded from ENV_FILE, or .env.production / .env):
   APP_ENV=production
@@ -48,6 +67,7 @@ Optional deploy settings:
   SERVICE_NAME=yyh            # systemd unit or pm2 process name
   PORT=3000                   # local listener port used by pm2 and health check
   HEALTH_URL=http://127.0.0.1:${PORT}/api/health   # set empty to disable
+  HEALTH_TIMEOUT_SECONDS=30   # max seconds to wait for health check
 EOF
 }
 
@@ -57,6 +77,21 @@ while [[ $# -gt 0 ]]; do
     --ref)
       [[ $# -ge 2 ]] || die "--ref requires a 40-character commit SHA"
       DEPLOY_REF="$2"
+      shift
+      ;;
+    --artifact)
+      [[ $# -ge 2 ]] || die "--artifact requires a tarball path"
+      ARTIFACT_PATH="$2"
+      shift
+      ;;
+    --artifact-manifest)
+      [[ $# -ge 2 ]] || die "--artifact-manifest requires a manifest path"
+      ARTIFACT_MANIFEST="$2"
+      shift
+      ;;
+    --artifact-sha256)
+      [[ $# -ge 2 ]] || die "--artifact-sha256 requires a 64-character hex SHA-256"
+      ARTIFACT_SHA256="$2"
       shift
       ;;
     --checks) RUN_CHECKS=true ;;
@@ -73,6 +108,15 @@ if [[ -n "$DEPLOY_REF" ]]; then
   [[ "$DEPLOY_REF" =~ ^[0-9a-fA-F]{40}$ ]] || die "--ref must be a full 40-character hex SHA, got: $DEPLOY_REF"
   [[ "$PULL" == false ]] || die "--ref and --pull are mutually exclusive"
   DEPLOY_REF="$(printf '%s' "$DEPLOY_REF" | tr 'A-F' 'a-f')"
+fi
+
+if [[ -n "$ARTIFACT_PATH" || -n "$ARTIFACT_MANIFEST" || -n "$ARTIFACT_SHA256" ]]; then
+  [[ -n "$ARTIFACT_PATH" && -n "$ARTIFACT_MANIFEST" && -n "$ARTIFACT_SHA256" ]] \
+    || die "--artifact, --artifact-manifest, and --artifact-sha256 must all be provided together"
+  [[ -f "$ARTIFACT_PATH" ]] || die "Artifact tarball not found: $ARTIFACT_PATH"
+  [[ -f "$ARTIFACT_MANIFEST" ]] || die "Artifact manifest not found: $ARTIFACT_MANIFEST"
+  [[ "$ARTIFACT_SHA256" =~ ^[0-9a-fA-F]{64}$ ]] || die "--artifact-sha256 must be a 64-character hex SHA-256, got: $ARTIFACT_SHA256"
+  ARTIFACT_SHA256="$(printf '%s' "$ARTIFACT_SHA256" | tr 'A-F' 'a-f')"
 fi
 
 resolve_env_file() {
@@ -107,7 +151,12 @@ export APP_ENV="${APP_ENV:-production}"
 export CONTENT_SOURCE="${CONTENT_SOURCE:-payload}"
 PORT="${PORT:-3000}"
 SITE_BASE_PATH="$(pnpm exec node -e 'const u = new URL(process.argv[1]); process.stdout.write(process.env.BASE_PATH ?? (u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, "")))' "${SITE_URL:-http://localhost:3000}")"
+if [[ ! "$SITE_BASE_PATH" =~ ^$|^(/[A-Za-z0-9._-]+)+$ ]]; then
+  die "Invalid SITE_BASE_PATH: $SITE_BASE_PATH"
+fi
 HEALTH_URL="${HEALTH_URL-http://127.0.0.1:${PORT}${SITE_BASE_PATH}/api/health}"
+HEALTH_TIMEOUT_SECONDS="${HEALTH_TIMEOUT_SECONDS:-30}"
+[[ "$HEALTH_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || die "HEALTH_TIMEOUT_SECONDS must be a positive integer, got: $HEALTH_TIMEOUT_SECONDS"
 SERVICE_MANAGER="${SERVICE_MANAGER:-auto}"
 SERVICE_NAME="${SERVICE_NAME:-yyh}"
 BACKUP_ROOT="${BACKUP_ROOT:-$ROOT_DIR/data/backups}"
@@ -121,7 +170,7 @@ NODE_VERSION="$(pnpm exec node -p 'process.versions.node')"
 [[ "$APP_ENV" == "production" ]] || die "APP_ENV must be production"
 [[ "$CONTENT_SOURCE" == "payload" ]] || die "CONTENT_SOURCE must be payload in production"
 if [[ "${SITE_URL:-}" != https://* ]]; then
-  [[ "${SITE_URL:-}" =~ ^http://([0-9]{1,3}\.){3}[0-9]{1,3}(/|$) ]] \
+  [[ "${SITE_URL:-}" =~ ^http://([0-9]{1,3}\.){3}[0-9]{1,3}(/|$|:) ]] \
     || die "SITE_URL must use HTTPS, or an IP address such as http://203.0.113.10"
 fi
 PAYLOAD_SECRET="${PAYLOAD_SECRET:-}"
@@ -165,6 +214,12 @@ elif [[ "$PULL" == true ]]; then
   DEPLOYED_SHA="$(git rev-parse HEAD)"
 fi
 
+TARGET_SHA="${DEPLOYED_SHA:-}"
+if [[ -z "$TARGET_SHA" && -n "$ARTIFACT_PATH" ]]; then
+  command -v git >/dev/null 2>&1 || die "git is required to verify artifact gitSha"
+  TARGET_SHA="$(git rev-parse HEAD)"
+fi
+
 log "Preparing persistent directories"
 mkdir -p "$MEDIA_PATH" "$(dirname "$DB_PATH")"
 
@@ -177,8 +232,20 @@ if [[ "$RUN_CHECKS" == true ]]; then
   pnpm typecheck
 fi
 
-log "Building Next.js production bundle"
-pnpm build
+if [[ -n "$ARTIFACT_PATH" ]]; then
+  log "Staging and verifying prebuilt Next.js artifact into .next.staging"
+  pnpm exec node "$ROOT_DIR/scripts/deploy-artifact.ts" verify \
+    --tar "$ARTIFACT_PATH" \
+    --manifest "$ARTIFACT_MANIFEST" \
+    --sha256 "$ARTIFACT_SHA256" \
+    --git-sha "$TARGET_SHA" \
+    --base-path "$SITE_BASE_PATH" \
+    --staging-dir "$STAGING_DIR" \
+    --root-dir "$ROOT_DIR"
+else
+  log "Building Next.js production bundle locally (RAYON_NUM_THREADS=1)"
+  RAYON_NUM_THREADS=1 "$ROOT_DIR/node_modules/.bin/next" build
+fi
 
 if [[ -f "$DB_PATH" && "$SKIP_BACKUP" == false ]]; then
   log "Creating pre-deploy backup"
@@ -192,6 +259,23 @@ fi
 
 log "Applying database migrations (payload migrate)"
 pnpm payload migrate
+MIGRATION_RAN=true
+
+if [[ -n "$ARTIFACT_PATH" ]]; then
+  log "Atomically swapping verified .next.staging into .next"
+  rm -rf "$PREV_NEXT_DIR"
+  if [[ -d "$ROOT_DIR/.next" ]]; then
+    mv "$ROOT_DIR/.next" "$PREV_NEXT_DIR"
+    HAD_PREV_NEXT=true
+  fi
+  if ! mv "$STAGING_DIR" "$ROOT_DIR/.next"; then
+    if [[ "$HAD_PREV_NEXT" == true && -d "$PREV_NEXT_DIR" ]]; then
+      mv "$PREV_NEXT_DIR" "$ROOT_DIR/.next" || true
+    fi
+    die "Failed to move .next.staging into .next"
+  fi
+  SWAPPED_NEXT=true
+fi
 
 if [[ "$SKIP_RESTART" == true ]]; then
   log "Done (restart skipped). Start with: pnpm start --hostname 127.0.0.1 --port $PORT"
@@ -225,23 +309,27 @@ if [[ "$SERVICE_MANAGER" == "auto" ]]; then
   fi
 fi
 
-case "$SERVICE_MANAGER" in
-  systemd)
-    command -v systemctl >/dev/null 2>&1 || die "systemctl is not available"
-    log "Restarting systemd service $SERVICE_NAME"
-    restart_systemd
-    ;;
-  pm2)
-    command -v pm2 >/dev/null 2>&1 || die "pm2 is not available"
-    log "Reloading pm2 process $SERVICE_NAME"
-    restart_pm2
-    ;;
-  none)
-    log "No process manager restarted. Start the app with:"
-    log "  pnpm start --hostname 127.0.0.1 --port $PORT"
-    ;;
-  *) die "Invalid SERVICE_MANAGER: $SERVICE_MANAGER (expected auto, systemd, pm2 or none)" ;;
-esac
+restart_service() {
+  case "$SERVICE_MANAGER" in
+    systemd)
+      command -v systemctl >/dev/null 2>&1 || die "systemctl is not available"
+      log "Restarting systemd service $SERVICE_NAME"
+      restart_systemd
+      ;;
+    pm2)
+      command -v pm2 >/dev/null 2>&1 || die "pm2 is not available"
+      log "Reloading pm2 process $SERVICE_NAME"
+      restart_pm2
+      ;;
+    none)
+      log "No process manager restarted. Start the app with:"
+      log "  pnpm start --hostname 127.0.0.1 --port $PORT"
+      ;;
+    *) die "Invalid SERVICE_MANAGER: $SERVICE_MANAGER (expected auto, systemd, pm2 or none)" ;;
+  esac
+}
+
+restart_service
 
 HEALTH_CONFIRMED=false
 if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
@@ -254,7 +342,7 @@ if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
   # the retry loop (curl failing inside its own command substitution would
   # otherwise print a trap line on every attempt); re-arm it afterwards.
   trap - ERR
-  for _ in {1..30}; do
+  for ((attempt = 1; attempt <= HEALTH_TIMEOUT_SECONDS; attempt++)); do
     # Probe in a subshell that reports curl's own exit status: a transport
     # failure (e.g. exit 18 with a partial body) must be rejected, never
     # parsed as a success.
@@ -276,7 +364,22 @@ if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
   done
   trap 'printf "[deploy] Failed at line %d\n" "$LINENO" >&2' ERR
   if [[ "$HEALTH_OK" != true ]]; then
-    die "Health check failed after 30s: $HEALTH_URL (last HTTP ${HEALTH_CODE:-<no response>}, curl exit ${CURL_STATUS:-<none>}, body: ${HEALTH_BODY:-<empty>})"
+    if [[ "$SWAPPED_NEXT" == true && "$HAD_PREV_NEXT" == true && -d "$PREV_NEXT_DIR" ]]; then
+      log "Health check failed; restoring previous .next bundle from .next.prev and restarting service"
+      rm -rf "$ROOT_DIR/.next"
+      mv "$PREV_NEXT_DIR" "$ROOT_DIR/.next"
+      if ! restart_service; then
+        printf '[deploy] ERROR: Rollback service restart failed; manual intervention required\n' >&2
+      fi
+      if [[ "$MIGRATION_RAN" == true ]]; then
+        if [[ -n "$SNAPSHOT_DIR" ]]; then
+          printf '[deploy] WARN: Restored previous .next bundle and restarted %s, but database migrations (payload migrate) were NOT automatically rolled back. Manually assess database state against pre-deploy snapshot: %s\n' "$SERVICE_NAME" "$SNAPSHOT_DIR" >&2
+        else
+          printf '[deploy] WARN: Restored previous .next bundle and restarted %s, but database migrations (payload migrate) were NOT automatically rolled back. No pre-deploy snapshot was created; manually inspect the database before retrying.\n' "$SERVICE_NAME" >&2
+        fi
+      fi
+    fi
+    die "Health check failed after ${HEALTH_TIMEOUT_SECONDS}s: $HEALTH_URL (last HTTP ${HEALTH_CODE:-<no response>}, curl exit ${CURL_STATUS:-<none>}, body: ${HEALTH_BODY:-<empty>})"
   fi
   HEALTH_CONFIRMED=true
   log "Health check passed."

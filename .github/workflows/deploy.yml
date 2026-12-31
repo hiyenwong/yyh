@@ -40,7 +40,7 @@ jobs:
         run: pnpm typecheck
 
       - name: Unit and integration tests
-        run: pnpm test:coverage
+        run: env -u PUBLIC_LOCALES pnpm test:coverage
 
       - name: Build
         env:
@@ -51,7 +51,7 @@ jobs:
           SITE_URL: https://ci.example.com
           PAYLOAD_SECRET: ci-dummy-payload-secret-0123456789abcdef
           PREVIEW_SECRET: ci-dummy-preview-secret-0123456789abcdef
-        run: pnpm build
+        run: env -u PUBLIC_LOCALES pnpm build
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -59,6 +59,21 @@ jobs:
     runs-on: ubuntu-latest
     environment: test
     steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Configure SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -86,23 +101,125 @@ jobs:
           fi
           chmod 644 ~/.ssh/known_hosts
 
-      - name: Deploy on server
+      - name: Resolve target BASE_PATH from server
+        id: target-base-path
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || vars.DEPLOY_PORT || '22' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          # Gate 1: read-only extraction emits ONLY the computed SITE_BASE_PATH
+          # (never prints .env contents, domain/IP, or secrets).
+          BASE_PATH_OUT="$(ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "set -eu; cd '$DEPLOY_PATH' && pnpm exec node -" <<'NODE_EOF'
+          const fs = require('node:fs')
+          const { parseEnv } = require('node:util')
+          try {
+            const envFile = fs.existsSync('.env.production') ? '.env.production' : (fs.existsSync('.env') ? '.env' : '')
+            const parsed = envFile ? parseEnv(fs.readFileSync(envFile, 'utf8')) : {}
+            let bp = parsed.BASE_PATH
+            if (bp === undefined) {
+              let pathname = new URL(parsed.SITE_URL || 'http://localhost:3000').pathname
+              while (pathname.endsWith('/')) pathname = pathname.slice(0, -1)
+              bp = pathname
+            }
+            process.stdout.write(bp)
+          } catch {
+            process.stderr.write('Failed to resolve SITE_BASE_PATH from server env\n')
+            process.exit(1)
+          }
+          NODE_EOF
+          )"
+
+          # Gate 2: strict fail-closed validation on CI side
+          if [[ ! "$BASE_PATH_OUT" =~ ^$|^(/[A-Za-z0-9._-]+)+$ ]]; then
+            echo "::error::Invalid SITE_BASE_PATH resolved from target server"
+            exit 1
+          fi
+          pnpm exec node scripts/deploy-artifact.ts validate-base-path "$BASE_PATH_OUT"
+          echo "base_path=$BASE_PATH_OUT" >> "$GITHUB_OUTPUT"
+
+      - name: Build, package, and scan production .next artifact
+        id: build-artifact
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+          TARGET_BASE_PATH: ${{ steps.target-base-path.outputs.base_path }}
+        run: |
+          mkdir -p data/media
+          # verify job already ran full pnpm typecheck + pnpm build on this exact SHA
+          env -u PUBLIC_LOCALES \
+            APP_ENV=production \
+            CONTENT_SOURCE=payload \
+            DATABASE_URL=file:./data/ci-build.db \
+            MEDIA_DIR=./data/media \
+            SITE_URL=https://ci.example.com \
+            BASE_PATH="$TARGET_BASE_PATH" \
+            PAYLOAD_SECRET=ci-dummy-payload-secret-0123456789abcdef \
+            PREVIEW_SECRET=ci-dummy-preview-secret-0123456789abcdef \
+            NEXT_SKIP_TYPECHECK=1 \
+            NEXT_TELEMETRY_DISABLED=1 \
+            pnpm build
+
+          ARTIFACT_TAR="/tmp/yyh-next-${DEPLOY_SHA}.tar.gz"
+          ARTIFACT_MANIFEST="/tmp/yyh-next-${DEPLOY_SHA}.manifest.json"
+          NODE_VER="$(pnpm exec node -p 'process.versions.node')"
+          PNPM_VER="$(pnpm --version)"
+
+          pnpm exec node scripts/deploy-artifact.ts pack \
+            --next-dir .next \
+            --output-tar "$ARTIFACT_TAR" \
+            --output-manifest "$ARTIFACT_MANIFEST" \
+            --git-sha "$DEPLOY_SHA" \
+            --base-path "$TARGET_BASE_PATH" \
+            --node-version "$NODE_VER" \
+            --pnpm-version "$PNPM_VER"
+
+          # Fail-closed zero-leak CI self-check on unpacked artifact
+          SCAN_DIR="$(mktemp -d)"
+          trap 'rm -rf "$SCAN_DIR"' EXIT
+          tar -xzf "$ARTIFACT_TAR" -C "$SCAN_DIR"
+          pnpm exec node scripts/deploy-artifact.ts scan-leaks "$SCAN_DIR"
+
+          TAR_SHA256="$(pnpm exec node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).tarSha256' "$ARTIFACT_MANIFEST")"
+          echo "tar_path=$ARTIFACT_TAR" >> "$GITHUB_OUTPUT"
+          echo "manifest_path=$ARTIFACT_MANIFEST" >> "$GITHUB_OUTPUT"
+          echo "tar_sha256=$TAR_SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact and deploy on server
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || vars.DEPLOY_PORT || '22' }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DEPLOY_SHA: ${{ github.sha }}
+          ARTIFACT_TAR: ${{ steps.build-artifact.outputs.tar_path }}
+          ARTIFACT_MANIFEST: ${{ steps.build-artifact.outputs.manifest_path }}
+          ARTIFACT_SHA256: ${{ steps.build-artifact.outputs.tar_sha256 }}
         run: |
+          REMOTE_TAR="/tmp/yyh-deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_SHA}.tar.gz"
+          REMOTE_MANIFEST="/tmp/yyh-deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_SHA}.manifest.json"
+
+          cleanup_remote() {
+            ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+              "rm -f '$REMOTE_TAR' '$REMOTE_MANIFEST' '$DEPLOY_PATH/scripts/.deploy-next.sh'; rm -rf '$DEPLOY_PATH/.next.staging'" 2>/dev/null || true
+          }
+          trap cleanup_remote EXIT
+
+          scp -P "$DEPLOY_PORT" "$ARTIFACT_TAR" "$DEPLOY_USER@$DEPLOY_HOST:$REMOTE_TAR"
+          scp -P "$DEPLOY_PORT" "$ARTIFACT_MANIFEST" "$DEPLOY_USER@$DEPLOY_HOST:$REMOTE_MANIFEST"
+
           # Bootstrap: run the deploy script extracted from the exact SHA under
-          # deployment, so a server checkout that still has an older deploy.sh
-          # (which does not know --ref) can deploy any newer commit. The
-          # extracted copy lives at scripts/.deploy-next.sh (untracked, so the
-          # clean-tree check passes) and is removed afterwards.
+          # deployment, passing the prebuilt artifact so the server skips `next build`.
           ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "set -e; cd '$DEPLOY_PATH' \
+            "set -eu; \
+              trap 'rm -f \"$DEPLOY_PATH/scripts/.deploy-next.sh\" \"$REMOTE_TAR\" \"$REMOTE_MANIFEST\"; rm -rf \"$DEPLOY_PATH/.next.staging\"' EXIT; \
+              cd '$DEPLOY_PATH' \
               && git fetch origin \
               && git show '$DEPLOY_SHA:scripts/deploy.sh' > scripts/.deploy-next.sh \
               && chmod +x scripts/.deploy-next.sh \
-              && trap 'rm -f scripts/.deploy-next.sh' EXIT \
-              && ./scripts/.deploy-next.sh --ref '$DEPLOY_SHA'"
+              && ./scripts/.deploy-next.sh \
+                --ref '$DEPLOY_SHA' \
+                --artifact '$REMOTE_TAR' \
+                --artifact-manifest '$REMOTE_MANIFEST' \
+                --artifact-sha256 '$ARTIFACT_SHA256'"
