@@ -5395,6 +5395,73 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "users_assigned_collections": {
+      "name": "users_assigned_collections",
+      "columns": {
+        "order": {
+          "name": "order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "users_assigned_collections_order_idx": {
+          "name": "users_assigned_collections_order_idx",
+          "columns": [
+            "order"
+          ],
+          "isUnique": false
+        },
+        "users_assigned_collections_parent_idx": {
+          "name": "users_assigned_collections_parent_idx",
+          "columns": [
+            "parent_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "users_assigned_collections_parent_fk": {
+          "name": "users_assigned_collections_parent_fk",
+          "tableFrom": "users_assigned_collections",
+          "tableTo": "users",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "users_sessions": {
       "name": "users_sessions",
       "columns": {
@@ -7738,5 +7805,5 @@
     "indexes": {}
   },
   "id": "a1ebe715-1996-43e6-ba6c-08eae6d166f3",
-  "prevId": "00000000-0000-0000-0000-000000000000"
+  "prevId": "4dc36ddc-0639-4290-9155-1ffa5e67a0e5"
 }

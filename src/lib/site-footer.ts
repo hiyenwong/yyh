@@ -24,7 +24,7 @@ export function beianBadgeSrc(basePath = siteBasePath()): string {
 const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => entities[character])
 
-/** Standalone HTML markup for the unified site footer (used by the server-rendered 500 document). */
+/** Standalone HTML markup for the unified site footer (used by the server-rendered 500 and 429 documents). */
 export function renderSiteFooterHtml(basePath = ''): string {
   const badge = escapeHtml(beianBadgeSrc(basePath))
   return `<footer class="site-footer" data-site-footer>

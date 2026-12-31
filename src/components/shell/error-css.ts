@@ -1,4 +1,4 @@
-// Plain CSS for the error pages that bring their own document (global-error and the server-rendered 500).
+// Plain CSS for the error pages that bring their own document (global-error and the server-rendered 500/429).
 export const errorCss = `
 *{box-sizing:border-box}
 body{margin:0;background:#ddddd5;color:#111;font:16px/1.5 Inter,Arial,"PingFang SC",sans-serif;min-height:100svh;display:flex;flex-direction:column}
@@ -17,7 +17,7 @@ a{color:inherit}
 .site-footer-inner{width:100%;max-width:890px;margin-inline:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem 1.5rem}
 .site-footer-copyright,.site-footer-link{display:inline-flex;align-items:center;min-height:2.75rem;color:inherit;text-decoration:none}
 .site-footer-link:hover{text-decoration:underline;text-underline-offset:.25em}
-.site-footer-gongan{gap:.35rem}
+.site-footer-gongan{gap:.25rem}
 .site-footer-badge{display:block;width:1.75rem;height:1.875rem;flex:none;object-fit:contain}
 @media (max-width:760px){.site-footer-inner{justify-content:center;text-align:center;gap:0 1.25rem}.site-footer-badge{width:1.375rem;height:1.5rem}}
 `

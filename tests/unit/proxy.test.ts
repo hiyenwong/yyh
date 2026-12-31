@@ -1,6 +1,27 @@
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { GONGAN_RECORD, ICP_RECORD, SITE_COPYRIGHT_ENTITY } from '../../src/lib/site-footer'
+import { GONGAN_RECORD, ICP_RECORD, SITE_COPYRIGHT_ENTITY, SITE_COPYRIGHT_PREFIX } from '../../src/lib/site-footer'
+
+const ERROR_DOCUMENT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+const stripLawfulFooter = (html: string) => html
+  .replaceAll(`${SITE_COPYRIGHT_PREFIX}<span lang="zh-Hans">${SITE_COPYRIGHT_ENTITY}</span>`, '')
+  .replaceAll(ICP_RECORD.text, '')
+  .replaceAll(GONGAN_RECORD.text, '')
+
+const mainAndTitle = (html: string) => {
+  const title = html.match(/<title>[\s\S]*?<\/title>/)?.[0] ?? ''
+  const main = html.match(/<main>[\s\S]*?<\/main>/)?.[0] ?? ''
+  return `${title}\n${main}`
+}
+
+function expectUnifiedFooter(html: string, basePath: string) {
+  expect(html).toContain('data-site-footer')
+  expect(html).toContain(`${SITE_COPYRIGHT_PREFIX}<span lang="zh-Hans">${SITE_COPYRIGHT_ENTITY}</span>`)
+  expect(html).toContain(ICP_RECORD.text)
+  expect(html).toContain(GONGAN_RECORD.text)
+  expect(html).toContain(`src="${basePath}/beian-badge.png"`)
+}
 
 beforeEach(() => {
   vi.resetModules()
@@ -76,8 +97,9 @@ it('answers pages with the server-rendered 500 document while the catalogue cann
   expect(response.status).toBe(500)
   expect(response.headers.get('x-middleware-rewrite')).toBeNull()
   expect(response.headers.get('content-type')).toContain('text/html')
-  expect(response.headers.get('content-security-policy')).toContain("default-src 'none'")
+  expect(response.headers.get('content-security-policy')).toBe(ERROR_DOCUMENT_CSP)
   expect(html).toContain('<html lang="zh-Hans">')
+  expectUnifiedFooter(html, '')
   // The retry link keeps the whole query, and a reference the visitor supplied is never shown.
   expect(html).toContain('href="/zh/works?genre=abstract&amp;size=L&amp;ref=forged&amp;q=%22x"')
   expect(html).toMatch(/<span lang="zh-Hans">参考编号<\/span> \/ <span lang="en">Reference<\/span>: [0-9a-f]{8}</)
@@ -91,6 +113,7 @@ it('answers pages with the server-rendered 500 document while the catalogue cann
 
 it('answers a 500 in English only while Chinese is not public, allowing only the lawful footer records', async () => {
   vi.stubEnv('APP_ENV', 'production')
+  vi.stubEnv('SITE_URL', 'http://203.0.113.10/yyh')
   vi.spyOn(console, 'error').mockImplementation(() => {})
   stubCatalogue(503)
   const visit = await load()
@@ -98,15 +121,12 @@ it('answers a 500 in English only while Chinese is not public, allowing only the
     const response = await visit(path)
     const html = await response.text()
     expect(response.status).toBe(500)
+    expect(response.headers.get('content-security-policy')).toBe(ERROR_DOCUMENT_CSP)
     expect(html).toContain('<html lang="en">')
     expect(html).toMatch(/<span lang="en">Reference<\/span>: [0-9a-f]{8}</)
-    expect(html).toContain(ICP_RECORD.text)
-    expect(html).toContain(GONGAN_RECORD.text)
-    const withoutFooter = html
-      .replaceAll(SITE_COPYRIGHT_ENTITY, '')
-      .replaceAll(ICP_RECORD.text, '')
-      .replaceAll(GONGAN_RECORD.text, '')
-    expect(withoutFooter).not.toMatch(/\p{Script=Han}/u)
+    expectUnifiedFooter(html, '/yyh')
+    expect(mainAndTitle(html)).not.toMatch(/\p{Script=Han}/u)
+    expect(stripLawfulFooter(html)).not.toMatch(/\p{Script=Han}/u)
   }
 })
 
@@ -187,8 +207,9 @@ it('answers the 31st search with a term with a bilingual 429 page when both lang
   expect(limited.headers.get('content-type')).toContain('text/html')
   expect(limited.headers.get('cache-control')).toContain('no-store')
   expect(limited.headers.get('x-robots-tag')).toBe('noindex')
-  expect(limited.headers.get('content-security-policy')).toContain("default-src 'none'")
+  expect(limited.headers.get('content-security-policy')).toBe(ERROR_DOCUMENT_CSP)
   expect(html).toContain('<html lang="zh-Hans">')
+  expectUnifiedFooter(html, '')
   expect(html.indexOf('搜索过于频繁')).toBeLessThan(html.indexOf('Too many searches'))
   expect(html).toContain('请等约一分钟后再试。')
   expect(html).toContain('Please wait about a minute, then try again.')
@@ -218,13 +239,15 @@ it('answers a 429 search limit in English only while Chinese is not public and r
     expect(limited.headers.get('retry-after')).toBe('50')
     expect(limited.headers.get('cache-control')).toContain('no-store')
     expect(limited.headers.get('x-robots-tag')).toBe('noindex')
-    expect(limited.headers.get('content-security-policy')).toContain("default-src 'none'")
+    expect(limited.headers.get('content-security-policy')).toBe(ERROR_DOCUMENT_CSP)
     expect(html).toContain('<html lang="en">')
     expect(html).toContain('<title>Too many searches | Yu Youhan Archive</title>')
     expect(html).toContain('Please wait about a minute, then try again.')
     expect(html).toContain(`href="/yyh${path.replace('&', '&amp;')}"`)
     expect(html).toContain('href="/yyh/en"')
-    expect(html).not.toMatch(/\p{Script=Han}/u)
+    expectUnifiedFooter(html, '/yyh')
+    expect(mainAndTitle(html)).not.toMatch(/\p{Script=Han}/u)
+    expect(stripLawfulFooter(html)).not.toMatch(/\p{Script=Han}/u)
     expect(html).not.toContain('href="/yyh/zh"')
     expect(html).not.toMatch(/class="reference"|<meta http-equiv="refresh"/)
   }
