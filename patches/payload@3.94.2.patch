@@ -1,0 +1,693 @@
+diff --git a/dist/collections/operations/create.js b/dist/collections/operations/create.js
+index 552db141139000c7af7ee7689859e603c58b9d17..effa5505871182fb1380b773c042cd71ba162176 100644
+--- a/dist/collections/operations/create.js
++++ b/dist/collections/operations/create.js
+@@ -13,7 +13,7 @@ import { saveVersion } from '../../index.js';
+ import { generateFileData } from '../../uploads/generateFileData.js';
+ import { getExternalUploadSource, getUploadDestination, sanitizeUploadData } from '../../uploads/sanitizeUploadData.js';
+ import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js';
+-import { uploadFiles } from '../../uploads/uploadFiles.js';
++import { acquireFileTx, commitFileTx, getActiveTransactionID, rollbackFileTx, runOperationFinally, uploadFiles } from '../../uploads/uploadFiles.js';
+ import { commitTransaction } from '../../utilities/commitTransaction.js';
+ import { hasDraftsEnabled, hasDraftValidationEnabled, hasLocalizeStatusEnabled } from '../../utilities/getVersionsConfig.js';
+ import { initTransaction } from '../../utilities/initTransaction.js';
+@@ -26,8 +26,10 @@ import { buildBeforeOperation } from './utilities/buildBeforeOperation.js';
+ export const createOperation = async (incomingArgs)=>{
+     let args = incomingArgs;
+     let externalUploadSource;
++    let fileTxHandle;
+     try {
+         const shouldCommit = !args.disableTransaction && await initTransaction(args.req);
++        fileTxHandle = acquireFileTx(args.req, shouldCommit);
+         // Keep a remote URL only as an ephemeral file source, then strip all submitted generated
+         // identity before untrusted create hooks run. The fetched file receives new server-owned
+         // identity before persistence.
+@@ -264,7 +266,7 @@ export const createOperation = async (incomingArgs)=>{
+         // Write files to local storage
+         // /////////////////////////////////////
+         if (!collectionConfig.upload.disableLocalStorage) {
+-            await uploadFiles(payload, filesToUpload, req);
++            await uploadFiles(payload, filesToUpload, req, fileTxHandle.fileTx);
+         }
+         // /////////////////////////////////////
+         // Create
+@@ -420,8 +422,10 @@ export const createOperation = async (incomingArgs)=>{
+         if (shouldCommit) {
+             await commitTransaction(req);
+         }
++        await commitFileTx(fileTxHandle, payload.logger);
+         return result;
+     } catch (error) {
++        const hadTransaction = Boolean(getActiveTransactionID(args.req));
+         await unlinkTempFiles({
+             collectionConfig: args.collection.config,
+             config: args.req.payload.config,
+@@ -433,7 +437,10 @@ export const createOperation = async (incomingArgs)=>{
+             });
+         });
+         await killTransaction(args.req);
++        await rollbackFileTx(fileTxHandle, args.req, error, args.req.payload.logger, hadTransaction);
+         throw error;
++    } finally{
++        await runOperationFinally(args.req, args.req.payload?.logger);
+     }
+ };
+ 
+diff --git a/dist/collections/operations/delete.js b/dist/collections/operations/delete.js
+index 3d1ff30e7a6a96c0d8506c52efaad040c95721b0..32c502669578d1b4bda4c8b708aa029e7f155b20 100644
+--- a/dist/collections/operations/delete.js
++++ b/dist/collections/operations/delete.js
+@@ -7,7 +7,7 @@ import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js';
+ import { APIError } from '../../errors/index.js';
+ import { afterRead } from '../../fields/hooks/afterRead/index.js';
+ import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js';
+-import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js';
++import { acquireFileTx, commitFileTx, flushDeferredDeletes, getActiveTransactionID, rollbackFileTx, runOperationFinally } from '../../uploads/uploadFiles.js';
+ import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js';
+ import { checkDocumentLockStatus } from '../../utilities/checkDocumentLockStatus.js';
+ import { commitTransaction } from '../../utilities/commitTransaction.js';
+@@ -25,8 +25,10 @@ export const deleteOperation = async (incomingArgs)=>{
+     if (args.collection.config.disableBulkDelete && !args.overrideAccess) {
+         throw new APIError(`Collection ${args.collection.config.slug} has disabled bulk delete`, 403);
+     }
++    let fileTxHandle;
+     try {
+         const shouldCommit = !args.disableTransaction && await initTransaction(args.req);
++        fileTxHandle = acquireFileTx(args.req, shouldCommit);
+         // /////////////////////////////////////
+         // beforeOperation - Collection
+         // /////////////////////////////////////
+@@ -116,13 +118,6 @@ export const deleteOperation = async (incomingArgs)=>{
+                         });
+                     }
+                 }
+-                await deleteAssociatedFiles({
+-                    collectionConfig,
+-                    config,
+-                    doc,
+-                    overrideDelete: true,
+-                    req
+-                });
+                 // /////////////////////////////////////
+                 // Delete versions
+                 // /////////////////////////////////////
+@@ -217,8 +212,20 @@ export const deleteOperation = async (incomingArgs)=>{
+                 // /////////////////////////////////////
+                 // 8. Return results
+                 // /////////////////////////////////////
++                const deleteEntry = {
++                    collectionConfig,
++                    config,
++                    doc,
++                    overrideDelete: true,
++                    req
++                };
+                 if (docShouldCommit) {
+                     await commitTransaction(req);
++                    await flushDeferredDeletes([
++                        deleteEntry
++                    ], new Set(), payload.logger);
++                } else {
++                    fileTxHandle.fileTx.deferredDeletes.push(deleteEntry);
+                 }
+                 return result;
+             } catch (error) {
+@@ -271,10 +278,15 @@ export const deleteOperation = async (incomingArgs)=>{
+         if (shouldCommit) {
+             await commitTransaction(req);
+         }
++        await commitFileTx(fileTxHandle, payload.logger);
+         return result;
+     } catch (error) {
++        const hadTransaction = Boolean(getActiveTransactionID(args.req));
+         await killTransaction(args.req);
++        await rollbackFileTx(fileTxHandle, args.req, error, args.req.payload.logger, hadTransaction);
+         throw error;
++    } finally{
++        await runOperationFinally(args.req, args.req.payload?.logger);
+     }
+ };
+ 
+diff --git a/dist/collections/operations/deleteByID.js b/dist/collections/operations/deleteByID.js
+index d92b0f0c70465e9b2c7a6801a2fe6b6ddda88478..38504f536b916ef125ccfb0cc830d87493bfc87c 100644
+--- a/dist/collections/operations/deleteByID.js
++++ b/dist/collections/operations/deleteByID.js
+@@ -4,7 +4,7 @@ import { combineQueries } from '../../database/combineQueries.js';
+ import { Forbidden, NotFound } from '../../errors/index.js';
+ import { afterRead } from '../../fields/hooks/afterRead/index.js';
+ import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js';
+-import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js';
++import { acquireFileTx, commitFileTx, getActiveTransactionID, rollbackFileTx, runOperationFinally } from '../../uploads/uploadFiles.js';
+ import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js';
+ import { checkDocumentLockStatus } from '../../utilities/checkDocumentLockStatus.js';
+ import { commitTransaction } from '../../utilities/commitTransaction.js';
+@@ -18,8 +18,10 @@ import { buildAfterOperation } from './utilities/buildAfterOperation.js';
+ import { buildBeforeOperation } from './utilities/buildBeforeOperation.js';
+ export const deleteByIDOperation = async (incomingArgs)=>{
+     let args = incomingArgs;
++    let fileTxHandle;
+     try {
+         const shouldCommit = !args.disableTransaction && await initTransaction(args.req);
++        fileTxHandle = acquireFileTx(args.req, shouldCommit);
+         // /////////////////////////////////////
+         // beforeOperation - Collection
+         // /////////////////////////////////////
+@@ -87,7 +89,7 @@ export const deleteByIDOperation = async (incomingArgs)=>{
+             overrideLock,
+             req
+         });
+-        await deleteAssociatedFiles({
++        fileTxHandle.fileTx.deferredDeletes.push({
+             collectionConfig,
+             config,
+             doc: docToDelete,
+@@ -216,10 +218,15 @@ export const deleteByIDOperation = async (incomingArgs)=>{
+         if (shouldCommit) {
+             await commitTransaction(req);
+         }
++        await commitFileTx(fileTxHandle, payload.logger);
+         return result;
+     } catch (error) {
++        const hadTransaction = Boolean(getActiveTransactionID(args.req));
+         await killTransaction(args.req);
++        await rollbackFileTx(fileTxHandle, args.req, error, args.req.payload.logger, hadTransaction);
+         throw error;
++    } finally{
++        await runOperationFinally(args.req, args.req.payload?.logger);
+     }
+ };
+ 
+diff --git a/dist/collections/operations/update.js b/dist/collections/operations/update.js
+index bdc4c33204ee208eb902b86efda68955cda0cca6..e3eb4968f00db9984ae447cba5ba51c2535080dc 100644
+--- a/dist/collections/operations/update.js
++++ b/dist/collections/operations/update.js
+@@ -13,6 +13,7 @@ import { takeJobClaim } from '../../queues/utilities/jobClaim.js';
+ import { generateFileData } from '../../uploads/generateFileData.js';
+ import { getLocalizedUploadProperties, getUploadDestination, mergeUploadDataWithDocument, sanitizeUploadData } from '../../uploads/sanitizeUploadData.js';
+ import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js';
++import { acquireFileTx, cleanupCreatedFiles, commitFileTx, createFileTx, flushDeferredDeletes, getActiveTransactionID, rollbackFileTx, runOperationFinally } from '../../uploads/uploadFiles.js';
+ import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js';
+ import { commitTransaction } from '../../utilities/commitTransaction.js';
+ import { hasDraftsEnabled, hasLocalizeStatusEnabled } from '../../utilities/getVersionsConfig.js';
+@@ -35,8 +36,10 @@ export const updateOperation = async (incomingArgs)=>{
+     if (args.collection.config.disableBulkEdit && !args.overrideAccess) {
+         throw new APIError(`Collection ${args.collection.config.slug} has disabled bulk edit`, 403);
+     }
++    let fileTxHandle;
+     try {
+         const shouldCommit = !args.disableTransaction && await initTransaction(args.req);
++        fileTxHandle = acquireFileTx(args.req, shouldCommit);
+         if (args.collection.config.upload && !args.overrideAccess) {
+             const { objectKey, prefix } = getUploadDestination({
+                 data: args.data,
+@@ -214,6 +217,7 @@ export const updateOperation = async (incomingArgs)=>{
+                 docWithLocales = pendingDoc;
+             }
+             let documentTempFilePath;
++            const docFileTx = createFileTx();
+             try {
+                 // Each document gets its own transaction when singleTransaction is enabled
+                 let docShouldCommit = false;
+@@ -275,6 +279,7 @@ export const updateOperation = async (incomingArgs)=>{
+                     docWithLocales,
+                     draftArg,
+                     fallbackLocale: fallbackLocale,
++                    fileTx: docFileTx,
+                     filesToUpload: generatedFileData.files,
+                     jobClaim: claimedJobIDs?.has(id),
+                     locale: locale,
+@@ -300,6 +305,13 @@ export const updateOperation = async (incomingArgs)=>{
+                 }
+                 if (docShouldCommit) {
+                     await commitTransaction(req);
++                    await flushDeferredDeletes(docFileTx.deferredDeletes, docFileTx.committedPaths, payload.logger);
++                } else {
++                    fileTxHandle.fileTx.createdPaths.push(...docFileTx.createdPaths);
++                    fileTxHandle.fileTx.deferredDeletes.push(...docFileTx.deferredDeletes);
++                    for (const committedPath of docFileTx.committedPaths){
++                        fileTxHandle.fileTx.committedPaths.add(committedPath);
++                    }
+                 }
+                 return updatedDoc;
+             } catch (error) {
+@@ -307,6 +319,7 @@ export const updateOperation = async (incomingArgs)=>{
+                 if (req.payload.db.bulkOperationsSingleTransaction) {
+                     await killTransaction(req);
+                 }
++                await cleanupCreatedFiles(docFileTx.createdPaths, payload.logger);
+                 errors.push({
+                     id,
+                     isPublic,
+@@ -363,9 +376,11 @@ export const updateOperation = async (incomingArgs)=>{
+         if (shouldCommit) {
+             await commitTransaction(req);
+         }
++        await commitFileTx(fileTxHandle, payload.logger);
+         // @ts-expect-error - vestiges of when tsconfig was not strict. Feel free to improve
+         return result;
+     } catch (error) {
++        const hadTransaction = Boolean(getActiveTransactionID(args.req));
+         await unlinkTempFiles({
+             collectionConfig: args.collection.config,
+             config: args.req.payload.config,
+@@ -377,7 +392,10 @@ export const updateOperation = async (incomingArgs)=>{
+             });
+         });
+         await killTransaction(args.req);
++        await rollbackFileTx(fileTxHandle, args.req, error, args.req.payload.logger, hadTransaction);
+         throw error;
++    } finally{
++        await runOperationFinally(args.req, args.req.payload?.logger);
+     }
+ };
+ 
+diff --git a/dist/collections/operations/updateByID.js b/dist/collections/operations/updateByID.js
+index d8092069ad26011754f539876f2132beefaa2a08..c36a2f938b2a40906fc1c2e2b3c9fbf41e3ce994 100644
+--- a/dist/collections/operations/updateByID.js
++++ b/dist/collections/operations/updateByID.js
+@@ -7,6 +7,7 @@ import { deepCopyObjectSimple } from '../../index.js';
+ import { generateFileData } from '../../uploads/generateFileData.js';
+ import { getLocalizedUploadProperties, getUploadDestination, mergeUploadDataWithDocument, sanitizeUploadData } from '../../uploads/sanitizeUploadData.js';
+ import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js';
++import { acquireFileTx, commitFileTx, getActiveTransactionID, rollbackFileTx, runOperationFinally } from '../../uploads/uploadFiles.js';
+ import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js';
+ import { commitTransaction } from '../../utilities/commitTransaction.js';
+ import { hasLocalizeStatusEnabled } from '../../utilities/getVersionsConfig.js';
+@@ -20,8 +21,10 @@ import { buildBeforeOperation } from './utilities/buildBeforeOperation.js';
+ import { updateDocument } from './utilities/update.js';
+ export const updateByIDOperation = async (incomingArgs)=>{
+     let args = incomingArgs;
++    let fileTxHandle;
+     try {
+         const shouldCommit = !args.disableTransaction && await initTransaction(args.req);
++        fileTxHandle = acquireFileTx(args.req, shouldCommit);
+         if (args.collection.config.upload && !args.overrideAccess) {
+             const { objectKey, prefix } = getUploadDestination({
+                 data: args.data,
+@@ -182,6 +185,7 @@ export const updateByIDOperation = async (incomingArgs)=>{
+             docWithLocales,
+             draftArg,
+             fallbackLocale: fallbackLocale,
++            fileTx: fileTxHandle.fileTx,
+             filesToUpload,
+             locale: locale,
+             overrideAccess: overrideAccess,
+@@ -225,8 +229,10 @@ export const updateByIDOperation = async (incomingArgs)=>{
+         if (shouldCommit) {
+             await commitTransaction(req);
+         }
++        await commitFileTx(fileTxHandle, payload.logger);
+         return result;
+     } catch (error) {
++        const hadTransaction = Boolean(getActiveTransactionID(args.req));
+         await unlinkTempFiles({
+             collectionConfig: args.collection.config,
+             config: args.req.payload.config,
+@@ -238,7 +244,10 @@ export const updateByIDOperation = async (incomingArgs)=>{
+             });
+         });
+         await killTransaction(args.req);
++        await rollbackFileTx(fileTxHandle, args.req, error, args.req.payload.logger, hadTransaction);
+         throw error;
++    } finally{
++        await runOperationFinally(args.req, args.req.payload?.logger);
+     }
+ };
+ 
+diff --git a/dist/collections/operations/utilities/update.js b/dist/collections/operations/utilities/update.js
+index 549c452cffcb7efd64d411be5f11e2f52cc59f5d..dc9d2ffe0a6b376107705fa1b1102c53848ccf1c 100644
+--- a/dist/collections/operations/utilities/update.js
++++ b/dist/collections/operations/utilities/update.js
+@@ -26,7 +26,7 @@ import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus
+  * - afterRead - Collection
+  * - afterChange - Fields
+  * - afterChange - Collection
+- */ export const updateDocument = async ({ id, autosave, collectionConfig, config, data, depth, docWithLocales, draftArg, fallbackLocale, filesToUpload, jobClaim, locale, overrideAccess, overrideLock, payload, populate, publishAllLocales: publishAllLocalesArg, publishSpecificLocale, req, select, showHiddenFields, unpublishAllLocales: unpublishAllLocalesArg })=>{
++ */ export const updateDocument = async ({ id, autosave, collectionConfig, config, data, depth, docWithLocales, draftArg, fallbackLocale, fileTx, filesToUpload, jobClaim, locale, overrideAccess, overrideLock, payload, populate, publishAllLocales: publishAllLocalesArg, publishSpecificLocale, req, select, showHiddenFields, unpublishAllLocales: unpublishAllLocalesArg })=>{
+     validateAllLocalesPublicationFlags({
+         publishAllLocales: publishAllLocalesArg,
+         unpublishAllLocales: unpublishAllLocalesArg
+@@ -88,14 +88,27 @@ import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus
+     // draft, it is safe to delete the old draft file as it is being replaced.
+     const isDraftOverPublished = isSavingDraft && docWithLocales._status === 'published';
+     if (!isDraftOverPublished) {
+-        await deleteAssociatedFiles({
+-            collectionConfig,
+-            config,
+-            doc: docWithLocales,
+-            files: filesToUpload,
+-            overrideDelete: false,
+-            req
+-        });
++        if (fileTx) {
++            if (filesToUpload?.length > 0) {
++                fileTx.deferredDeletes.push({
++                    collectionConfig,
++                    config,
++                    doc: docWithLocales,
++                    files: filesToUpload,
++                    overrideDelete: false,
++                    req
++                });
++            }
++        } else {
++            await deleteAssociatedFiles({
++                collectionConfig,
++                config,
++                doc: docWithLocales,
++                files: filesToUpload,
++                overrideDelete: false,
++                req
++            });
++        }
+     }
+     // /////////////////////////////////////
+     // beforeValidate - Fields
+@@ -147,12 +160,6 @@ import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus
+         }
+     }
+     // /////////////////////////////////////
+-    // Write files to local storage
+-    // /////////////////////////////////////
+-    if (!collectionConfig.upload.disableLocalStorage) {
+-        await uploadFiles(payload, filesToUpload, req);
+-    }
+-    // /////////////////////////////////////
+     // beforeChange - Collection
+     // /////////////////////////////////////
+     if (collectionConfig.hooks?.beforeChange?.length) {
+@@ -316,6 +323,12 @@ import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus
+         }
+     }
+     // /////////////////////////////////////
++    // Write files to local storage (after all validation and beforeChange hooks pass)
++    // /////////////////////////////////////
++    if (!collectionConfig.upload.disableLocalStorage) {
++        await uploadFiles(payload, filesToUpload, req, fileTx);
++    }
++    // /////////////////////////////////////
+     // Update
+     // /////////////////////////////////////
+     if (!isSavingDraft) {
+diff --git a/dist/uploads/generateFileData.js b/dist/uploads/generateFileData.js
+index c1b8157eded9e42c457d73baa4504e90be3ab2b5..7ea7b403b997fac8b3c2f7ba19f83003b3bf750a 100644
+--- a/dist/uploads/generateFileData.js
++++ b/dist/uploads/generateFileData.js
+@@ -93,7 +93,6 @@ const shouldReupload = (uploadEdits, fileData)=>{
+                 const filePath = `${staticPath}/${filename}`;
+                 const response = await getFileByPath(filePath);
+                 file = response;
+-                overwriteExistingFiles = true;
+             } else if (filename && url) {
+                 // File is remote
+                 file = await getExternalFile({
+diff --git a/dist/uploads/image-resizing/createImageSizes.js b/dist/uploads/image-resizing/createImageSizes.js
+index 9fa23ae83b25a515bbb55d563a40aefd25396ee8..c141894063cfe5bfe630a21b4ea3ef861089d673 100644
+--- a/dist/uploads/image-resizing/createImageSizes.js
++++ b/dist/uploads/image-resizing/createImageSizes.js
+@@ -1,6 +1,4 @@
+ import { fileTypeFromBuffer } from 'file-type';
+-import fs from 'fs/promises';
+-import { fileExists } from '../fileExists.js';
+ import { isAnimatedImage } from '../isAnimatedImage.js';
+ import { optionallyAppendMetadata } from '../optionallyAppendMetadata.js';
+ import { createImageSize } from './createImageSize.js';
+@@ -176,13 +174,6 @@ export async function createImageSizes({ config, dimensions, file, focalPoint, m
+             width: bufferInfo.width
+         });
+         const imagePath = `${staticPath}/${imageNameWithDimensions}`;
+-        if (await fileExists(imagePath)) {
+-            try {
+-                await fs.unlink(imagePath);
+-            } catch  {
+-            // Ignore unlink errors
+-            }
+-        }
+         const { height, size, width } = bufferInfo;
+         sizes[imageResizeConfig.name] = createImageSize({
+             filename: imageNameWithDimensions,
+diff --git a/dist/uploads/saveBufferToFile.js b/dist/uploads/saveBufferToFile.js
+index d8ee3e9e810bcd9d8aee14ccb855a3fc5a06d922..ef2143577a4748cd67c41b502ed504d09a3361e1 100644
+--- a/dist/uploads/saveBufferToFile.js
++++ b/dist/uploads/saveBufferToFile.js
+@@ -1,19 +1,18 @@
++import { randomUUID } from 'node:crypto';
+ import fs from 'fs/promises';
+-import { Readable } from 'stream';
+ /**
+- * Save buffer data to a file.
++ * Save buffer data to a file atomically via a sibling temporary file + rename.
+  * @param {Buffer} buffer - buffer to save to a file.
+  * @param {string} filePath - path to a file.
+  */ export const saveBufferToFile = async (buffer, filePath)=>{
+-    // Setup readable stream from buffer.
+-    let streamData = buffer;
+-    const readStream = new Readable();
+-    readStream._read = ()=>{
+-        readStream.push(streamData);
+-        streamData = null;
+-    };
+-    // Setup file system writable stream.
+-    return await fs.writeFile(filePath, buffer);
++    const tempPath = `${filePath}.payload-tmp-${randomUUID()}`;
++    try {
++        await fs.writeFile(tempPath, buffer);
++        await fs.rename(tempPath, filePath);
++    } catch (err) {
++        await fs.unlink(tempPath).catch(()=>{});
++        throw err;
++    }
+ };
+ 
+ //# sourceMappingURL=saveBufferToFile.js.map
+\ No newline at end of file
+diff --git a/dist/uploads/uploadFiles.js b/dist/uploads/uploadFiles.js
+index 1603785ab9be7c1d28aad4cfe18f6c3778ad1259..a85bf7e81baa698b429f7ba4caf1242657b5efca 100644
+--- a/dist/uploads/uploadFiles.js
++++ b/dist/uploads/uploadFiles.js
+@@ -1,16 +1,223 @@
++import { randomUUID } from 'node:crypto';
+ import fs from 'fs/promises';
++import path from 'path';
+ import { FileUploadError } from '../errors/index.js';
++import { deleteAssociatedFiles } from './deleteAssociatedFiles.js';
+ import { saveBufferToFile } from './saveBufferToFile.js';
+-export const uploadFiles = async (payload, files, req)=>{
++const txFileMap = new Map();
++export const createFileTx = ()=>({
++    committedPaths: new Set(),
++    createdPaths: [],
++    deferredDeletes: []
++});
++export const getActiveTransactionID = (req)=>{
++    const txID = req?.transactionID;
++    if (!txID || txID instanceof Promise) {
++        return null;
++    }
++    return txID;
++};
++export const acquireFileTx = (req, shouldCommit)=>{
++    const txID = getActiveTransactionID(req);
++    if (shouldCommit && txID) {
++        const fileTx = createFileTx();
++        txFileMap.set(txID, fileTx);
++        return {
++            fileTx,
++            ownsTx: true,
++            txID
++        };
++    }
++    if (!shouldCommit && txID && txFileMap.has(txID)) {
++        return {
++            fileTx: createFileTx(),
++            ownsTx: false,
++            parentTx: txFileMap.get(txID),
++            txID
++        };
++    }
++    return {
++        fileTx: createFileTx(),
++        ownsTx: true,
++        txID: null
++    };
++};
++export const cleanupCreatedFiles = async (paths, logger)=>{
++    if (!paths?.length) {
++        return;
++    }
++    const seen = new Set();
++    for (const filePath of paths){
++        const resolved = path.resolve(filePath);
++        if (seen.has(resolved)) {
++            continue;
++        }
++        seen.add(resolved);
++        try {
++            await fs.unlink(resolved);
++        } catch (err) {
++            if (err?.code !== 'ENOENT') {
++                logger?.error?.({
++                    err,
++                    filePath: resolved,
++                    msg: 'Failed to clean up newly uploaded file after error'
++                });
++            }
++        }
++    }
++};
++const filterEntryDoc = (entry, keepPaths)=>{
++    if (!keepPaths || keepPaths.size === 0) {
++        return entry.doc;
++    }
++    const staticDir = entry.collectionConfig?.upload?.staticDir;
++    if (!staticDir || !entry.doc) {
++        return entry.doc;
++    }
++    const resolvedStaticDir = path.resolve(staticDir);
++    const isKept = (name)=>typeof name === 'string' && name.length > 0 && keepPaths.has(path.resolve(resolvedStaticDir, name));
++    const nextDoc = {
++        ...entry.doc
++    };
++    if (isKept(nextDoc.filename)) {
++        nextDoc.filename = undefined;
++    }
++    if (nextDoc.sizes && typeof nextDoc.sizes === 'object') {
++        const nextSizes = {};
++        for (const [key, size] of Object.entries(nextDoc.sizes)){
++            if (size && typeof size === 'object' && !isKept(size.filename)) {
++                nextSizes[key] = size;
++            }
++        }
++        nextDoc.sizes = nextSizes;
++    }
++    return nextDoc;
++};
++export const flushDeferredDeletes = async (entries, keepPaths, logger)=>{
++    if (!entries?.length) {
++        return;
++    }
++    for (const entry of entries){
++        try {
++            const doc = filterEntryDoc(entry, keepPaths);
++            await deleteAssociatedFiles({
++                ...entry,
++                doc
++            });
++        } catch (err) {
++            logger?.error?.({
++                err,
++                msg: 'Failed to delete superseded upload files after commit'
++            });
++        }
++    }
++};
++export const commitFileTx = async (handle, logger)=>{
++    if (!handle) {
++        return;
++    }
++    if (handle.txID && handle.ownsTx) {
++        txFileMap.delete(handle.txID);
++    }
++    if (handle.parentTx && !handle.ownsTx) {
++        handle.parentTx.createdPaths.push(...handle.fileTx.createdPaths);
++        handle.parentTx.deferredDeletes.push(...handle.fileTx.deferredDeletes);
++        for (const committedPath of handle.fileTx.committedPaths){
++            handle.parentTx.committedPaths.add(committedPath);
++        }
++        return;
++    }
++    await flushDeferredDeletes(handle.fileTx.deferredDeletes, handle.fileTx.committedPaths, logger);
++};
++export const rollbackFileTx = async (handle, req, error, logger, hadTransaction = false)=>{
++    if (handle?.txID && handle.ownsTx) {
++        txFileMap.delete(handle.txID);
++    }
++    let preserveCreated = Boolean(req?.context?.__payloadPreserveCreatedFilesOnError);
++    if (typeof req?.context?.__hiy73Rollback === 'function') {
++        const rollback = req.context.__hiy73Rollback;
++        delete req.context.__hiy73Rollback;
++        try {
++            const result = await rollback(error, {
++                hadTransaction
++            });
++            if (result === true || req?.context?.__payloadPreserveCreatedFilesOnError) {
++                preserveCreated = true;
++            }
++        } catch (rollbackErr) {
++            preserveCreated = true;
++            logger?.error?.({
++                err: rollbackErr,
++                msg: 'Application rollback hook failed; preserving created upload files'
++            });
++        }
++    }
++    if (!preserveCreated && handle?.fileTx?.createdPaths?.length) {
++        await cleanupCreatedFiles(handle.fileTx.createdPaths, logger);
++    }
++};
++export const runOperationFinally = async (req, logger)=>{
++    const callbacks = req?.context?.__hiy73Finally;
++    if (!Array.isArray(callbacks) || callbacks.length === 0) {
++        return;
++    }
++    const pending = callbacks.splice(0);
++    for (let i = pending.length - 1; i >= 0; i--){
++        try {
++            await pending[i]();
++        } catch (err) {
++            logger?.error?.({
++                err,
++                msg: 'Operation finally cleanup failed'
++            });
++        }
++    }
++};
++export const uploadFiles = async (payload, files, req, fileTx)=>{
++    if (!files?.length) {
++        return;
++    }
++    const localWritten = [];
++    const targetPaths = Array.isArray(fileTx) ? fileTx : fileTx?.createdPaths;
++    const committedPaths = Array.isArray(fileTx) ? undefined : fileTx?.committedPaths;
+     try {
+         await Promise.all(files.map(async (file)=>{
+             if ('sourcePath' in file) {
+-                await fs.copyFile(file.sourcePath, file.path);
++                const tempPath = `${file.path}.payload-tmp-${randomUUID()}`;
++                try {
++                    await fs.copyFile(file.sourcePath, tempPath);
++                    await fs.rename(tempPath, file.path);
++                } catch (copyErr) {
++                    await fs.unlink(tempPath).catch(()=>{});
++                    throw copyErr;
++                }
+             } else {
+                 await saveBufferToFile(file.buffer, file.path);
+             }
++            const resolved = path.resolve(file.path);
++            localWritten.push(resolved);
++            if (targetPaths) {
++                targetPaths.push(resolved);
++            }
++            if (committedPaths) {
++                committedPaths.add(resolved);
++            }
+         }));
+     } catch (err) {
++        await cleanupCreatedFiles(localWritten, payload.logger);
++        if (targetPaths && localWritten.length) {
++            const cleaned = new Set(localWritten);
++            for (let i = targetPaths.length - 1; i >= 0; i--){
++                if (cleaned.has(targetPaths[i])) {
++                    targetPaths.splice(i, 1);
++                }
++            }
++        }
++        if (committedPaths && localWritten.length) {
++            for (const p of localWritten){
++                committedPaths.delete(p);
++            }
++        }
+         payload.logger.error(err);
+         throw new FileUploadError(req.t);
+     }

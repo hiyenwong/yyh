@@ -1,4 +1,6 @@
-useNodeVersion: 24.22.3
 onlyBuiltDependencies:
   - esbuild
   - sharp
+patchedDependencies:
+  payload@3.94.2: patches/payload@3.94.2.patch
+useNodeVersion: 24.22.3
