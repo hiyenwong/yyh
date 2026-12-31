@@ -2249,6 +2249,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "search_text": {
+          "name": "search_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "body_backup": {
+          "name": "body_backup",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "slug": {
           "name": "slug",
           "type": "text",
@@ -2659,6 +2673,20 @@
         "version_seo_image_id": {
           "name": "version_seo_image_id",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version_search_text": {
+          "name": "version_search_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version_body_backup": {
+          "name": "version_body_backup",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -8457,6 +8485,6 @@
   "internal": {
     "indexes": {}
   },
-  "id": "8ef55b0e-8423-4e5a-aa13-f3a7888adbd7",
-  "prevId": "52db04dc-cb71-489e-9c77-b6eab2417599"
+  "id": "bc0fd2aa-4a90-4746-b990-da1e7659aa1c",
+  "prevId": "4290e841-b875-458a-ad26-236e9995fc96"
 }

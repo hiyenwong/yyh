@@ -37,11 +37,17 @@ describe('HIY-118 SQLite migration reversibility and snapshot integrity', () => 
     await cms?.destroy()
   })
 
-  it('links snapshot prevId to HIY-9 baseline and limits delta strictly to artworks_rels and _artworks_v_rels', () => {
+  it('links snapshot prevId to HIY-63 article_body_merge baseline and limits delta strictly to artworks_rels and _artworks_v_rels', () => {
+    expect(migrations).toHaveLength(19)
+    expect(migrations.slice(-3).map(({ name }) => name)).toEqual([
+      '20261230_130803_hiy9_mfa_email',
+      '20261231_040457_article_body_merge',
+      '20261231_043841_hiy118_artwork_relations',
+    ])
     expect(position).toBe(migrations.length - 1)
-    expect(migrationName > '20261230_130803_hiy9_mfa_email').toBe(true)
+    expect(migrationName > '20261231_040457_article_body_merge').toBe(true)
 
-    const base = JSON.parse(readFileSync(resolve('src/migrations/20261230_130803_hiy9_mfa_email.json'), 'utf8')) as {
+    const base = JSON.parse(readFileSync(resolve('src/migrations/20261231_040457_article_body_merge.json'), 'utf8')) as {
       id: string
       tables: Record<string, { columns: Record<string, unknown>; indexes: Record<string, unknown>; foreignKeys: Record<string, unknown> }>
     }
@@ -51,7 +57,7 @@ describe('HIY-118 SQLite migration reversibility and snapshot integrity', () => 
       tables: Record<string, { columns: Record<string, unknown>; indexes: Record<string, unknown>; foreignKeys: Record<string, unknown> }>
     }
 
-    expect(base.id).toBe('52db04dc-cb71-489e-9c77-b6eab2417599')
+    expect(base.id).toBe('4290e841-b875-458a-ad26-236e9995fc96')
     expect(next.prevId).toBe(base.id)
     expect(Object.keys(base.tables)).toHaveLength(64)
     expect(Object.keys(next.tables)).toHaveLength(64)
