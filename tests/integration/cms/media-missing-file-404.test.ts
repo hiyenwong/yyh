@@ -135,7 +135,8 @@ describe('missing media file GET 404 semantics (HIY-73 Phase 2A M1)', () => {
     const oldNames = fileNames(before)
     expect(oldNames.length).toBe(4)
 
-    // Crop 2400x1600 to 1200x1200 (1:1 aspect ratio), removing old 480x320, 960x640, and 1920x1280 derived files.
+    // Crop 2400x1600 to 1200x1200 (1:1 aspect ratio). With HIY-73 Phase 2B immutable crop filenames,
+    // all 4 old files (original + 480x320, 960x640, 1920x1280) are superseded and return 404 (G02).
     const cropQuery = 'locale=zh&uploadEdits[crop][x]=0&uploadEdits[crop][y]=0&uploadEdits[crop][width]=50&uploadEdits[crop][height]=75&uploadEdits[widthInPixels]=1200&uploadEdits[heightInPixels]=1200&uploadEdits[focalPoint][x]=50&uploadEdits[focalPoint][y]=50'
     const patchRes = await PATCH(
       new Request(new URL(`/api/media/${before.id}?${cropQuery}`, origin), {
@@ -151,7 +152,7 @@ describe('missing media file GET 404 semantics (HIY-73 Phase 2A M1)', () => {
     expect([after.width, after.height]).toEqual([1200, 1200])
     const currentNames = new Set(fileNames(after))
     const removedNames = oldNames.filter((name) => !currentNames.has(name))
-    expect(removedNames.length).toBe(3)
+    expect(removedNames.length).toBe(4)
 
     const errorSpy = vi.spyOn(cms.logger, 'error')
     try {
