@@ -7,7 +7,7 @@ import { failField, findSavedLocales, readPublished } from '../fields/publishing
 import { adminLabel, adminMessage } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
 import { keptPublicValue, publicBeforeOf, publishOneLanguage } from '../lib/payload/publish-one-language'
-import { releaseLockOnError } from '../lib/payload/serialized-write'
+import { releaseLockOnError, releaseLockOnValidationFailure } from '../lib/payload/serialized-write'
 import { blockNativeRestore, discardCollectionDraft, restoreCollectionVersionAsDraft } from '../lib/payload/discard-draft'
 import { bulkUnpublish } from '../lib/payload/bulk-unpublish'
 
@@ -91,8 +91,8 @@ export const Quotes: CollectionConfig = {
       releaseLockOnError(requireQuoteText),
     ],
     // The public record is put right first, so a later failure cannot leave the other language's draft public.
-    // The write lock ends after the pair-language save; a failed publish releases it in afterError.
-    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status'), oneLanguage.releaseLock],
+    // The write lock ends after the pair-language save; a failed publish releases it in afterError or releaseLockOnError.
+    afterChange: [oneLanguage.afterChange, releaseLockOnError(savePairedLanguage('shared-status')), oneLanguage.releaseLock],
     afterError: [oneLanguage.afterErrorHook],
     beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
   },
@@ -110,8 +110,8 @@ export const Quotes: CollectionConfig = {
       admin: { description: adminLabel('The quote links to this article once it is published.', '文章发布后，金句会链接到该文章。') },
     },
     {
-      name: 'sourceUrl', label: adminLabel('Source URL', '外部出处'), type: 'text', validate: validateSourceUrl,
+      name: 'sourceUrl', label: adminLabel('Source URL', '外部出处'), type: 'text', validate: releaseLockOnValidationFailure(validateSourceUrl),
       admin: { description: adminLabel('Used when no published article is selected.', '未选择已发布的文章时使用。') },
     },
-  ]),
+  ], { trackShared: true }),
 }

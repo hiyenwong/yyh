@@ -1,5 +1,5 @@
 import type { Field, GlobalConfig } from 'payload'
-import { email as validateEmail, upload as validateUpload } from 'payload/shared'
+import { email as validateEmail, text as validateText, textarea as validateTextarea, upload as validateUpload } from 'payload/shared'
 import { guardManagedOperations, manageAccess } from '../access/collections'
 import { protectLockedHomeItems } from './home-locks'
 import { homeWorkLabels, publishedEntries, publishedQuotes, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
@@ -53,8 +53,8 @@ export const HomePage: GlobalConfig = {
       releaseLockOnError(keepHomePublished),
     ],
     // Globals have no afterError hook: guardManagedOperations rejects before acquiring the write lock,
-    // beforeValidate/beforeChange/field validators release immediately on error, and afterChange/watchdog backstop the rest.
-    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status'), oneLanguage.releaseLock],
+    // beforeValidate/beforeChange/field validators/savePairedLanguage release immediately on error, and afterChange/watchdog backstop the rest.
+    afterChange: [oneLanguage.afterChange, releaseLockOnError(savePairedLanguage('shared-status')), oneLanguage.releaseLock],
   },
   endpoints: [restoreHomeAsDraft, discardGlobalDraft('homePage')],
   admin: {
@@ -89,9 +89,10 @@ export const HomePage: GlobalConfig = {
               '选 1 件，也可以同时出现在作品区。不选时，自动显示第一件已发布的作品。',
             ) },
           },
-          { name: 'briefYear', label: adminLabel('Brief year', '简介年份'), type: 'text' },
+          { name: 'briefYear', label: adminLabel('Brief year', '简介年份'), type: 'text', validate: releaseLockOnValidationFailure(validateText) },
           {
             name: 'introduction', label: adminLabel('Introduction', '简介'), type: 'textarea', localized: true,
+            validate: releaseLockOnValidationFailure(validateTextarea),
             admin: { description: adminLabel('Also shown at the top of the timeline page.', '这段简介也会显示在年表页顶部。') },
           },
         ],
@@ -160,6 +161,7 @@ export const HomePage: GlobalConfig = {
           },
           {
             name: 'studioWechatId', label: adminLabel('Studio WeChat ID', '工作室微信号'), type: 'text',
+            validate: releaseLockOnValidationFailure(validateText),
             admin: { description: adminLabel('Shown in the WeChat popup on the homepage Studio section. WeChat is hidden when both ID and QR code are blank.', '用于首页工作室区 WeChat 弹层展示。微信号和二维码均留空时隐藏 WeChat 入口。') },
           },
           {
@@ -170,5 +172,5 @@ export const HomePage: GlobalConfig = {
         ],
       },
     ],
-  }]),
+  }], { trackShared: true }),
 }

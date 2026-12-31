@@ -77,10 +77,16 @@ function collect(fields: AnyField[], prefix: string, localized: boolean, group?:
   return fields.flatMap((field): SharedField[] => {
     const isReadOnly = Boolean(read(field.admin, 'readOnly'))
     const name = 'name' in field ? field.name : undefined
+    if (field.type === 'tabs' && 'tabs' in field && Array.isArray(field.tabs)) {
+      return field.tabs.flatMap((tab) => {
+        const tabName = 'name' in tab && typeof tab.name === 'string' && tab.name ? tab.name : undefined
+        return collect(tab.fields as AnyField[], tabName ? `${prefix}${tabName}.` : prefix, localized, tabName && 'label' in tab ? tab.label : group)
+      })
+    }
     if ('fields' in field && (field.type === 'group' || !name)) {
       return collect(field.fields as AnyField[], name ? `${prefix}${name}.` : prefix, localized, name && 'label' in field ? field.label : group)
     }
-    if (!name || field.type === 'ui' || read(field.admin, 'hidden') || name.startsWith('_') || ['id', 'createdAt', 'updatedAt'].includes(name)) return []
+    if (!name || field.type === 'ui' || read(field, 'virtual') || read(field.admin, 'hidden') || name.startsWith('_') || ['id', 'createdAt', 'updatedAt'].includes(name)) return []
     const isLocalized = Boolean('localized' in field && field.localized)
     const kind = kindOf(field.type)
     return isLocalized === localized ? [{ path: prefix + name, label: 'label' in field ? field.label : name, group, isReadOnly, kind, ...(kind === 'select' && { options: optionsOf(field) }) }] : []
@@ -111,9 +117,9 @@ export function textPaths(fields: AnyField[]): string[] {
   return collect(fields, '', true).map(({ path }) => path)
 }
 
-function plain(value: unknown): unknown {
+export function plainValue(value: unknown): unknown {
   if (value == null || value === '') return null
-  if (Array.isArray(value)) return value.length ? value.map(plain) : null
+  if (Array.isArray(value)) return value.length ? value.map(plainValue) : null
   const id = read(value, 'id')
   return typeof id === 'number' ? id : value
 }
@@ -122,7 +128,7 @@ function plain(value: unknown): unknown {
 export function isBlank(value: unknown): boolean {
   if (typeof value === 'string') return !value.trim()
   const root = read(value, 'root')
-  return root ? isEmptyNode(root) : plain(value) === null
+  return root ? isEmptyNode(root) : plainValue(value) === null
 }
 
 function isEmptyNode(node: unknown): boolean {
@@ -132,5 +138,5 @@ function isEmptyNode(node: unknown): boolean {
 }
 
 export function sameValue(left: unknown, right: unknown): boolean {
-  return JSON.stringify(plain(left)) === JSON.stringify(plain(right))
+  return JSON.stringify(plainValue(left)) === JSON.stringify(plainValue(right))
 }
