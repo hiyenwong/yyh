@@ -79,7 +79,11 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
     await publish(id, 'zh')
     const { en, zh } = await shown('solo')
     expect(en).toBeUndefined()
-    expect(zh).toMatchObject({ title: 'solo中文', summary: type === 'article' ? '摘要' : undefined, body: null })
+    expect(zh).toMatchObject({
+      title: 'solo中文',
+      summary: type === 'article' ? '摘要' : type === 'exhibition' ? 'Preface' : undefined,
+      body: type === 'exhibition' ? plainTextBody(['Preface']) : null,
+    })
     expect(await entryLanguages({ type, slug: `${type}-solo` })).toEqual(['zh'])
     for (const locale of ['', 'locale=en', 'locale=zh', 'locale=all', 'locale=zh&fallback-locale=en', 'locale=all&draft=true']) {
       for (const path of [`/${collection}?${locale}`, `/${collection}/${id}?${locale}`]) {
