@@ -113,6 +113,8 @@ if [[ -n "$DEPLOY_REF" ]]; then
   DEPLOY_REF="$(printf '%s' "$DEPLOY_REF" | tr 'A-F' 'a-f')"
 fi
 
+command -v rsync >/dev/null 2>&1 || die "rsync is required to stage releases (install with: yum install -y rsync)"
+
 resolve_env_file() {
   if [[ -n "${ENV_FILE:-}" ]]; then
     [[ -f "$ENV_FILE" ]] || die "ENV_FILE not found: $ENV_FILE"
@@ -155,7 +157,6 @@ BACKUP_ROOT="${BACKUP_ROOT:-$APP_ROOT/data/backups}"
 
 command -v pnpm >/dev/null 2>&1 || die "pnpm is required. Activate it with: corepack enable && corepack prepare pnpm@10.31.0 --activate"
 command -v curl >/dev/null 2>&1 || die "curl is required for the health check"
-command -v rsync >/dev/null 2>&1 || die "rsync is required to stage releases (install with: yum install -y rsync)"
 
 # rename-over (mv -T) is what makes the symlink switch atomic; it needs GNU mv
 # (production is Linux). Rehearsal hosts without it (e.g. macOS) use a

@@ -17,6 +17,8 @@ set -Eeuo pipefail
 TARGET="/srv/yyh"
 ASSUME_YES=false
 KEEP_RELEASES=false
+SKIP_SERVICE=false
+UNIT_INSTALLED=false
 SERVICE_NAME=""
 HEALTH_URL="http://127.0.0.1:3000/yyh/api/health"
 
@@ -31,6 +33,7 @@ Usage: scripts/rollback.sh [options]
 Options:
   --target <dir>   App root to roll back (default: /srv/yyh).
   --yes            Do not ask for confirmation.
+  --skip-service   Never call systemctl or restore a host unit (rehearsal).
   --keep-releases  Keep <target>/releases/ after rollback for forensics
                    (default: delete it).
   --health-url <u> Health endpoint to verify after restart
@@ -43,6 +46,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --target) [[ $# -ge 2 ]] || die "--target requires a directory"; TARGET="$2"; shift ;;
     --yes) ASSUME_YES=true ;;
+    --skip-service) SKIP_SERVICE=true ;;
     --keep-releases) KEEP_RELEASES=true ;;
     --health-url) [[ $# -ge 2 ]] || die "--health-url requires a URL"; HEALTH_URL="$2"; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -51,12 +55,25 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+command -v rsync >/dev/null 2>&1 || die "rsync is required (install with: yum install -y rsync)"
+
+# Do not allow a sourced manifest to change the requested isolation boundary.
+readonly REQUESTED_TARGET="$TARGET"
+readonly REQUESTED_SKIP_SERVICE="$SKIP_SERVICE"
 MANIFEST="$TARGET/bootstrap-backup/manifest"
 [[ -f "$MANIFEST" ]] || die "No bootstrap manifest at $MANIFEST; this host was not bootstrapped (or backup was removed)"
 # shellcheck disable=SC1090
 source "$MANIFEST"
 [[ -n "${INITIAL_RELEASE:-}" ]] || die "Manifest at $MANIFEST has no INITIAL_RELEASE"
+TARGET="$REQUESTED_TARGET"
 SERVICE_NAME="${SERVICE_NAME:-yyh}"
+MANAGE_SERVICE=false
+if [[ "$REQUESTED_SKIP_SERVICE" == false && "$UNIT_INSTALLED" == true && "$TARGET" == /srv/yyh ]]; then
+  MANAGE_SERVICE=true
+else
+  HEALTH_URL=""
+  log "Service isolation enabled: no systemctl calls, host unit writes or health probes."
+fi
 RELEASE_DIR="$TARGET/releases/$INITIAL_RELEASE"
 [[ -d "$RELEASE_DIR" ]] || die "Initial release $RELEASE_DIR is missing; cannot restore the pre-bootstrap bits"
 
@@ -76,7 +93,7 @@ if [[ "$ASSUME_YES" != true ]]; then
 fi
 
 # --- 1. Stop the service (the running process holds $TARGET/current as its cwd).
-if command -v systemctl >/dev/null 2>&1 && systemctl cat "$SERVICE_NAME.service" >/dev/null 2>&1; then
+if [[ "$MANAGE_SERVICE" == true ]] && command -v systemctl >/dev/null 2>&1 && systemctl cat "$SERVICE_NAME.service" >/dev/null 2>&1; then
   log "Stopping $SERVICE_NAME"
   systemctl stop "$SERVICE_NAME" || true
 fi
@@ -105,12 +122,12 @@ if [[ "$KEEP_RELEASES" != true ]]; then
 fi
 
 # --- 6. Restore the pre-bootstrap unit and restart.
-if [[ -f "$TARGET/bootstrap-backup/yyh.service.orig" ]]; then
+if [[ "$MANAGE_SERVICE" == true && -f "$TARGET/bootstrap-backup/yyh.service.orig" ]]; then
   log "Restoring pre-bootstrap unit file"
   cp "$TARGET/bootstrap-backup/yyh.service.orig" "/etc/systemd/system/$SERVICE_NAME.service"
   systemctl daemon-reload
   systemctl restart "$SERVICE_NAME"
-else
+elif [[ "$MANAGE_SERVICE" == true ]]; then
   log "No saved unit file; starting the app manually may be required:"
   log "  cd $TARGET && pnpm start --hostname 127.0.0.1 --port 3000"
 fi

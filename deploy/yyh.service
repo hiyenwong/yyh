@@ -27,8 +27,11 @@ Type=simple
 User=root
 WorkingDirectory=/srv/yyh/current
 EnvironmentFile=/srv/yyh/.env
-# pnpm must be resolvable on systemd's default PATH (corepack shim in
-# /usr/local/bin). Check with: systemctl show -p ExecStart yyh
+# Read-only host check (2026-12-31): /usr/local/bin/pnpm resolves to
+# /root/.nvm/versions/node/v24.14.0/lib/node_modules/pnpm/bin/pnpm.cjs;
+# /usr/local/bin/node resolves to that nvm version's bin/node (not corepack).
+# Before removing/changing an nvm version, recheck both symlinks and systemd's
+# PATH resolution, then verify service startup in an authorized window.
 ExecStart=/usr/bin/env pnpm start --hostname 127.0.0.1 --port 3000
 Restart=on-failure
 RestartSec=5

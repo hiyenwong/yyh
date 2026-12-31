@@ -67,11 +67,15 @@ run() {
   fi
 }
 
+command -v rsync >/dev/null 2>&1 || die "rsync is required (install with: yum install -y rsync)"
+# Rehearsals never inspect, install or restart a host service.
+if [[ "$INSTALL_UNIT" == true ]]; then
+  [[ "$TARGET" == /srv/yyh ]] || die "--install-unit is only allowed for --target /srv/yyh"
+fi
+
 [[ -d "$TARGET" ]] || die "Target directory not found: $TARGET"
 [[ -f "$TARGET/scripts/deploy.sh" ]] || die "$TARGET does not look like the app root (no scripts/deploy.sh)"
 [[ -d "$TARGET/data" ]] || die "$TARGET has no data/ directory; refusing to convert an unknown layout"
-
-command -v rsync >/dev/null 2>&1 || die "rsync is required (install with: yum install -y rsync)"
 
 # rename-over (mv -T) needs GNU mv for an atomic symlink switch; production is
 # Linux, rehearsal hosts without GNU mv use the documented fallback below.
@@ -122,7 +126,7 @@ run mkdir -p "$TARGET/bootstrap-backup"
 if [[ -f "$TARGET/scripts/deploy.sh" ]]; then
   run cp "$TARGET/scripts/deploy.sh" "$TARGET/bootstrap-backup/deploy.sh.orig"
 fi
-if command -v systemctl >/dev/null 2>&1 && systemctl cat "$SERVICE_NAME.service" >/dev/null 2>&1; then
+if [[ "$INSTALL_UNIT" == true ]] && command -v systemctl >/dev/null 2>&1 && systemctl cat "$SERVICE_NAME.service" >/dev/null 2>&1; then
   if [[ "$DRY_RUN" == true ]]; then
     printf '[bootstrap] DRY-RUN: systemctl cat %s > %s/bootstrap-backup/yyh.service.orig\n' "$SERVICE_NAME" "$TARGET"
   else
@@ -130,7 +134,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl cat "$SERVICE_NAME.service"
     systemctl cat "$SERVICE_NAME.service" > "$TARGET/bootstrap-backup/yyh.service.orig"
   fi
 else
-  log "No existing $SERVICE_NAME unit found; rollback will only restore files"
+  log "No unit saved (service installation not requested or no existing unit)."
 fi
 
 # --- 2. Stage the first release: an exact copy of the currently running tree.
@@ -213,6 +217,8 @@ else
 INITIAL_RELEASE=$CURRENT_SHA
 TARGET=$TARGET
 SERVICE_NAME=$SERVICE_NAME
+# Written before unit replacement so partial installation can be rolled back.
+UNIT_INSTALLED=$INSTALL_UNIT
 BOOTSTRAP_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
   printf '%s\n' "$CURRENT_SHA" > "$TARGET/data/deployed-sha"
