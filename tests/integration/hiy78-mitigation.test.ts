@@ -565,7 +565,7 @@ describe('WAL mode (production configuration)', () => {
       expect(recoveredAfterBeforeValidate.status, JSON.stringify(recoveredAfterBeforeValidate.json)).toBe(200)
       expect(Date.now() - afterBeforeValidateStarted).toBeLessThan(5_000)
 
-      // Part B: HomePage field-level validation failures (relationship & email) during publishSpecificLocale
+      // Part B: HomePage field-level validation failures (relationship, email & upload) during publishSpecificLocale
       // must also release the lock immediately via releaseLockOnValidationFailure.
       const rejectedFieldRel = await api(
         'POST',
@@ -580,6 +580,13 @@ describe('WAL mode (production configuration)', () => {
         { studioEmail: 'not-an-email', _status: 'published' },
       )
       expect(rejectedFieldEmail.status).toBe(400)
+
+      const rejectedFieldWechatQr = await api(
+        'POST',
+        '/globals/homePage?locale=zh&publishSpecificLocale=zh',
+        { studioWechatQr: 'not-a-valid-media-id', _status: 'published' },
+      )
+      expect(rejectedFieldWechatQr.status).toBe(400)
 
       const afterFieldValStarted = Date.now()
       const recoveredAfterFieldVal = await api(
