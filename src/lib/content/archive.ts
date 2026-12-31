@@ -167,7 +167,8 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
     aboutTitle: about.title ?? undefined, biography: about.biography, portrait: images(about.portrait)[0],
     aboutPhotos: images(...(about.photos ?? [])), studioLogo: images(home.studioLogo)[0], quote: about.quote ?? undefined,
     quoteBody: about.quoteBody,
-    collections: about.collections ?? undefined, studioEmail: home.studioEmail ?? undefined,
+    collections: about.collections ?? undefined, studioEmail: home.studioEmail?.trim() || undefined,
+    studioWechatId: home.studioWechatId?.trim() || undefined, studioWechatQr: images(home.studioWechatQr)[0],
   }
 }
 

@@ -3,6 +3,7 @@ import { bilingual } from './mode'
 
 // Also run with BASE_PATH=/yyh: links and redirects must preserve the deployed prefix.
 const base = process.env.BASE_PATH ?? ''
+const LAWFUL_FOOTER_CHINESE = /余友涵工作室|沪ICP备2026041489号(?:-\d+)?|沪公网安备 31011702892958号/g
 const missing = ['/en/no-such-page', '/en/no/such/deep/page', '/en/works/missing-work', '/en/articles/missing-article', '/fr/missing', '/missing', '/zh/preview/home', '/zh/preview/artworks/1', '/zh/preview/not-a-collection/1', '/zh/preview', '/zh/missing']
 
 for (const path of missing) {
@@ -16,9 +17,12 @@ for (const path of missing) {
     await expect(page).toHaveTitle(title)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(bilingual ? 'Page not found / 页面未找到' : 'Page not found')
     await expect(page.getByRole('banner')).toBeVisible()
+    await expect(page.getByRole('contentinfo')).toBeVisible()
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: '沪ICP备2026041489号', exact: true })).toBeVisible()
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: '沪公网安备 31011702892958号', exact: true })).toBeVisible()
     if (!bilingual) {
       expect(await page.locator('html').getAttribute('lang')).toBe('en')
-      expect(await page.locator('body').innerText()).not.toMatch(/\p{Script=Han}/u)
+      expect((await page.locator('body').innerText()).replace(LAWFUL_FOOTER_CHINESE, '')).not.toMatch(/\p{Script=Han}/u)
       await expect(page.locator(`a[href^="${base}/zh"]`)).toHaveCount(0)
     } else if (chinese) {
       await expect(page.getByRole('banner').getByRole('link', { name: '余友涵档案', exact: true })).toHaveAttribute('href', `${base}/zh`)

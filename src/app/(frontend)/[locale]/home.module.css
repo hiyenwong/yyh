@@ -27,12 +27,12 @@
   border-radius: var(--home-radius);
   min-width: 0;
 }
-.heroArt, .workTile, .exhibitionTile, .excerpt a, .label, .literatureLabel, .studio a {
+.heroArt, .workTile, .exhibitionTile, .excerpt a, .label, .literatureLabel, .studioLogoCard {
   color: inherit;
   text-decoration: none;
 }
 .heroArt:hover strong, .workTile:hover strong, .exhibitionTile:hover strong, .excerpt:hover cite,
-.label:hover, .literatureLabel:hover, .studio a:hover { text-decoration: underline; }
+.label:hover, .literatureLabel:hover { text-decoration: underline; }
 .heroArt img { display: block; width: 100%; max-width: 21vw; height: auto; max-height: 27vw; margin-inline: auto; object-fit: contain; object-position: center center; }
 .intro { grid-area: 1 / 3; min-height: 24vw; padding: 3vw .95vw 1.5vw; font: clamp(.9rem, 1.03vw, 1.3rem)/1.35 var(--home-serif); }
 .intro h1 { font-size: inherit; font-weight: 500; margin: 0 0 .9em; }
@@ -146,10 +146,28 @@
   background: var(--surface);
   z-index: -1;
 }
-.studio { margin: 26.4vw auto 3vw; }
-.studio > * { display: flex; align-items: flex-end; justify-content: center; aspect-ratio: .94; padding: 8% 15%; }
+.studio { margin: 26.4vw auto 0; }
+.studio > * { display: flex; align-items: flex-end; justify-content: center; aspect-ratio: .94; padding: 8% 14% 6.4%; }
 .studio > :first-child { grid-column: 2; }
-.studio img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+.studioLogoFrame { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 310px; aspect-ratio: 310 / 87; overflow: hidden; }
+.studioLogoFrame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.studioContactCard { padding: 8% 10% 4.5%; }
+.studioContacts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem 1.25rem; }
+.studioContactItem {
+  display: inline-flex;
+  align-items: center;
+  gap: .3125rem;
+  min-height: 2.75rem;
+  padding: .25rem .15rem;
+  border: 0;
+  background: transparent;
+  color: #333333;
+  font: 400 1rem/1 Inter, Arial, "PingFang SC", sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.studioContactItem:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+.studioContactItem:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 
 @media (min-width: 1000px) {
   .excerpt[data-tone="mid"] { background: #949494; color: white; font-size: max(1.5rem, 1.42vw); }

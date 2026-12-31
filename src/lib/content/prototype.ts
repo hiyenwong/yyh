@@ -3,7 +3,7 @@ import { formatExhibitionDates } from './dates'
 import { entryHref, type Archive, type ArchiveEntry, type ArchiveImage } from './types'
 
 const dimensions = {
-  'studio-logo': [310, 106],
+  'studio-logo': [310, 87],
   circle: [1389, 1400], abstract: [771, 900], 'circle-study': [1375, 1400],
   gold: [1058, 784], landscape: [1400, 1184], orchard: [1400, 1120], street: [1400, 1050],
   figure: [1030, 1400], 'figure-study': [961, 1200], 'figure-collage': [1200, 802], village: [1200, 1024], portrait: [1000, 1000], gallery: [560, 372], museum: [383, 221],

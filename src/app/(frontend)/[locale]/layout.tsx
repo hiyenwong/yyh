@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { publicLocales } from '../../../i18n/public-locales'
+import { SiteFooter } from '../../../components/shell/SiteFooter'
 import { SiteHeader } from '../../../components/shell/SiteHeader'
-import { icpRecord } from '../../../lib/icp'
 import './site.css'
 
 export default async function LocaleLayout({ children, params }: {
@@ -19,9 +19,7 @@ export default async function LocaleLayout({ children, params }: {
           <a className="skip-link" href="#content">{chinese ? '跳到内容' : 'Skip to content'}</a>
           <SiteHeader locale={locale} languageSwitch={publicLocales.length > 1} />
           <main id="content" tabIndex={-1}>{children}</main>
-          <footer className="site-icp">
-            <a href={icpRecord.href} target="_blank" rel="noopener noreferrer" lang="zh-Hans">{icpRecord.number}</a>
-          </footer>
+          <SiteFooter />
         </div>
       </body>
     </html>

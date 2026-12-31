@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { icpRecord } from '../../../src/lib/icp'
+import { GONGAN_RECORD, ICP_RECORD, SITE_COPYRIGHT_ENTITY } from '../../../src/lib/site-footer'
 import { bilingual } from './mode'
 
-// HIY-91: while only English is public, nothing a visitor can read, hear or copy from a public page is Chinese.
-// The sole lawful exception is the ICP filing link in footer.site-icp (lang="zh-Hans"); nothing else may contain Han text or zh lang attributes.
+// HIY-91 + HIY-106: while only English is public, nothing a visitor can read, hear or copy from a public page is Chinese.
+// The sole lawful exceptions are the three legal items inside the single unified footer[data-site-footer] (marked lang="zh-Hans").
 const HAN = /\p{Script=Han}/u
 test.skip(bilingual, 'single-language group: the bilingual group keeps the Chinese pages')
 
@@ -14,23 +14,31 @@ const routes = [
   '/en/works/unpublished-example', '/en/no-such-section/no-such-page',
 ]
 
-/** Everything readable on the page except the single lawful ICP footer link: text nodes, title, meta, accessible names, alt text and JSON-LD. */
-async function readableExcludingIcp(page: Page): Promise<{ text: string; unexpectedZhLangs: string[] }> {
-  return page.evaluate(({ icpNumber, icpHref }) => {
-    const icpLinks = [...document.querySelectorAll<HTMLAnchorElement>('footer.site-icp > a')]
-    const allowedIcp = icpLinks.length === 1
-      && icpLinks[0].href === icpHref
-      && icpLinks[0].getAttribute('lang') === 'zh-Hans'
-      && icpLinks[0].textContent?.trim() === icpNumber
-      ? icpLinks[0]
-      : null
+/** Everything readable on the page except the three lawful unified footer nodes: text nodes, title, meta, accessible names, alt text and JSON-LD. */
+async function readableExcludingLawfulFooter(page: Page): Promise<{ text: string; unexpectedZhLangs: string[]; footerCount: number }> {
+  return page.evaluate(({ copyrightEntity, icpText, icpHref, gonganText, gonganHref }) => {
+    const footers = [...document.querySelectorAll('footer[data-site-footer]')]
+    const footer = footers.length === 1 ? footers[0] : null
+    const allowed: Element[] = []
+    if (footer) {
+      const entity = footer.querySelector<HTMLElement>('[data-footer-item="copyright"] [lang="zh-Hans"]')
+      if (entity && entity.textContent?.trim() === copyrightEntity) allowed.push(entity)
+      const icp = footer.querySelector<HTMLAnchorElement>('[data-footer-item="icp"]')
+      if (icp && icp.href === icpHref && icp.getAttribute('lang') === 'zh-Hans' && icp.textContent?.trim() === icpText) {
+        allowed.push(icp)
+      }
+      const gongan = footer.querySelector<HTMLAnchorElement>('[data-footer-item="gongan"]')
+      if (gongan && gongan.href === gonganHref && gongan.getAttribute('lang') === 'zh-Hans' && gongan.textContent?.trim() === gonganText) {
+        allowed.push(gongan)
+      }
+    }
 
     const parts: string[] = [document.title]
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement
       if (!parent || parent.closest('script, style, noscript, template')) continue
-      if (allowedIcp && (parent === allowedIcp || allowedIcp.contains(parent))) continue
+      if (allowed.some((el) => parent === el || el.contains(parent))) continue
       parts.push(node.nodeValue ?? '')
     }
     document.querySelectorAll('meta[content]').forEach((meta) => parts.push(meta.getAttribute('content') ?? ''))
@@ -41,11 +49,17 @@ async function readableExcludingIcp(page: Page): Promise<{ text: string; unexpec
     document.querySelectorAll('link[rel=alternate]').forEach((link) => parts.push(link.getAttribute('hreflang') ?? ''))
 
     const unexpectedZhLangs = [...document.querySelectorAll('[lang="zh"], [lang="zh-Hans"], [lang="zh-CN"]')]
-      .filter((element) => element !== allowedIcp)
+      .filter((element) => !allowed.includes(element))
       .map((element) => `${element.tagName.toLowerCase()}[lang=${element.getAttribute('lang')}]:${element.textContent?.trim().slice(0, 40) ?? ''}`)
 
-    return { text: parts.join('\n'), unexpectedZhLangs }
-  }, { icpNumber: icpRecord.number, icpHref: icpRecord.href })
+    return { text: parts.join('\n'), unexpectedZhLangs, footerCount: footers.length }
+  }, {
+    copyrightEntity: SITE_COPYRIGHT_ENTITY,
+    icpText: ICP_RECORD.text,
+    icpHref: ICP_RECORD.href,
+    gonganText: GONGAN_RECORD.text,
+    gonganHref: GONGAN_RECORD.href,
+  })
 }
 
 test('no English public page carries Chinese text, titles, metadata or JSON-LD', async ({ page }) => {
@@ -53,7 +67,8 @@ test('no English public page carries Chinese text, titles, metadata or JSON-LD',
   for (const route of routes) {
     await page.goto(route)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-    const { text, unexpectedZhLangs } = await readableExcludingIcp(page)
+    const { text, unexpectedZhLangs, footerCount } = await readableExcludingLawfulFooter(page)
+    expect(footerCount, `${route} single unified footer`).toBe(1)
     expect(HAN.test(text), `${route}: ${text.match(/.{0,20}\p{Script=Han}+.{0,20}/u)?.[0]}`).toBe(false)
     expect(unexpectedZhLangs, `${route} unexpected zh lang attributes`).toEqual([])
   }

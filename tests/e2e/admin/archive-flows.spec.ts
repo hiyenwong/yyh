@@ -81,7 +81,11 @@ test('applies CMS site settings, About content and featured relationships to pub
     text: 'A quote selected in the CMS.', sourceArticle: article, _status: 'published',
   }, '?locale=en')
   const home = await cms.request.post('/api/globals/homePage?locale=en', {
-    headers: cms.headers, data: { featuredArtwork: work, otherWorks: [work], studioEmail: 'studio@example.test', featuredPortrait: poster, featuredExhibitions: [exhibition], quotes: [quote], _status: 'published' },
+    headers: cms.headers, data: {
+      featuredArtwork: work, otherWorks: [work], studioLogo: poster, studioEmail: 'studio@example.test',
+      studioWechatId: 'yyh_studio_test', studioWechatQr: poster,
+      featuredPortrait: poster, featuredExhibitions: [exhibition], quotes: [quote], _status: 'published',
+    },
   })
   expect(home.ok(), await home.text()).toBeTruthy()
   const about = await cms.request.post('/api/globals/aboutPage?locale=zh', {
@@ -113,12 +117,45 @@ test('applies CMS site settings, About content and featured relationships to pub
   await expect(page.getByRole('link', { name: /Featured archive exhibition/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /A quote selected in the CMS/ }).first()).toHaveAttribute('href', '/en/articles/featured-archive-essay')
   await expect(page.getByText('A quote selected in the CMS.', { exact: true }).first()).toBeVisible()
+  const studioEn = page.getByRole('region', { name: 'Studio', exact: true })
+  const emailLink = studioEn.getByRole('link', { name: 'Email', exact: true })
+  await expect(emailLink).toHaveAttribute('href', 'mailto:studio@example.test')
+  const wechatTrigger = studioEn.getByRole('button', { name: 'WeChat', exact: true })
+  await expect(emailLink).toHaveCSS('color', 'rgb(51, 51, 51)')
+  await expect(wechatTrigger).toHaveCSS('color', 'rgb(51, 51, 51)')
+  await wechatTrigger.click()
+  const dialog = page.getByRole('dialog', { name: 'WeChat' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText('yyh_studio_test')).toBeVisible()
+  await expect(dialog.getByRole('img')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(wechatTrigger).toBeFocused()
+  await wechatTrigger.click()
+  await dialog.getByRole('button', { name: 'Close WeChat dialog', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: '沪公网安备 31011702892958号', exact: true })).toBeVisible()
+
+  await page.goto('/zh')
+  const studioZh = page.getByRole('region', { name: '工作室', exact: true })
+  await expect(studioZh.getByRole('link', { name: 'Email', exact: true })).toHaveAttribute('href', 'mailto:studio@example.test')
+  await expect(studioZh.getByRole('button', { name: 'WeChat', exact: true })).toBeVisible()
+
   await page.goto('/zh/about')
   await expect(page.getByRole('heading', { name: '档案馆简介' })).toBeVisible()
   await expect(page.getByText('生平第二段。')).toBeVisible()
   await expect(page.getByText('来自后台的语录')).toBeVisible()
   await expect(page.getByText('档案馆馆藏')).toBeVisible()
-  await expect(page.getByRole('link', { name: '联系工作室' })).toHaveAttribute('href', 'mailto:studio@example.test')
+  await expect(page.getByRole('link', { name: /联系工作室|Contact/ })).toHaveCount(0)
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: '沪ICP备2026041489号', exact: true })).toBeVisible()
+
+  const cleared = await cms.request.post('/api/globals/homePage?locale=en', {
+    headers: cms.headers, data: { studioEmail: '', studioWechatId: '', studioWechatQr: null, _status: 'published' },
+  })
+  expect(cleared.ok(), await cleared.text()).toBeTruthy()
+  await page.goto('/en')
+  await expect(page.getByRole('region', { name: 'Studio', exact: true }).getByRole('link', { name: 'Email', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Studio', exact: true }).getByRole('button', { name: 'WeChat', exact: true })).toHaveCount(0)
   const robots = await (await request.get('/robots.txt')).text()
   expect(robots).toContain('Disallow: /admin')
   expect(robots).toContain('Disallow: /api')

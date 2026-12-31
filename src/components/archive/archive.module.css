@@ -103,7 +103,7 @@
 .catalogue .grid { gap: clamp(.55rem, 1vw, 1rem); }
 .catalogue .artCard { min-height: 0; border-radius: .93rem; }
 .catalogue .artCard .cardText { padding: .65rem .5rem 1.05rem; font-size: clamp(.67rem, .83vw, .87rem); color: var(--muted); line-height: 1.25; }
-.viewer[data-archive-page] { position: relative; min-height: 100svh; display: grid; grid-template-columns: 25% 75%; align-items: center; text-align: left; }
+.viewer[data-archive-page] { position: relative; min-height: calc(100svh - 5.5rem); display: grid; grid-template-columns: 25% 75%; align-items: center; text-align: left; }
 .viewer[data-archive-page] .viewerImage { grid-column: 2; grid-row: 1; margin: 0; min-width: 0; padding: 4vh 3vw 4vh 0; }
 .viewer[data-archive-page] .viewerImage img { max-height: 67svh; }
 .viewerFacts { grid-column: 1; grid-row: 1; margin-inline-start: 12.6vw; font-size: clamp(.75rem, .95vw, 1rem); }
