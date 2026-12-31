@@ -471,3 +471,68 @@ test('public site, /api/timeline, /api/search, related publications, and JSON-LD
   expect(searchData.docs.find((d) => d.title === `${tag} Pub Year`)?.date).toBe('2004')
   expect(searchData.docs.find((d) => d.title === `${tag} Pub Month`)?.date).toBe('2004-06')
 })
+
+test('Publish modal SharedChanges merges publishedAt+precision in UTC with zero 01/01 drift under Asia/Shanghai and America/Los_Angeles', async ({ cms, browser, baseURL, browserName }) => {
+  test.setTimeout(150_000)
+  const tag = `hiy53-${browserName}-sc`
+
+  // 1. Old 2004-06-18 (legacy 12:00Z, null precision) -> Year 2004 (2004-01-01T00:00:00.000Z).
+  const cutId = await cms.publish('articles', { slug: `${tag}-cut`, title: `${tag} Cut`, publishedAt: '2004-06-18T12:00:00.000Z' }, `${tag} 截短`)
+  await cms.update(`/api/articles/${cutId}?draft=true&locale=zh`, { publishedAt: '2004', publishedAtPrecision: 'year' })
+
+  // 2. State 06: old 2004-01-01 (null precision) -> Year 2004 (only publishedAtPrecision changes; ISO stays 2004-01-01T00:00:00.000Z).
+  const state06Id = await cms.publish('articles', { slug: `${tag}-s06`, title: `${tag} State06`, publishedAt: '2004-01-01T00:00:00.000Z' }, `${tag} 状态06`)
+  await cms.update(`/api/articles/${state06Id}?draft=true&locale=zh`, { publishedAt: '2004-01-01T00:00:00.000Z', publishedAtPrecision: 'year' })
+
+  // 3. State 17: clearing 2016-06 (2016-06-01T00:00:00.000Z, month) -> null / null.
+  const clearId = await cms.publish('publications', { slug: `${tag}-s17`, title: `${tag} State17`, publishedAt: '2016-06', publishedAtPrecision: 'month' }, `${tag} 状态17`)
+  await cms.update(`/api/publications/${clearId}?draft=true&locale=zh`, { publishedAt: null, publishedAtPrecision: null })
+
+  // 4. Same-display: 2004-06-18 (legacy 12:00Z, null precision) -> explicit day 2004-06-18 (00:00:00.000Z, day).
+  const sameId = await cms.publish('articles', { slug: `${tag}-same`, title: `${tag} Same`, publishedAt: '2004-06-18T12:00:00.000Z' }, `${tag} 同显示`)
+  await cms.update(`/api/articles/${sameId}?draft=true&locale=zh`, { publishedAt: '2004-06-18T00:00:00.000Z', publishedAtPrecision: 'day' })
+
+  const openPublishDialog = async (page: Page, path: string, ui: 'en' | 'zh') => {
+    await page.goto(`${path}?locale=zh`)
+    await setUiLang(page, ui)
+    await page.locator('#action-save').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    return dialog
+  }
+
+  for (const timezoneId of ['Asia/Shanghai', 'America/Los_Angeles'] as const) {
+    const context = await browser.newContext({ baseURL: baseURL!, timezoneId, viewport: { width: 1440, height: 1000 } })
+    const page = await context.newPage()
+    try {
+      await signInPageWithMfaSession(page, 'editor', baseURL!)
+
+      // Case 1: 2004-06-18 -> 2004 (single row, no Date Precision row, no 12/31/2003 or 01/01/2004).
+      const cutDialogEn = await openPublishDialog(page, `/admin/collections/articles/${cutId}`, 'en')
+      await expect(cutDialogEn.getByRole('status').getByRole('listitem')).toHaveText(['Published At: 2004-06-18 → 2004'])
+      await expect(cutDialogEn.getByRole('status')).not.toContainText(/Date Precision|12\/31\/2003|01\/01\/2004/)
+
+      // Case 2: State 06 (only precision changed) -> 2004-01-01 -> 2004 (single row, no Date Precision row).
+      const s06DialogZh = await openPublishDialog(page, `/admin/collections/articles/${state06Id}`, 'zh')
+      await expect(s06DialogZh.getByRole('status').getByRole('listitem')).toHaveText(['发布日期：2004-01-01 → 2004'])
+      await expect(s06DialogZh.getByRole('status')).not.toContainText(/日期精度|01\/01\/2004|12\/31\/2003/)
+
+      // Case 3: State 17 clearing 2016-06 -> 未填写 (ZH) / Not set (EN) (no 05/31/2016 or 06/01/2016).
+      const s17DialogZh = await openPublishDialog(page, `/admin/collections/publications/${clearId}`, 'zh')
+      await expect(s17DialogZh.getByRole('status').getByRole('listitem')).toHaveText(['发布日期：2016-06 → 未填写'])
+      await expect(s17DialogZh.getByRole('status')).not.toContainText(/日期精度|05\/31\/2016|06\/01\/2016/)
+
+      const s17DialogEn = await openPublishDialog(page, `/admin/collections/publications/${clearId}`, 'en')
+      await expect(s17DialogEn.getByRole('status').getByRole('listitem')).toHaveText(['Published At: 2016-06 → Not set'])
+      await expect(s17DialogEn.getByRole('status')).not.toContainText(/Date Precision|05\/31\/2016|06\/01\/2016/)
+
+      // Case 4: Same-display 2004-06-18 (null -> explicit day) -> row omitted & no empty <ul>.
+      const sameDialogEn = await openPublishDialog(page, `/admin/collections/articles/${sameId}`, 'en')
+      await expect(sameDialogEn.getByRole('status').locator('ul')).toHaveCount(0)
+      await expect(sameDialogEn.getByRole('status').getByRole('listitem')).toHaveCount(0)
+      await expect(sameDialogEn.getByRole('status')).toHaveText('')
+    } finally {
+      await context.close()
+    }
+  }
+})
