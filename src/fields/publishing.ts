@@ -32,8 +32,16 @@ export const setSlug: CollectionBeforeValidateHook = ({ data, operation }) => {
   return data
 }
 
-export function failField(req: PayloadRequest, path: string, message: string): never {
-  throw new ValidationError({ errors: [{ path, message }] }, req.t)
+export function failField(
+  req: PayloadRequest,
+  path: string,
+  message: string,
+  label?: string | Record<string, string>,
+): never {
+  throw new ValidationError({
+    errors: [{ path, message, ...(label !== undefined && { label }) }],
+    req,
+  }, req.t)
 }
 
 // A nested query sets the locale and depth on the request it receives, and related records

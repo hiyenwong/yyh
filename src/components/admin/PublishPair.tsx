@@ -10,6 +10,7 @@ import { languages, otherLanguage, type Language, type LanguageStatus } from '..
 import { describe, languageName } from './LanguageStatus'
 import { PublishChangedNotice } from './PublishChangedNotice'
 import { SharedChanges } from './SharedChanges'
+import { dispatchBeforePublish, dispatchSaveOutcome } from './published-at-events'
 import styles from './language-status.module.css'
 import { lostNotice, progressNotice, type Action, type Progress } from './publish-text'
 import { requestStatus, type Outcome } from './publish-requests'
@@ -47,7 +48,7 @@ export function PublishPair() {
   const {
     collectionSlug, hasPublishPermission, id, incrementVersionCount, setHasPublishedDoc, setUnpublishedVersionCount, uploadStatus,
   } = useDocumentInfo()
-  const { setModified } = useForm()
+  const { formRef, setModified } = useForm()
   const submit = useRetrySubmit()
   const isModified = useFormModified()
   const { closeModal, openModal } = useModal()
@@ -86,6 +87,8 @@ export function PublishPair() {
 
   const ask = async () => {
     setTakingDown(undefined)
+    // HIY-53 State 22: block opening the publish dialog and focus the invalid date field before any network call.
+    if (!dispatchBeforePublish(formRef.current)) return
     try {
       // The check comes first: saving would put this page's text over the newer draft.
       if (!await isCurrent('publish')) return
@@ -93,6 +96,7 @@ export function PublishPair() {
       setWasSaved(isModified)
       if (isModified) {
         const saved = await submit({ action: url({ locale: 'zh', draft: 'true', autosave: 'false' }), method: 'PATCH', overrides: { _status: 'draft' } })
+        dispatchSaveOutcome(formRef.current, Boolean(saved?.res.ok))
         if (!saved?.res.ok) return
       }
       setChoice(firstChoice(await load()))

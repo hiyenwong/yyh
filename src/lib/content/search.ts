@@ -3,7 +3,7 @@ import type { Locale } from '../../i18n/locale'
 import type { Artwork } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
 import { images } from './archive'
-import { formatPublicationDate } from './dates'
+import { formatPublicationDate, formatPublishedAt } from './dates'
 import { formatDimensions } from './dimensions'
 import { excerptFromRichText } from './body-merge'
 import { prototypeArchive } from './prototype'
@@ -68,13 +68,13 @@ async function searchPublished(locale: Locale, query: string, categories: readon
           // 文章的摘要已并入正文（A16）：按正文纯文字列匹配，卡片摘要从正文提取。
           // searchText 仅允许文章管理者经 API 读取；此处已限定 draft: false、单语言 locale 且 _status = published。
           ...options, overrideAccess: true, collection: 'articles', where: articleWhere,
-          select: { ...searchFields, type: true, body: true, publishedAt: true, author: true, image: true },
+          select: { ...searchFields, type: true, body: true, publishedAt: true, publishedAtPrecision: true, author: true, image: true },
         })
       : Promise.resolve({ docs: [] }),
     active.has('publication')
       ? cms.find({
           ...options, collection: 'publications', where: criteria(query, ['title', 'summary', 'authors']),
-          select: { ...searchFields, publishedAt: true, authors: true, publisher: true, publicationPlace: true, isbn: true, bibliography: true, cover: true },
+          select: { ...searchFields, publishedAt: true, publishedAtPrecision: true, authors: true, publisher: true, publicationPlace: true, isbn: true, bibliography: true, cover: true },
         })
       : Promise.resolve({ docs: [] }),
   ])
@@ -84,7 +84,7 @@ async function searchPublished(locale: Locale, query: string, categories: readon
     slug: doc.slug,
     title: doc.title,
     summary: articleExcerpt(doc.body, doc.summary),
-    date: doc.publishedAt?.slice(0, 10) ?? '',
+    date: formatPublishedAt(doc.publishedAt, doc.publishedAtPrecision) ?? '',
     author: doc.author ?? undefined,
     category: doc.type ?? 'literature',
     images: images(doc.image),
@@ -121,14 +121,15 @@ async function searchPublished(locale: Locale, query: string, categories: readon
     ...publications.docs.map((doc): ArchiveEntry => {
       const publisherLine = [doc.publisher?.trim(), doc.publicationPlace?.trim()].filter(Boolean).join(locale === 'zh' ? '，' : ', ')
       const isbnLine = doc.isbn?.trim() ? `ISBN: ${doc.isbn.trim()}` : ''
-      const dateLine = formatPublicationDate(doc.publishedAt, locale)
+      const formattedDate = formatPublishedAt(doc.publishedAt, doc.publishedAtPrecision) ?? ''
+      const dateLine = formatPublicationDate(formattedDate, locale)
       const details = [publisherLine, isbnLine, dateLine].filter(Boolean)
       return {
         type: 'publication',
         slug: doc.slug,
         title: doc.title,
         summary: doc.summary ?? undefined,
-        date: doc.publishedAt?.slice(0, 10) ?? '',
+        date: formattedDate,
         author: doc.authors ?? undefined,
         details: details.length ? details : undefined,
         images: images(doc.cover),

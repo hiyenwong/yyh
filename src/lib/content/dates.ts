@@ -1,5 +1,17 @@
 import type { Locale } from '../../i18n/locale'
 
+export type DatePrecision = 'year' | 'month' | 'day'
+
+export const datePrecisionLengths: Record<DatePrecision, number> = {
+  year: 4,
+  month: 7,
+  day: 10,
+}
+
+export function isDatePrecision(value: unknown): value is DatePrecision {
+  return value === 'year' || value === 'month' || value === 'day'
+}
+
 const englishMonths = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
@@ -10,12 +22,27 @@ export function deriveYear(value: string): number {
 }
 
 export function validDate(value: string, precision: string): boolean {
-  const lengths = { year: 4, month: 7, day: 10 }
-  if (precision !== 'year' && precision !== 'month' && precision !== 'day') return false
-  if (value.length !== lengths[precision] || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)) return false
+  if (!isDatePrecision(precision)) return false
+  if (value.length !== datePrecisionLengths[precision] || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)) return false
   const date = value.length === 4 ? `${value}-01-01` : value.length === 7 ? `${value}-01` : value
   const parsed = new Date(date + 'T00:00:00.000Z')
   return deriveYear(value) > 0 && !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date)
+}
+
+// Unified precision formatter for Articles and Publications (HIY-53 §8).
+// Uses the UTC prefix directly (never browser timezone); legacy null precision is treated as 'day'.
+export function formatPublishedAt(
+  publishedAt?: string | null,
+  precision?: DatePrecision | string | null,
+): string | null {
+  if (typeof publishedAt !== 'string') return null
+  const trimmed = publishedAt.trim()
+  if (!trimmed) return null
+  const effective: DatePrecision = isDatePrecision(precision) ? precision : 'day'
+  const slice = trimmed.slice(0, datePrecisionLengths[effective])
+  if (validDate(slice, effective)) return slice
+  if (validDate(trimmed, 'year') || validDate(trimmed, 'month') || validDate(trimmed, 'day')) return trimmed
+  return null
 }
 
 function parseIsoDay(raw?: string | null): { year: number; month: number; day: number } | null {

@@ -5,7 +5,7 @@ import type { Artwork, Exhibition, Media, Publication, Quote, TaxonomyTerm, User
 import { getPayloadClient } from '../payload/server'
 import { formatDimensions } from './dimensions'
 import { homeWorkFields } from './home'
-import { articleByline, formatExhibitionDates } from './dates'
+import { articleByline, formatExhibitionDates, formatPublishedAt } from './dates'
 import { excerptFromRichText } from './body-merge'
 import {
   entryCollections, entryRoutes, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote,
@@ -122,8 +122,8 @@ function toRelatedExhibition(item: Exhibition): RelatedExhibition {
 function toRelatedPublication(item: Publication): RelatedPublication {
   const publisher = nonEmpty(item.publisher)
   const place = nonEmpty(item.publicationPlace)
-  const publishedAt = isoDate(item.publishedAt)
-  const year = yearOf(item.publishedAt)
+  const publishedAt = formatPublishedAt(item.publishedAt, item.publishedAtPrecision) ?? undefined
+  const year = yearOf(publishedAt)
   return {
     slug: item.slug,
     title: item.title.trim(),
@@ -249,9 +249,10 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       related: unionWorkSlugs(item.artworks, worksForExhibition.get(item.id), worksById),
     })),
     ...articles.docs.map((item): ArchiveEntry => {
-      const byline = articleByline(item.author, item.publishedAt, locale)
+      const date = formatPublishedAt(item.publishedAt, item.publishedAtPrecision) ?? ''
+      const byline = articleByline(item.author, date, locale)
       return {
-        type: 'article', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
+        type: 'article', slug: item.slug, title: item.title, date,
         // 摘要已并入正文（A16）：摘要从正文提取，旧摘要列只在正文空白时兜底（迁移前的历史数据）。
         summary: excerptFromRichText(item.body) ?? item.summary ?? undefined, body: isBlank(item.body) ? null : item.body, images: images(item.image),
         category: item.type, author: item.author ?? undefined, details: compact([item.source]),
@@ -262,21 +263,24 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
         related: publishedSlugs(item.relatedArtworks),
       }
     }),
-    ...publishedPublications.map((item): ArchiveEntry => ({
-      type: 'publication', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
-      summary: item.summary ?? undefined, body: item.body, images: images(item.cover, ...(item.gallery ?? []), item.backCover),
-      author: item.authors ?? undefined, contents: item.contentsText ?? undefined,
-      details: compact([item.publisher, item.isbn && `ISBN ${item.isbn}`, item.bibliography]),
-      metadata: [
-        { label: locale === 'zh' ? '作者' : 'Authors', value: item.authors ?? '' },
-        { label: locale === 'zh' ? '出版社' : 'Publisher', value: item.publisher ?? '' },
-        { label: locale === 'zh' ? '出版地点' : 'Place', value: item.publicationPlace ?? '' },
-        { label: 'ISBN', value: item.isbn ?? '' },
-        { label: locale === 'zh' ? '出版日期' : 'Published', value: item.publishedAt?.slice(0, 10) ?? '' },
-        { label: locale === 'zh' ? '书目信息' : 'Bibliography', value: item.bibliography ?? '' },
-      ].filter(({ value }) => value),
-      related: unionWorkSlugs(item.relatedArtworks, worksForPublication.get(item.id), worksById),
-    })),
+    ...publishedPublications.map((item): ArchiveEntry => {
+      const date = formatPublishedAt(item.publishedAt, item.publishedAtPrecision) ?? ''
+      return {
+        type: 'publication', slug: item.slug, title: item.title, date,
+        summary: item.summary ?? undefined, body: item.body, images: images(item.cover, ...(item.gallery ?? []), item.backCover),
+        author: item.authors ?? undefined, contents: item.contentsText ?? undefined,
+        details: compact([item.publisher, item.isbn && `ISBN ${item.isbn}`, item.bibliography]),
+        metadata: [
+          { label: locale === 'zh' ? '作者' : 'Authors', value: item.authors ?? '' },
+          { label: locale === 'zh' ? '出版社' : 'Publisher', value: item.publisher ?? '' },
+          { label: locale === 'zh' ? '出版地点' : 'Place', value: item.publicationPlace ?? '' },
+          { label: 'ISBN', value: item.isbn ?? '' },
+          { label: locale === 'zh' ? '出版日期' : 'Published', value: date },
+          { label: locale === 'zh' ? '书目信息' : 'Bibliography', value: item.bibliography ?? '' },
+        ].filter(({ value }) => value),
+        related: unionWorkSlugs(item.relatedArtworks, worksForPublication.get(item.id), worksById),
+      }
+    }),
     ...biography.docs.map((item): ArchiveEntry => ({
       type: 'biography', slug: item.slug, title: item.title, date: item.dateValue ?? '',
       summary: item.summary ?? undefined, body: item.body, images: images(item.image),

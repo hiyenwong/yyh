@@ -833,6 +833,7 @@ export interface Publication {
   publishedOnce?: string | null;
   isbn?: string | null;
   publishedAt?: string | null;
+  publishedAtPrecision?: ('year' | 'month' | 'day') | null;
   authors?: string | null;
   _other_authors?: string | null;
   _base_authors?:
@@ -1110,6 +1111,7 @@ export interface Article {
     | boolean
     | null;
   publishedAt?: string | null;
+  publishedAtPrecision?: ('year' | 'month' | 'day') | null;
   image?: (number | null) | Media;
   relatedArtworks?: (number | Artwork)[] | null;
   relatedExhibitions?: (number | Exhibition)[] | null;
@@ -1712,6 +1714,7 @@ export interface ArticlesSelect<T extends boolean = true> {
   _base_source?: T;
   _orig_source?: T;
   publishedAt?: T;
+  publishedAtPrecision?: T;
   image?: T;
   relatedArtworks?: T;
   relatedExhibitions?: T;
@@ -1756,6 +1759,7 @@ export interface PublicationsSelect<T extends boolean = true> {
   publishedOnce?: T;
   isbn?: T;
   publishedAt?: T;
+  publishedAtPrecision?: T;
   authors?: T;
   _other_authors?: T;
   _base_authors?: T;
