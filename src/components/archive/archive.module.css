@@ -103,17 +103,108 @@
 .catalogue .grid { gap: clamp(.55rem, 1vw, 1rem); }
 .catalogue .artCard { min-height: 0; border-radius: .93rem; }
 .catalogue .artCard .cardText { padding: .65rem .5rem 1.05rem; font-size: clamp(.67rem, .83vw, .87rem); color: var(--muted); line-height: 1.25; }
-.viewer[data-archive-page] { position: relative; min-height: calc(100svh - 5.5rem); display: grid; grid-template-columns: 25% 75%; align-items: center; text-align: left; }
-.viewer[data-archive-page] .viewerImage { grid-column: 2; grid-row: 1; margin: 0; min-width: 0; padding: 4vh 3vw 4vh 0; }
-.viewer[data-archive-page] .viewerImage img { max-height: 67svh; }
-.viewerFacts { grid-column: 1; grid-row: 1; margin-inline-start: 12.6vw; font-size: clamp(.75rem, .95vw, 1rem); }
-.viewerFacts h1 { font-size: inherit; }
+/* Work detail viewer (DC-008 + DC-006): 761-1049px top-aligned two-column base, >=1050px MoDao 1920 baseline, <=760px left-aligned stack. */
+.viewer[data-archive-page] {
+  --viewer-top: clamp(4rem, 8svh, 5.5rem);
+  --viewer-frame-height: min(62svh, 540px);
+  position: relative;
+  min-height: calc(100svh - 5.5rem);
+  display: grid;
+  grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+  column-gap: clamp(1.25rem, 2.5vw, 2rem);
+  align-items: start;
+  padding: var(--viewer-top) 3.75rem clamp(2.5rem, 5svh, 4rem);
+  text-align: left;
+}
+.viewer[data-archive-page] .viewerImage {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+.viewer[data-archive-page] .zoomViewport { height: var(--viewer-frame-height); }
+.viewer[data-archive-page] .viewerImage img { max-height: calc(var(--viewer-frame-height) - 2px); }
+.viewerFacts {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+}
+.viewerCaption {
+  font-family: "SourceHanSerif", "Source Han Serif SC", Georgia, "Songti SC", serif;
+  font-size: clamp(1rem, 0.9375vw, 1.125rem);
+  line-height: max(1.25rem, 1.111111em);
+  color: #101010;
+  overflow-wrap: break-word;
+}
+.viewerCaption h1 {
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 700;
+  color: #101010;
+}
+.viewerCaption p {
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 400;
+  color: #101010;
+}
+.viewerCaption .viewerSummary { margin-top: 0.75rem; line-height: 1.45; }
+.viewerRelatedGroup {
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  min-width: 0;
+}
+.viewerRelatedSection { min-width: 0; overflow: visible; }
+.viewerRelatedHeading {
+  margin: 0 0 1rem;
+  font-family: "AlibabaSans", "Alibaba PuHuiTi", Inter, Arial, "PingFang SC", sans-serif;
+  font-size: 1rem;
+  line-height: 1;
+  font-weight: 700;
+  color: #000000;
+}
+.viewerRelatedList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  overflow: visible;
+}
+.viewerRelatedList li { margin: 0; padding: 0; min-width: 0; }
+.viewerRelatedLink {
+  display: inline-block;
+  max-width: 100%;
+  font-family: "SourceHanSerif", "Source Han Serif SC", Georgia, "Songti SC", serif;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 400;
+  color: #101010;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.viewerRelatedLink:hover,
+.viewerRelatedLink:focus-visible { text-decoration: underline; text-underline-offset: 0.2em; }
+.viewerRelatedLink:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .viewerNav { position: absolute; inset: 0; border: 0; margin: 0; padding: 0; pointer-events: none; z-index: 1; }
 .viewerNav > * { position: absolute; }
 .viewerNav a { pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; text-decoration: none; font-size: 1.45rem; }
-.viewerNav > :first-child { left: .55rem; top: calc(50% - 22px); }
+.viewerNav > :first-child { left: .55rem; top: calc(var(--viewer-top) + var(--viewer-frame-height) / 2 - 22px); }
 .viewerNav > :nth-child(2) { position: fixed; right: .55rem; top: .55rem; }
-.viewerNav > :last-child { right: .55rem; top: calc(50% - 22px); }
+.viewerNav > :last-child { right: .55rem; top: calc(var(--viewer-top) + var(--viewer-frame-height) / 2 - 22px); }
 .aboutGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 1vw; padding-top: 1vw; font: clamp(.9rem, 1.06vw, 1.18rem)/1.45 Georgia, "Songti SC", serif; }
 .aboutBio, .aboutGrid .portrait, .aboutQuote, .aboutCollections { padding: 1.5vw; border-radius: .85rem; background: var(--surface); }
 .aboutBio { grid-area: 1 / 2; }
@@ -122,15 +213,45 @@
 .aboutQuote { grid-column: 1; margin: 0; }
 .aboutCollections { grid-column: 2; }
 @media (min-width: 1050px) {
+  .viewer[data-archive-page] {
+    --viewer-top: min(180px, 16.6667svh);
+    --viewer-frame-height: min(720px, 66.6667svh);
+    grid-template-columns: minmax(16.5rem, 400fr) minmax(0, 960fr);
+    column-gap: clamp(1.75rem, 2.8646vw, 3.4375rem);
+    padding-top: var(--viewer-top);
+    padding-inline-start: clamp(4.25rem, calc(17.5vw - 91px), 15.3125rem);
+    padding-inline-end: clamp(4.25rem, calc(18.5vw - 95.2px), 16.25rem);
+    padding-bottom: clamp(3rem, 6svh, 5rem);
+  }
+  .viewerRelatedGroup {
+    margin-top: clamp(2.5rem, min(9.6875vw, 17.2222svh), 11.625rem);
+    gap: clamp(2rem, 2.6042vw, 3.125rem);
+  }
+  .viewerNav > :nth-child(2) { right: 1.25rem; top: 1.125rem; }
   .catalogueMasthead { position: sticky; top: 0; z-index: 6; margin-top: calc(-1 * var(--site-header-height, 9rem)); margin-bottom: clamp(.75rem, 1.09375vw, 1.3125rem); padding-top: clamp(1rem, 2.29vw, 2.75rem); padding-bottom: clamp(.55rem, 1vw, 1.1rem); display: grid; grid-template-columns: minmax(0, 1fr) 46.375vw; align-items: end; gap: 0 2vw; }
   .catalogueMasthead::before { content: ''; position: absolute; inset: 0 calc(-1 * clamp(1rem, 3.125vw, 4rem)); background: var(--canvas); z-index: -1; }
   .catalogueFilter { grid-column: 2; grid-row: 1; align-self: start; }
   .catalogueSort { grid-column: 1; grid-row: 1; align-self: end; padding: calc(var(--site-header-height, 9rem) - clamp(1rem, 2.29vw, 2.75rem) + .5rem) 0 .1rem; }
 }
 @media (max-width: 760px) {
-  .viewer[data-archive-page] { grid-template-columns: 1fr; align-content: center; gap: 1rem; }
-  .viewer[data-archive-page] .viewerImage { grid-area: 1 / 1; padding: 3.3rem 2rem 0; }
-  .viewerFacts { grid-area: 2 / 1; margin: 0 2rem 2rem; text-align: center; }
+  .viewer[data-archive-page] {
+    --viewer-top: 3.5rem;
+    --viewer-frame-height: min(52svh, 460px);
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    row-gap: 1.5rem;
+    column-gap: 0;
+    padding: 0 0 2rem;
+  }
+  .viewer[data-archive-page] .viewerImage { grid-area: 1 / 1; padding: var(--viewer-top) 2.875rem 0; }
+  .viewerFacts { grid-area: 2 / 1; margin: 0 1.25rem; text-align: left; }
+  .viewerCaption { font-size: 1rem; line-height: 1.35; }
+  .viewerRelatedGroup { margin-top: 2rem; gap: 1.75rem; }
+  .viewerRelatedHeading { margin-bottom: 0.75rem; }
+  .viewerRelatedList { gap: 0.5rem; }
+  .viewerRelatedLink { display: flex; align-items: center; min-height: 44px; padding-block: 0.375rem; }
+  .viewerNav > :first-child { left: .125rem; }
+  .viewerNav > :last-child { right: .125rem; }
   .aboutGrid { grid-template-columns: 1fr; gap: .55rem; }
   .aboutBio, .aboutGrid .portrait, .aboutQuote, .aboutCollections { grid-area: auto; padding: 1rem; margin: 0; }
   .aboutGrid .portrait { padding: 2rem 14%; }
@@ -250,7 +371,7 @@
   .pageJump input { width: 34px; padding: 0 .2rem; }
   .pageJumpGo { display: inline-grid; place-items: center; }
 }
-.viewerFacts :is(h1,p) { color: var(--ink); }
+.viewerFacts .viewerCaption :is(h1, p) { color: #101010; }
 .zoomImage { position: relative; width: 100%; min-width: 0; max-width: 100%; }
 .zoomViewport { overflow: auto; display: flex; width: 100%; min-width: 0; height: 75svh; }
 .zoomStage { margin: auto; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; max-width: 100%; }

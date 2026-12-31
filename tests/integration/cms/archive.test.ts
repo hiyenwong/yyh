@@ -69,10 +69,13 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
     quoteBody: { root: { children: expect.arrayContaining([expect.objectContaining({ type: 'upload', value: expect.objectContaining({ alt: 'Catalogue plate' }) })]) } },
   })
   expect(result.entries).toEqual(expect.arrayContaining([
-    expect.objectContaining({ type: 'artwork', dimensions: '25 × 40 × 2 cm', details: ['Oil'], area: 1000 }),
+    expect.objectContaining({
+      type: 'artwork', dimensions: '25 × 40 × 2 cm', details: ['Oil'], area: 1000,
+      relatedExhibitions: ['studio-survey'], relatedPublications: ['studio-catalogue'],
+    }),
     expect.objectContaining({ type: 'biography', date: '1989-01' }),
-    expect.objectContaining({ type: 'exhibition', related: ['studio-landscape'], date: '2000-01-01' }),
-    expect.objectContaining({ type: 'publication', author: 'Archive team', contents: 'Paintings' }),
+    expect.objectContaining({ type: 'exhibition', related: ['studio-landscape'], date: '2000-01-01', venue: 'Gallery' }),
+    expect.objectContaining({ type: 'publication', author: 'Archive team', contents: 'Paintings', publisher: 'Archive Press', publicationPlace: 'Shanghai', related: ['studio-landscape'] }),
     expect.objectContaining({ type: 'exhibition', metadata: expect.arrayContaining([{ label: 'Dates', value: 'January 1 – January 2, 2000' }, { label: 'Organizer', value: 'Studio' }, { label: 'Co-organizer', value: 'Museum' }]) }),
     expect.objectContaining({ type: 'publication', metadata: expect.arrayContaining([{ label: 'Publisher', value: 'Archive Press' }, { label: 'Place', value: 'Shanghai' }]) }),
     expect.objectContaining({ type: 'article', metadata: expect.arrayContaining([{ label: 'Author', value: 'Writer, 2004' }]), body: { root: expect.objectContaining({ children: expect.arrayContaining([expect.objectContaining({ type: 'upload', value: expect.objectContaining({ alt: 'Catalogue plate' }) })]) }) } }),
