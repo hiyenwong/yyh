@@ -19,6 +19,8 @@ export type WorksControlState = {
 }
 export const decades = [1970, 1980, 1990, 2000, 2010] as const
 export const entryTypes = ['biography', 'artwork', 'exhibition', 'article', 'publication'] as const
+export const searchCategories = ['work', 'exhibition', 'literature', 'publication', 'news'] as const
+export type SearchCategory = (typeof searchCategories)[number]
 
 const genreOrder = ['figure', 'abstract', 'landscape'] as const
 
@@ -260,10 +262,61 @@ export function validSearchText(query: string): boolean {
   return length >= 2 && length <= 80
 }
 
-export function searchEntries(entries: ArchiveEntry[], query: string, locale: string): ArchiveEntry[] {
+export function parseSearchCategories(params: SearchParams): SearchCategory[] {
+  const raw = values(params, 'in').map((item) => item.toLowerCase())
+  return searchCategories.filter((category) => raw.includes(category))
+}
+
+export function hasInvalidSearchCategory(params: SearchParams): boolean {
+  const raw = values(params, 'in').map((item) => item.toLowerCase())
+  return raw.some((item) => !(searchCategories as readonly string[]).includes(item))
+}
+
+export function entrySearchCategory(entry: Pick<ArchiveEntry, 'type' | 'category'>): SearchCategory | null {
+  switch (entry.type) {
+    case 'artwork': return 'work'
+    case 'exhibition': return 'exhibition'
+    case 'publication': return 'publication'
+    case 'article': return entry.category === 'news' ? 'news' : 'literature'
+    default: return null
+  }
+}
+
+export function safeSearchBack(raw: string | string[] | undefined, locale: string, basePath = ''): string {
+  const fallback = `/${locale}`
+  let candidate = (typeof raw === 'string' ? raw : raw?.[0] ?? '').trim()
+  if (!candidate || candidate.length > 240) return fallback
+  if (candidate.startsWith('//') || candidate.includes('\\') || /[\u0000-\u001f\u007f]/.test(candidate)) return fallback
+  const normalizedBase = basePath.replace(/\/+$/, '')
+  if (normalizedBase && (candidate === normalizedBase || candidate.startsWith(`${normalizedBase}/`))) {
+    candidate = candidate.slice(normalizedBase.length) || '/'
+  }
+  const prefix = `/${locale}`
+  if (candidate !== prefix && !candidate.startsWith(`${prefix}/`) && !candidate.startsWith(`${prefix}?`)) return fallback
+  const [pathname] = candidate.split('?')
+  if (/^\/(en|zh)\/search\/?$/.test(pathname)) return fallback
+  return candidate
+}
+
+export function searchEntries(
+  entries: ArchiveEntry[],
+  query: string,
+  locale: string,
+  categories: readonly SearchCategory[] = [],
+): ArchiveEntry[] {
   const needle = query.toLocaleLowerCase(locale)
-  return entries.filter((entry) => entry.type !== 'biography'
-    && [entry.title, entry.summary, entry.author].some((text) => text?.toLocaleLowerCase(locale).includes(needle)))
+  const allowed = categories.length ? new Set<SearchCategory>(categories) : null
+  const matched = entries.filter((entry) => {
+    const category = entrySearchCategory(entry)
+    if (!category || (allowed && !allowed.has(category))) return false
+    return [entry.title, entry.summary, entry.author, ...(entry.details ?? []), entry.dimensions]
+      .some((text) => text?.toLocaleLowerCase(locale).includes(needle))
+  })
+  return matched.sort((left, right) => {
+    const leftRank = searchCategories.indexOf(entrySearchCategory(left)!)
+    const rightRank = searchCategories.indexOf(entrySearchCategory(right)!)
+    return leftRank - rightRank
+  })
 }
 
 export function timelineTypes(params: SearchParams) {

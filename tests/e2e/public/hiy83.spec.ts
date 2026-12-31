@@ -7,7 +7,7 @@ for (const locale of pageLocales) {
     for (const width of [375, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 1080 })
       let baseline = 0
-      for (const route of ['works', 'timeline', 'about', 'search', '']) {
+      for (const route of ['works', 'timeline', 'about', '']) {
         await page.goto(route ? `/${locale}/${route}` : `/${locale}`)
         const title = page.locator('header > a').first()
         let box: { x: number; y: number; width: number; height: number } | null = null
@@ -37,6 +37,15 @@ for (const locale of pageLocales) {
           }
         }
       }
+      // DC-009 (HIY-107): /search uses the standalone MoDao X-only shell (SiteHeader hidden, >=44x44 close link).
+      await page.goto(`/${locale}/search`)
+      await expect(page.getByRole('banner')).toBeHidden()
+      const closeLink = page.getByRole('link', { name: locale === 'zh' ? '关闭' : 'Close', exact: true })
+      await expect(closeLink).toBeVisible()
+      const closeBox = (await closeLink.boundingBox())!
+      expect(closeBox.width, `${width} search close width`).toBeGreaterThanOrEqual(44)
+      expect(closeBox.height, `${width} search close height`).toBeGreaterThanOrEqual(44)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     }
   })
 

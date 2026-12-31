@@ -19,7 +19,6 @@ const PAGES: Spec[] = [
   { name: 'works', path: '/en/works', cards: 'a[class*=artCard]', works: true },
   { name: 'timeline', path: '/en/timeline?types=artwork', cards: 'a[class*=artCard]' },
   { name: 'exhibition detail', path: '/en/exhibitions/early-experience-and-last-style', cards: '[class*=detailSection] a[class*=artCard]', detail: true },
-  { name: 'search', path: '/en/search?q=study', cards: 'a[class*=artCard]' },
 ]
 
 async function applyShapes(page: Page, cards: string, { injectLongTitle = true }: { injectLongTitle?: boolean } = {}) {
@@ -324,6 +323,96 @@ test('artwork detail viewer keeps images H+V centered at idle and zoomed across 
       expect(Math.abs(reset.dx), `reset ${width}px ${sw}:${sh} dx`).toBeLessThanOrEqual(1.5)
       expect(Math.abs(reset.dy), `reset ${width}px ${sw}:${sh} dy`).toBeLessThanOrEqual(1.5)
     }
+  }
+})
+
+test('search work thumbnails keep 1:1 #E5E5E5 H+V center alignment and exhibition posters stay unclipped (DC-006 / DC-009)', async ({ page }) => {
+  for (const width of [...DESKTOP_WIDTHS, ...NARROW_WIDTHS]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/en/search?q=study', { waitUntil: 'networkidle' })
+    const workThumbs = '[data-search-thumb="work"]'
+    await page.locator(workThumbs).first().waitFor()
+    await page.evaluate(({ selector, shapes }) => {
+      document.querySelectorAll(selector).forEach((frame, index) => {
+        const img = frame.querySelector('img')
+        if (!img) return
+        const [w, h] = shapes[index % shapes.length]
+        const expectedW = w * 100
+        const expectedH = h * 100
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${expectedW}" height="${expectedH}"><rect width="100%" height="100%" fill="#345"/></svg>`
+        img.removeAttribute('srcset')
+        img.removeAttribute('sizes')
+        img.loading = 'eager'
+        img.setAttribute('width', String(expectedW))
+        img.setAttribute('height', String(expectedH))
+        img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`
+      })
+    }, { selector: workThumbs, shapes: SHAPES })
+    await page.waitForFunction((selector) => [...document.querySelectorAll(`${selector} img`)]
+      .every((el) => {
+        const img = el as HTMLImageElement
+        return img.src.startsWith('data:image/svg+xml,') && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0
+      }), workThumbs)
+
+    const measured = await page.evaluate((selector) => {
+      const parsePos = (token: string | undefined, free: number) => {
+        if (!token || token === 'center') return free / 2
+        if (token === 'left' || token === 'top') return 0
+        if (token === 'right' || token === 'bottom') return free
+        if (token.endsWith('%')) return (Number.parseFloat(token) / 100) * free
+        return Number.parseFloat(token) || 0
+      }
+      return [...document.querySelectorAll(selector)].map((frame) => {
+        const img = frame.querySelector('img')!
+        const f = frame.getBoundingClientRect()
+        const i = img.getBoundingClientRect()
+        const fcs = getComputedStyle(frame)
+        const ics = getComputedStyle(img)
+        const scale = Math.min(i.width / img.naturalWidth, i.height / img.naturalHeight)
+        const cw = img.naturalWidth * scale
+        const ch = img.naturalHeight * scale
+        const [posX, posY] = ics.objectPosition.trim().split(/\s+/)
+        const cx = i.left + parsePos(posX, i.width - cw)
+        const cy = i.top + parsePos(posY ?? posX, i.height - ch)
+        return {
+          bg: fcs.backgroundColor,
+          objectFit: ics.objectFit,
+          frame: { x: f.x, y: f.y, w: f.width, h: f.height },
+          content: { left: cx, top: cy, right: cx + cw, bottom: cy + ch },
+        }
+      })
+    }, workThumbs)
+
+    expect(measured.length).toBeGreaterThan(1)
+    for (const item of measured) {
+      expect(item.bg, `search ${width}px bg`).toBe('rgb(229, 229, 229)')
+      expect(item.objectFit, `search ${width}px object-fit`).toBe('contain')
+      expect(Math.abs(item.frame.w - item.frame.h), `search ${width}px 1:1`).toBeLessThanOrEqual(1)
+      expect(Math.abs((item.content.left + item.content.right) / 2 - (item.frame.x + item.frame.w / 2)), `search ${width}px center x`).toBeLessThanOrEqual(1)
+      expect(Math.abs((item.content.top + item.content.bottom) / 2 - (item.frame.y + item.frame.h / 2)), `search ${width}px center y`).toBeLessThanOrEqual(1)
+      expect(item.content.left).toBeGreaterThanOrEqual(item.frame.x - 1)
+      expect(item.content.top).toBeGreaterThanOrEqual(item.frame.y - 1)
+      expect(item.content.right).toBeLessThanOrEqual(item.frame.x + item.frame.w + 1)
+      expect(item.content.bottom).toBeLessThanOrEqual(item.frame.y + item.frame.h + 1)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  }
+
+  for (const width of [1920, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/en/search?q=early&in=exhibition', { waitUntil: 'networkidle' })
+    const poster = page.locator('[data-search-thumb="exhibition"] img').first()
+    await expect(poster).toBeVisible()
+    await expect(poster).toHaveCSS('object-fit', 'contain')
+    const bounds = await page.locator('[data-search-thumb="exhibition"]').first().evaluate((frame) => {
+      const img = frame.querySelector('img')!
+      const f = frame.getBoundingClientRect()
+      const i = img.getBoundingClientRect()
+      return { f, i }
+    })
+    expect(bounds.i.bottom).toBeLessThanOrEqual(bounds.f.bottom + 1)
+    expect(bounds.i.right).toBeLessThanOrEqual(bounds.f.right + 1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   }
 })
 

@@ -1,9 +1,13 @@
 import type { Where } from 'payload'
 import type { Locale } from '../../i18n/locale'
+import type { Artwork } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
 import { images } from './archive'
+import { formatPublicationDate } from './dates'
+import { formatDimensions } from './dimensions'
+import { prefaceText } from './exhibition-preface'
 import { prototypeArchive } from './prototype'
-import { searchEntries, validSearchText } from './queries'
+import { searchCategories, searchEntries, validSearchText, type SearchCategory } from './queries'
 import type { ArchiveEntry } from './types'
 
 const pageSize = 20
@@ -16,53 +20,140 @@ function criteria(query: string, fields: string[]): Where {
   }
 }
 
-async function searchPublished(locale: Locale, query: string): Promise<ArchiveEntry[]> {
-  const cms = await getPayloadClient()
-  const options = { locale, fallbackLocale: false, depth: 1, draft: false, overrideAccess: false, pagination: false, sort: 'slug' } as const
-  const standard = criteria(query, ['title', 'summary'])
-  const [works, exhibitions, articles, publications] = await Promise.all([
-    cms.find({ ...options, collection: 'artworks', where: standard, select: { ...searchFields, dateValue: true, images: true } }),
-    cms.find({ ...options, collection: 'exhibitions', where: criteria(query, ['title', 'searchText']), select: { ...searchFields, searchText: true, startDate: true, poster: true } }),
-    cms.find({
-      ...options, collection: 'articles', where: criteria(query, ['title', 'summary', 'author']),
-      select: { ...searchFields, publishedAt: true, author: true, image: true },
-    }),
-    cms.find({
-      ...options, collection: 'publications', where: criteria(query, ['title', 'summary', 'authors']),
-      select: { ...searchFields, publishedAt: true, authors: true, cover: true },
-    }),
-  ])
-  const entries: ArchiveEntry[] = [
-    ...works.docs.map((doc): ArchiveEntry => ({
-      type: 'artwork', slug: doc.slug, title: doc.title, summary: doc.summary ?? undefined,
-      date: doc.dateValue ?? '', images: images(doc.images?.[0]),
-    })),
-    ...exhibitions.docs.map((doc): ArchiveEntry => ({
-      type: 'exhibition', slug: doc.slug, title: doc.title, summary: doc.searchText ?? undefined,
-      date: doc.startDate?.slice(0, 10) ?? '', images: images(doc.poster),
-    })),
-    ...articles.docs.map((doc): ArchiveEntry => ({
-      type: 'article', slug: doc.slug, title: doc.title, summary: doc.summary ?? undefined,
-      date: doc.publishedAt?.slice(0, 10) ?? '', author: doc.author ?? undefined, images: images(doc.image),
-    })),
-    ...publications.docs.map((doc): ArchiveEntry => ({
-      type: 'publication', slug: doc.slug, title: doc.title, summary: doc.summary ?? undefined,
-      date: doc.publishedAt?.slice(0, 10) ?? '', author: doc.authors ?? undefined, images: images(doc.cover),
-    })),
-  ]
-  // SQLite LIKE treats these as wildcards, while the public search treats them literally.
-  return /[%_]/.test(query) ? searchEntries(entries, query, locale) : entries
+function termNames(values: Artwork['genre']): string[] {
+  return (values ?? []).flatMap((value) => (typeof value === 'number' || !value?.name ? [] : [value.name]))
 }
 
-export async function searchArchive(locale: Locale, query: string, page: number) {
+function safeExcerpt(summary: string | null | undefined, body: unknown): string | undefined {
+  const cleanSummary = summary?.trim()
+  if (cleanSummary) return cleanSummary
+  try {
+    const plain = prefaceText(body)
+    return plain || undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function searchPublished(locale: Locale, query: string, categories: readonly SearchCategory[]): Promise<ArchiveEntry[]> {
+  const cms = await getPayloadClient()
+  const options = { locale, fallbackLocale: false, depth: 1, draft: false, overrideAccess: false, pagination: false, sort: 'slug' } as const
+  const active = new Set<SearchCategory>(categories.length ? categories : searchCategories)
+  const wantLiterature = active.has('literature')
+  const wantNews = active.has('news')
+  const wantArticles = wantLiterature || wantNews
+
+  const articleWhere: Where = wantLiterature && wantNews
+    ? criteria(query, ['title', 'summary', 'author'])
+    : {
+        and: [
+          criteria(query, ['title', 'summary', 'author']),
+          { type: { equals: wantNews ? 'news' : 'literature' } },
+        ],
+      }
+
+  const [works, exhibitions, articles, publications] = await Promise.all([
+    active.has('work')
+      ? cms.find({
+          ...options, collection: 'artworks', where: criteria(query, ['title', 'summary']),
+          select: { ...searchFields, dateValue: true, images: true, medium: true, support: true, height: true, width: true, depth: true, unit: true },
+        })
+      : Promise.resolve({ docs: [] }),
+    active.has('exhibition')
+      ? cms.find({
+          ...options, collection: 'exhibitions', where: criteria(query, ['title', 'searchText']),
+          select: { ...searchFields, searchText: true, startDate: true, poster: true },
+        })
+      : Promise.resolve({ docs: [] }),
+    wantArticles
+      ? cms.find({
+          ...options, collection: 'articles', where: articleWhere,
+          select: { ...searchFields, type: true, body: true, publishedAt: true, author: true, image: true },
+        })
+      : Promise.resolve({ docs: [] }),
+    active.has('publication')
+      ? cms.find({
+          ...options, collection: 'publications', where: criteria(query, ['title', 'summary', 'authors']),
+          select: { ...searchFields, publishedAt: true, authors: true, publisher: true, publicationPlace: true, isbn: true, bibliography: true, cover: true },
+        })
+      : Promise.resolve({ docs: [] }),
+  ])
+
+  const mappedArticles: ArchiveEntry[] = articles.docs.map((doc): ArchiveEntry => ({
+    type: 'article',
+    slug: doc.slug,
+    title: doc.title,
+    summary: safeExcerpt(doc.summary, doc.body),
+    date: doc.publishedAt?.slice(0, 10) ?? '',
+    author: doc.author ?? undefined,
+    category: doc.type ?? 'literature',
+    images: images(doc.image),
+  }))
+
+  const literatureEntries = mappedArticles.filter((entry) => entry.category !== 'news')
+  const newsEntries = mappedArticles.filter((entry) => entry.category === 'news')
+
+  // MoDao 5-category ordering: work -> exhibition -> literature -> publication -> NEWS.
+  const entries: ArchiveEntry[] = [
+    ...works.docs.map((doc): ArchiveEntry => {
+      const details = [...termNames(doc.medium), ...termNames(doc.support)]
+      const dimensions = formatDimensions(doc)
+      return {
+        type: 'artwork',
+        slug: doc.slug,
+        title: doc.title,
+        summary: doc.summary ?? undefined,
+        date: doc.dateValue ?? '',
+        images: images(doc.images?.[0]),
+        details: details.length ? details : undefined,
+        dimensions,
+      }
+    }),
+    ...exhibitions.docs.map((doc): ArchiveEntry => ({
+      type: 'exhibition',
+      slug: doc.slug,
+      title: doc.title,
+      summary: doc.searchText ?? doc.summary ?? undefined,
+      date: doc.startDate?.slice(0, 10) ?? '',
+      images: images(doc.poster),
+    })),
+    ...literatureEntries,
+    ...publications.docs.map((doc): ArchiveEntry => {
+      const publisherLine = [doc.publisher?.trim(), doc.publicationPlace?.trim()].filter(Boolean).join(locale === 'zh' ? '，' : ', ')
+      const isbnLine = doc.isbn?.trim() ? `ISBN: ${doc.isbn.trim()}` : ''
+      const dateLine = formatPublicationDate(doc.publishedAt, locale)
+      const details = [publisherLine, isbnLine, dateLine].filter(Boolean)
+      return {
+        type: 'publication',
+        slug: doc.slug,
+        title: doc.title,
+        summary: doc.summary ?? undefined,
+        date: doc.publishedAt?.slice(0, 10) ?? '',
+        author: doc.authors ?? undefined,
+        details: details.length ? details : undefined,
+        images: images(doc.cover),
+      }
+    }),
+    ...newsEntries,
+  ]
+  // SQLite LIKE treats these as wildcards, while the public search treats them literally.
+  return /[%_]/.test(query) ? searchEntries(entries, query, locale, categories) : entries
+}
+
+export async function searchArchive(
+  locale: Locale,
+  query: string,
+  page: number,
+  categories: readonly SearchCategory[] = [],
+) {
   const text = query.trim()
   let entries: ArchiveEntry[] = []
   if (validSearchText(text)) {
     if (process.env.CONTENT_SOURCE === 'fixture') {
       if (process.env.APP_ENV !== 'test') throw new Error('Prototype fixtures require APP_ENV=test')
-      entries = searchEntries(prototypeArchive(locale).entries, text, locale)
+      entries = searchEntries(prototypeArchive(locale).entries, text, locale, categories)
     } else {
-      entries = await searchPublished(locale, text)
+      entries = await searchPublished(locale, text, categories)
     }
   }
   const totalPages = Math.ceil(entries.length / pageSize)
