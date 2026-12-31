@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -79,239 +79,132 @@ async function createFakeBuiltNextDir(
 }
 
 interface DeployFixtureOptions {
-  deployedShaFile?: string
-  oldNextSymlinks?: Record<string, string>
-  onPnpmInstallHook?: string
   serviceManager?: 'pm2' | 'systemd'
   failFirstRestart?: boolean
-  interruptOnFirstMv?: boolean
+  pruneOldDependency?: boolean
+  signalAt?: 'staging' | 'published' | 'switch'
 }
 
 async function setupDeployFixture(options: DeployFixtureOptions = {}) {
   const work = await makeTempDir('yyh-deploy-fixture-')
+  const repo = join(work, 'repo')
+  const oldRelease = join(work, 'releases', OTHER_SHA)
   const binDir = join(work, 'fake-bin')
   await mkdir(binDir, { recursive: true })
-  await mkdir(join(work, 'scripts', 'lib'), { recursive: true })
+  await mkdir(join(repo, 'scripts', 'lib'), { recursive: true })
   await mkdir(join(work, 'data', 'media'), { recursive: true })
-  await writeFile(join(work, 'data', 'yyh.db'), 'fake-sqlite-db', 'utf8')
-  if (options.deployedShaFile) {
-    await writeFile(join(work, 'data', 'deployed-sha'), `${options.deployedShaFile}\n`, 'utf8')
+  await writeFile(join(work, 'data', 'yyh.db'), 'shared-db')
+  await writeFile(join(work, 'data', 'deployed-sha'), OTHER_SHA)
+  await writeFile(join(work, '.env'), '# shared config, excluded from releases\n')
+  for (const rel of ['deploy.sh', 'deploy-artifact.ts', 'lib/deploy-artifact.ts']) {
+    await writeFile(join(repo, 'scripts', rel), await readFile(join(REPO_ROOT, 'scripts', rel)))
   }
-
-  const deployShPath = join(work, 'scripts', 'deploy.sh')
-  await writeFile(deployShPath, await readFile(join(REPO_ROOT, 'scripts', 'deploy.sh'), 'utf8'), 'utf8')
-  await chmod(deployShPath, 0o755)
-  await writeFile(
-    join(work, 'scripts', 'deploy-artifact.ts'),
-    await readFile(join(REPO_ROOT, 'scripts', 'deploy-artifact.ts'), 'utf8'),
-    'utf8',
-  )
-  await writeFile(
-    join(work, 'scripts', 'lib', 'deploy-artifact.ts'),
-    await readFile(join(REPO_ROOT, 'scripts', 'lib', 'deploy-artifact.ts'), 'utf8'),
-    'utf8',
-  )
-  await writeFile(join(work, 'package.json'), JSON.stringify({ name: 'yyh-test', type: 'module' }), 'utf8')
-
-  execFileSync('git', ['init', '-q'], { cwd: work })
-  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: work })
-  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: work })
-  execFileSync('git', ['add', 'package.json'], { cwd: work })
-  execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: work })
-  const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: work, encoding: 'utf8' }).trim()
-
-  const artifactWork = await makeTempDir('yyh-deploy-artifact-src-')
-  const newNextDir = await createFakeBuiltNextDir(artifactWork, { basePath: '/yyh', buildId: 'new-build-id' })
+  const deployShPath = join(repo, 'scripts', 'deploy.sh')
+  await writeFile(join(repo, 'package.json'), JSON.stringify({ name: 'fixture', type: 'module' }))
+  execFileSync('git', ['init', '-q'], { cwd: repo })
+  execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', 'add', 'package.json'], { cwd: repo })
+  execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', 'commit', '-qm', 'fixture'], { cwd: repo })
+  execFileSync('git', ['remote', 'add', 'origin', repo], { cwd: repo })
+  const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
+  const artifactWork = await makeTempDir('yyh-artifact-src-')
+  const nextDir = await createFakeBuiltNextDir(artifactWork, { buildId: 'new-build-id' })
   const tarPath = join(artifactWork, 'new.tar.gz')
-  const manifestPath = join(artifactWork, 'new.manifest.json')
-  const manifest = await packArtifact({
-    nextDir: newNextDir,
-    outputTar: tarPath,
-    outputManifest: manifestPath,
-    gitSha: headSha,
-    basePath: '/yyh',
-    nodeVersion: '24.22.3',
-    pnpmVersion: '10.31.0',
-  })
-  expect(await computeFileSha256(tarPath)).toBe(manifest.tarSha256)
-
-  const sharpPkgDir = join(work, 'node_modules', '.pnpm', 'sharp@0.34.5', 'node_modules', 'sharp')
-  const libsqlPkgDir = join(work, 'node_modules', '.pnpm', '@libsql+client@0.14.0', 'node_modules', '@libsql', 'client')
-  await mkdir(sharpPkgDir, { recursive: true })
-  await mkdir(libsqlPkgDir, { recursive: true })
-  await writeFile(join(sharpPkgDir, 'index.js'), 'module.exports = {}\n', 'utf8')
-  await writeFile(join(libsqlPkgDir, 'index.js'), 'module.exports = {}\n', 'utf8')
-
-  await mkdir(join(work, '.next', 'node_modules'), { recursive: true })
-  await writeFile(join(work, '.next', 'BUILD_ID'), 'old-build-id\n', 'utf8')
-  if (options.oldNextSymlinks) {
-    for (const [relLink, target] of Object.entries(options.oldNextSymlinks)) {
-      const fullLink = join(work, '.next', relLink)
-      await mkdir(resolve(fullLink, '..'), { recursive: true })
-      await symlink(target, fullLink)
-    }
-  } else {
-    await symlink(
-      '../../node_modules/.pnpm/sharp@0.34.5/node_modules/sharp',
-      join(work, '.next', 'node_modules', 'sharp-old'),
-    )
+  const manifestPath = join(artifactWork, 'manifest.json')
+  const manifest = await packArtifact({ nextDir, outputTar: tarPath, outputManifest: manifestPath, gitSha: headSha, basePath: '/yyh', nodeVersion: '24.22.3', pnpmVersion: '10.31.0' })
+  // Both releases have independent node_modules; installing in repo may remove old packages.
+  await createFakeBuiltNextDir(repo, { buildId: 'stale-repo-build' })
+  await createFakeBuiltNextDir(oldRelease, { buildId: 'old-build-id' })
+  for (const root of [repo, oldRelease]) {
+    await mkdir(join(root, 'node_modules', 'old-dep'), { recursive: true })
+    await writeFile(join(root, 'node_modules', 'old-dep', 'index.js'), 'old dependency')
   }
-
+  await symlink('../../node_modules/old-dep', join(oldRelease, '.next', 'node_modules', 'old-dep'))
+  await symlink(`releases/${OTHER_SHA}`, join(work, 'current'))
+  await mkdir(join(repo, 'data'), { recursive: true })
+  await writeFile(join(repo, 'data', 'must-not-copy'), 'shared')
+  await writeFile(join(repo, '.env'), 'STALE_REPO_ENV=excluded\n')
   const eventLog = join(work, 'events.log')
   const restartCounter = join(work, 'restart.count')
   const realNode = process.execPath
-
-  const fakePnpm = `#!/usr/bin/env bash
-set -euo pipefail
-if [[ "\${1:-}" == "exec" && "\${2:-}" == "node" ]]; then
+  async function executable(name: string, body: string) {
+    await writeFile(join(binDir, name), `#!/usr/bin/env bash\nset -euo pipefail\n${body}\n`)
+    await chmod(join(binDir, name), 0o755)
+  }
+  await executable('pnpm', `
+if [[ "\${1:-}" == exec && "\${2:-}" == node ]]; then
   shift 2
+  if [[ "\${2:-}" == verify && "${options.signalAt ?? ''}" == staging ]]; then
+    kill -TERM "$PPID"; sleep 0.1; exit 0
+  fi
+  if [[ "\${2:-}" == check-symlinks && "$*" == *"${headSha}"* && "${options.signalAt ?? ''}" == published ]]; then
+    kill -TERM "$PPID"; sleep 0.1
+  fi
   exec "${realNode}" "$@"
-elif [[ "\${1:-}" == "install" ]]; then
-  echo "pnpm:install" >> "${eventLog}"
-  ${options.onPnpmInstallHook ?? ''}
-  exit 0
-elif [[ "\${1:-}" == "archive:backup" && "\${2:-}" == "create" ]]; then
-  mkdir -p "$3"
-  echo "pnpm:backup:$3" >> "${eventLog}"
-  exit 0
-elif [[ "\${1:-}" == "payload" && "\${2:-}" == "migrate" ]]; then
-  echo "pnpm:migrate" >> "${eventLog}"
-  exit 0
-fi
-echo "unexpected pnpm args: $*" >&2
-exit 1
-`
-  await writeFile(join(binDir, 'pnpm'), fakePnpm, 'utf8')
-  await chmod(join(binDir, 'pnpm'), 0o755)
-
-  const failFirstFlag = options.failFirstRestart ? '1' : '0'
-
-  const fakePm2 = `#!/usr/bin/env bash
-set -euo pipefail
-if [[ "\${1:-}" == "describe" ]]; then
-  exit 0
-elif [[ "\${1:-}" == "reload" ]]; then
-  count=0
-  [[ -f "${restartCounter}" ]] && count="$(cat "${restartCounter}")"
-  count=$((count + 1))
-  printf '%s' "$count" > "${restartCounter}"
-  bid="$(cat "${work}/.next/BUILD_ID" 2>/dev/null | tr -d '\\n' || echo missing)"
-  if [[ "${failFirstFlag}" == "1" && "$count" -eq 1 ]]; then
-    echo "pm2:reload:build_id=\${bid}:fail" >> "${eventLog}"
-    exit 1
+elif [[ "\${1:-}" == install ]]; then
+  echo pnpm:install >> "${eventLog}"
+  ${options.pruneOldDependency ? 'rm -rf "$PWD/node_modules/old-dep"' : ':'}
+elif [[ "\${1:-}" == archive:backup && "\${2:-}" == create ]]; then
+  mkdir -p "$3"; echo "pnpm:backup:$3" >> "${eventLog}"
+elif [[ "\${1:-}" == archive:backup && "\${2:-}" == prune ]]; then
+  echo pnpm:prune >> "${eventLog}"
+elif [[ "\${1:-}" == payload && "\${2:-}" == migrate ]]; then
+  echo pnpm:migrate >> "${eventLog}"
+else
+  echo "unexpected pnpm command: $*" >> "${eventLog}"; exit 97
+fi`)
+  for (const manager of ['pm2', 'systemctl']) {
+    const operation = manager === 'pm2' ? 'reload' : 'restart'
+    await executable(manager, `
+if [[ "\${1:-}" == ${operation} ]]; then
+  count=0; [[ ! -f "${restartCounter}" ]] || count="$(cat "${restartCounter}")"
+  count=$((count + 1)); echo "$count" > "${restartCounter}"
+  bid="$(cat "${work}/current/.next/BUILD_ID" | tr -d '\\n')"
+  if [[ "${options.failFirstRestart ? 'yes' : 'no'}" == yes && "$count" == 1 ]]; then
+    echo "${manager}:${operation}:$bid:fail" >> "${eventLog}"; exit 1
   fi
-  echo "pm2:reload:build_id=\${bid}" >> "${eventLog}"
-  exit 0
-fi
-exit 0
-`
-  await writeFile(join(binDir, 'pm2'), fakePm2, 'utf8')
-  await chmod(join(binDir, 'pm2'), 0o755)
-
-  const fakeSudo = `#!/usr/bin/env bash
-set -euo pipefail
-exec "$@"
-`
-  await writeFile(join(binDir, 'sudo'), fakeSudo, 'utf8')
-  await chmod(join(binDir, 'sudo'), 0o755)
-
-  const fakeSystemctl = `#!/usr/bin/env bash
-set -euo pipefail
-if [[ "\${1:-}" == "cat" ]]; then
-  exit 0
-elif [[ "\${1:-}" == "restart" ]]; then
-  count=0
-  [[ -f "${restartCounter}" ]] && count="$(cat "${restartCounter}")"
-  count=$((count + 1))
-  printf '%s' "$count" > "${restartCounter}"
-  bid="$(cat "${work}/.next/BUILD_ID" 2>/dev/null | tr -d '\\n' || echo missing)"
-  if [[ "${failFirstFlag}" == "1" && "$count" -eq 1 ]]; then
-    echo "systemd:restart:build_id=\${bid}:fail" >> "${eventLog}"
-    exit 1
-  fi
-  echo "systemd:restart:build_id=\${bid}" >> "${eventLog}"
-  exit 0
-fi
-exit 0
-`
-  await writeFile(join(binDir, 'systemctl'), fakeSystemctl, 'utf8')
-  await chmod(join(binDir, 'systemctl'), 0o755)
-
-  if (options.interruptOnFirstMv) {
-    const realMv = execFileSync('which', ['mv'], { encoding: 'utf8' }).trim()
-    const fakeMv = `#!/usr/bin/env bash
-set -euo pipefail
-if [[ "\${1:-}" == "${work}/.next" && "\${2:-}" == "${work}/.next.prev" ]]; then
-  "${realMv}" "$@"
-  echo "mv:first_done:sending_sigterm" >> "${eventLog}"
-  kill -TERM "$PPID"
-  sleep 2
-  exit 0
-fi
-exec "${realMv}" "$@"
-`
-    await writeFile(join(binDir, 'mv'), fakeMv, 'utf8')
-    await chmod(join(binDir, 'mv'), 0o755)
+  echo "${manager}:${operation}:$bid" >> "${eventLog}"
+fi`)
   }
-
-  return {
-    work,
-    binDir,
-    deployShPath,
-    tarPath,
-    manifestPath,
-    manifest,
-    eventLog,
-    headSha,
-    serviceManager: options.serviceManager ?? 'pm2',
+  await executable('sudo', 'exec "$@"')
+  if (options.signalAt === 'switch') {
+    const realLn = execFileSync('which', ['ln'], { encoding: 'utf8' }).trim()
+    await executable('ln', `"${realLn}" "$@"\nkill -TERM "$PPID"; sleep 0.1`)
   }
+  return { work, repo, oldRelease, binDir, deployShPath, tarPath, manifestPath, manifest, eventLog, headSha, serviceManager: options.serviceManager ?? 'pm2' }
 }
 
-async function runDeployScript(
-  fixture: Awaited<ReturnType<typeof setupDeployFixture>>,
-  port: number,
-  extraEnv: Record<string, string> = {},
-): Promise<{ status: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string }> {
-  return new Promise((resolveRun, rejectRun) => {
-    const child = spawn(
-      'bash',
-      [
-        fixture.deployShPath,
-        '--artifact',
-        fixture.tarPath,
-        '--artifact-manifest',
-        fixture.manifestPath,
-        '--artifact-sha256',
-        fixture.manifest.tarSha256,
-      ],
-      {
-        cwd: fixture.work,
-        env: {
-          ...process.env,
-          PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
-          APP_ENV: 'production',
-          CONTENT_SOURCE: 'payload',
-          DATABASE_URL: 'file:./data/yyh.db',
-          MEDIA_DIR: './data/media',
-          SITE_URL: `http://127.0.0.1:${port}/yyh`,
-          PAYLOAD_SECRET: 'test-payload-secret-0123456789abcdef',
-          PREVIEW_SECRET: 'test-preview-secret-fedcba9876543210',
-          SERVICE_MANAGER: fixture.serviceManager,
-          SERVICE_NAME: 'yyh',
-          HEALTH_URL: `http://127.0.0.1:${port}/yyh/api/health`,
-          HEALTH_TIMEOUT_SECONDS: '2',
-          HEALTH_ROLLBACK_TIMEOUT_SECONDS: '2',
-          ...extraEnv,
-        },
-      },
-    )
-    let stdout = ''
-    let stderr = ''
-    child.stdout?.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8') })
-    child.stderr?.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8') })
+type Fixture = Awaited<ReturnType<typeof setupDeployFixture>>
+function artifactArgs(f: Fixture) {
+  return ['--ref', f.headSha, '--artifact', f.tarPath, '--artifact-manifest', f.manifestPath, '--artifact-sha256', f.manifest.tarSha256]
+}
+async function runDeployScript(f: Fixture, port: number, extraEnv: Record<string, string> = {}, args = artifactArgs(f)) {
+  return new Promise<{ status: number | null; stdout: string; stderr: string }>((resolveRun, rejectRun) => {
+    const child = spawn('bash', [f.deployShPath, ...args], {
+      cwd: f.repo,
+      env: { ...process.env, PATH: `${f.binDir}:${process.env.PATH ?? ''}`, APP_ROOT: f.work,
+        APP_ENV: 'production', CONTENT_SOURCE: 'payload', DATABASE_URL: `file:${f.work}/data/yyh.db`, MEDIA_DIR: `${f.work}/data/media`,
+        SITE_URL: `http://127.0.0.1:${port}/yyh`, PAYLOAD_SECRET: 'test-payload-secret-0123456789abcdef', PREVIEW_SECRET: 'test-preview-secret-fedcba9876543210',
+        SERVICE_MANAGER: f.serviceManager, SERVICE_NAME: 'yyh', HEALTH_URL: `http://127.0.0.1:${port}/yyh/api/health`, HEALTH_TIMEOUT_SECONDS: '1', HEALTH_ROLLBACK_TIMEOUT_SECONDS: '1', ...extraEnv },
+    })
+    let stdout = ''; let stderr = ''
+    child.stdout.on('data', (b: Buffer) => { stdout += b.toString() })
+    child.stderr.on('data', (b: Buffer) => { stderr += b.toString() })
     child.on('error', rejectRun)
-    child.on('close', (code, signal) => resolveRun({ status: code, signal, stdout, stderr }))
+    child.on('close', (status) => resolveRun({ status, stdout, stderr }))
   })
+}
+
+async function withHealth(f: Fixture, behavior: 'ok' | 'old-only' | 'fail', run: (port: number) => Promise<void>) {
+  const server = createServer(async (_req, res) => {
+    const old = (await readFile(join(f.work, 'current', '.next', 'BUILD_ID'), 'utf8')).trim() === 'old-build-id'
+    res.writeHead(behavior === 'ok' || (behavior === 'old-only' && old) ? 200 : 503, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ status: behavior === 'ok' || (behavior === 'old-only' && old) ? 'ok' : 'error' }))
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  try { await run((server.address() as AddressInfo).port) } finally {
+    server.closeAllConnections()
+    await new Promise<void>((r) => server.close(() => r()))
+  }
 }
 
 afterEach(async () => {
@@ -590,175 +483,179 @@ describe('five-fold artifact verification', () => {
   })
 })
 
-describe('Scenario 5 & Delta Hardening: deploy.sh rollback, symlink check, and swap signal trap', () => {
-  it('restores .next.prev on health failure, runs short rollback probe, prints honest DB migration warning, cleans staging, and exits non-zero', async () => {
-    const fixture = await setupDeployFixture({ serviceManager: 'pm2' })
-    const server = createServer((_req, res) => {
-      res.writeHead(503, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ status: 'error', database: 'unavailable' }))
-    })
-    await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
-    const { port } = server.address() as AddressInfo
 
-    try {
-      const result = await runDeployScript(fixture, port)
-      const combinedOutput = `${result.stdout}\n${result.stderr}`
-      expect(result.status, combinedOutput).not.toBe(0)
-
-      expect((await readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
-      await expect(readFile(join(fixture.work, '.next.staging', 'BUILD_ID'), 'utf8')).rejects.toThrow()
-
-      expect(combinedOutput).toContain('rollback health probe failed')
-      expect(combinedOutput).toMatch(/database migrations \(payload migrate\) were NOT automatically rolled back/i)
-      expect(combinedOutput).toContain('pre-deploy-')
-
-      const events = (await readFile(fixture.eventLog, 'utf8')).trim().split('\n')
-      expect(events[0]).toBe('pnpm:install')
-      expect(events[1]).toMatch(/^pnpm:backup:.*pre-deploy-/)
-      expect(events[2]).toBe('pnpm:migrate')
-      expect(events[3]).toBe('pm2:reload:build_id=new-build-id')
-      expect(events[4]).toBe('pm2:reload:build_id=old-build-id')
-    } finally {
-      server.closeAllConnections()
-      await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+describe('release artifact deployment', () => {
+  async function assertUnchanged(f: Fixture) {
+    expect(await readlink(join(f.work, 'current'))).toBe(`releases/${OTHER_SHA}`)
+    expect(await readdir(join(f.work, 'releases'))).toEqual([OTHER_SHA])
+    expect((await readdir(f.work)).filter((name) => name.startsWith('.current.tmp.'))).toEqual([])
+    expect(await readFile(join(f.work, 'data', 'deployed-sha'), 'utf8')).toBe(OTHER_SHA)
+    for (const stale of ['.next.staging', '.next.prev']) {
+      await expect(readFile(join(f.repo, stale))).rejects.toThrow()
     }
+  }
+
+  it('requires all three artifact inputs and never calls host next build', async () => {
+    const f = await setupDeployFixture()
+    const full = artifactArgs(f)
+    for (const flag of ['', '--artifact', '--artifact-manifest', '--artifact-sha256']) {
+      const args = flag ? full.filter((_, i) => i !== full.indexOf(flag) && i !== full.indexOf(flag) + 1) : []
+      const result = await runDeployScript(f, 39999, {}, args)
+      expect(result.status, result.stderr).not.toBe(0)
+      expect(result.stderr).toContain('must all be provided')
+      await expect(readFile(f.eventLog)).rejects.toThrow()
+      await assertUnchanged(f)
+    }
+  })
+
+  it('activates a self-contained release, records SHA and protects current/previous during prune', async () => {
+    const f = await setupDeployFixture()
+    await mkdir(join(f.work, 'releases', 'expendable'))
+    await withHealth(f, 'ok', async (port) => {
+      const result = await runDeployScript(f, port, { RELEASE_KEEP: '1' })
+      expect(result.status, result.stdout + result.stderr).toBe(0)
+    })
+    const release = join(f.work, 'releases', f.headSha)
+    expect(await readlink(join(f.work, 'current'))).toBe(`releases/${f.headSha}`)
+    expect((await readFile(join(release, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('new-build-id')
+    expect(await readFile(join(f.work, 'data', 'deployed-sha'), 'utf8')).toBe(f.headSha + '\n')
+    expect((await readdir(join(f.work, 'releases'))).sort()).toEqual([OTHER_SHA, f.headSha].sort())
+    for (const excluded of ['data', '.env', '.env.production', '.next.staging', '.next.prev', '.git']) {
+      expect(await readdir(release)).not.toContain(excluded)
+    }
+    await rm(join(f.repo, 'node_modules'), { recursive: true })
+    const dependency = await realpath(join(release, '.next', 'node_modules', 'sharp-abc123'))
+    expect(dependency.startsWith(await realpath(join(release, 'node_modules')) + '/')).toBe(true)
+    await expect(readFile(join(dependency, 'index.js'), 'utf8')).resolves.toContain('module.exports')
+    expect(await readdir(f.repo)).not.toContain('.next.staging')
+    expect(await readdir(f.repo)).not.toContain('.next.prev')
+    const events = await readFile(f.eventLog, 'utf8')
+    expect(events).toContain('pnpm:prune')
+    expect(events).not.toContain('unexpected')
+  })
+
+  it.each(['pm2', 'systemd'] as const)('rolls back first restart failure (%s), probes recovery and reports unmigrated DB', async (serviceManager) => {
+    const f = await setupDeployFixture({ serviceManager, failFirstRestart: true })
+    await withHealth(f, 'ok', async (port) => {
+      const result = await runDeployScript(f, port)
+      expect(result.status, result.stdout + result.stderr).not.toBe(0)
+      expect(result.stderr).toContain('Initial service restart failed')
+      expect(result.stdout).toContain('Rollback health probe passed')
+      expect(result.stderr).toContain('Database migrations (payload migrate) were NOT automatically rolled back')
+      expect(result.stderr).toContain(join(f.work, 'data', 'backups', 'pre-deploy-'))
+    })
+    await assertUnchanged(f)
+    const events = await readFile(f.eventLog, 'utf8')
+    expect(events).toContain('new-build-id:fail')
+    expect(events).toContain('old-build-id')
   }, 15_000)
 
-  it.each(['pm2', 'systemd'] as const)(
-    'Delta Fix 1 (%s): rolls back .next, triggers second restart, probes health, and warns on DB migration when initial restart_service fails',
-    async (serviceManager) => {
-      const fixture = await setupDeployFixture({ serviceManager, failFirstRestart: true })
-      const server = createServer((_req, res) => {
-        res.writeHead(200, { 'content-type': 'application/json' })
-        res.end(JSON.stringify({ status: 'ok', database: 'ok' }))
-      })
-      await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
-      const { port } = server.address() as AddressInfo
+  it.each(['old-only', 'fail'] as const)('rolls back health failure and honestly reports %s recovery after repo dependencies change', async (behavior) => {
+    const f = await setupDeployFixture({ pruneOldDependency: true })
+    await withHealth(f, behavior, async (port) => {
+      const result = await runDeployScript(f, port)
+      expect(result.status, result.stdout + result.stderr).not.toBe(0)
+      expect(result.stderr).toContain('Database migrations (payload migrate) were NOT automatically rolled back')
+      if (behavior === 'old-only') expect(result.stdout).toContain('Rollback health probe passed')
+      else expect(result.stderr).toContain('NOT confirmed')
+    })
+    await assertUnchanged(f)
+    expect(await realpath(join(f.oldRelease, '.next', 'node_modules', 'old-dep'))).toBe(await realpath(join(f.oldRelease, 'node_modules', 'old-dep')))
+    await expect(readFile(join(f.repo, 'node_modules', 'old-dep', 'index.js'))).rejects.toThrow()
+  }, 15_000)
 
-      try {
-        const result = await runDeployScript(fixture, port)
-        const combinedOutput = `${result.stdout}\n${result.stderr}`
-        expect(result.status, combinedOutput).not.toBe(0)
-
-        expect((await readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
-        await expect(readFile(join(fixture.work, '.next.staging', 'BUILD_ID'), 'utf8')).rejects.toThrow()
-
-        expect(combinedOutput).toContain('Initial service restart failed')
-        expect(combinedOutput).toContain('Rollback health probe passed')
-        expect(combinedOutput).toMatch(/database migrations \(payload migrate\) were NOT automatically rolled back/i)
-        expect(combinedOutput).toContain('pre-deploy-')
-
-        const events = (await readFile(fixture.eventLog, 'utf8')).trim().split('\n')
-        const prefix = serviceManager === 'pm2' ? 'pm2:reload' : 'systemd:restart'
-        expect(events[3]).toBe(`${prefix}:build_id=new-build-id:fail`)
-        expect(events[4]).toBe(`${prefix}:build_id=old-build-id`)
-      } finally {
-        server.closeAllConnections()
-        await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+  it.each(['sha256', 'gitSha', 'manifest-basePath', 'routes-basePath', 'build-id', 'absolute', 'repo-link', 'escape', 'dangling'])(
+    'rejects invalid %s before backup/migration/switch and cleans staging', async (kind) => {
+      const f = await setupDeployFixture()
+      let expectedHash = f.manifest.tarSha256
+      if (kind === 'sha256') {
+        expectedHash = '0'.repeat(64)
+      } else if (kind === 'gitSha' || kind === 'manifest-basePath') {
+        await writeFile(f.manifestPath, JSON.stringify({ ...f.manifest, ...(kind === 'gitSha' ? { gitSha: OTHER_SHA } : { basePath: '' }) }))
+      } else {
+        const unpacked = await makeTempDir('yyh-bad-artifact-')
+        execFileSync('tar', ['-xzf', f.tarPath, '-C', unpacked])
+        if (kind === 'routes-basePath') await writeFile(join(unpacked, 'routes-manifest.json'), JSON.stringify({ basePath: '' }))
+        else if (kind === 'build-id') await rm(join(unpacked, 'BUILD_ID'))
+        else {
+          const target = kind === 'absolute' ? join(f.repo, 'node_modules', 'old-dep')
+            : kind === 'repo-link' ? '../../../../repo/node_modules/old-dep'
+              : kind === 'escape' ? '../../package.json' : '../../node_modules/missing-package'
+          await symlink(target, join(unpacked, 'node_modules', 'bad'))
+        }
+        execFileSync('tar', ['-czf', f.tarPath, '-C', unpacked, '.'])
+        expectedHash = await computeFileSha256(f.tarPath)
+        await writeFile(f.manifestPath, JSON.stringify({ ...f.manifest, tarSha256: expectedHash }))
       }
-    },
-    15_000,
+      const args = artifactArgs(f)
+      args[args.length - 1] = expectedHash
+      const result = await runDeployScript(f, 39999, {}, args)
+      expect(result.status, result.stdout + result.stderr).not.toBe(0)
+      const events = await readFile(f.eventLog, 'utf8')
+      expect(events.trim()).toBe('pnpm:install')
+      await assertUnchanged(f)
+    }, 15_000,
   )
 
-  it('Delta Fix 2a: reports broken/dangling symlinks in restored .next.prev with manual git checkout + pnpm install guidance instead of claiming healthy', async () => {
-    const fixture = await setupDeployFixture({
-      deployedShaFile: OTHER_SHA,
-      oldNextSymlinks: {
-        'node_modules/old-dep-link': '../../node_modules/.pnpm/old-dep@1.0.0/node_modules/old-dep',
-      },
-      // Simulate pnpm install pruning old-dep@1.0.0 after a lockfile upgrade
-      onPnpmInstallHook: 'rm -rf "$PWD/node_modules/.pnpm/old-dep@1.0.0"',
-    })
-    // Pre-create old-dep before install runs so only install breaks it
-    const oldDepDir = join(fixture.work, 'node_modules', '.pnpm', 'old-dep@1.0.0', 'node_modules', 'old-dep')
-    await mkdir(oldDepDir, { recursive: true })
-    await writeFile(join(oldDepDir, 'index.js'), 'module.exports = {}\n', 'utf8')
-
-    const server = createServer((_req, res) => {
-      res.writeHead(503, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ status: 'error' }))
-    })
-    await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
-    const { port } = server.address() as AddressInfo
-
-    try {
-      const result = await runDeployScript(fixture, port)
-      const combinedOutput = `${result.stdout}\n${result.stderr}`
-      expect(result.status, combinedOutput).not.toBe(0)
-
-      expect((await readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
-      expect(combinedOutput).toContain('broken/dangling symlinks')
-      expect(combinedOutput).toContain('Previous service health is NOT restored')
-      expect(combinedOutput).toContain(`git checkout ${OTHER_SHA} && pnpm install --frozen-lockfile`)
-      expect(combinedOutput).not.toContain('Rollback health probe passed')
-      expect(combinedOutput).toMatch(/database migrations \(payload migrate\) were NOT automatically rolled back/i)
-      expect(combinedOutput).toContain('pre-deploy-')
-
-      // Must NOT blindly restart with dangling symlinks
-      const events = (await readFile(fixture.eventLog, 'utf8')).trim().split('\n')
-      expect(events.filter((e) => e.startsWith('pm2:reload:'))).toEqual(['pm2:reload:build_id=new-build-id'])
-    } finally {
-      server.closeAllConnections()
-      await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
-    }
+  it.each(['staging', 'published', 'switch'] as const)('cleans SIGTERM at %s without damaging current or previous release', async (signalAt) => {
+    const f = await setupDeployFixture({ signalAt })
+    const result = await runDeployScript(f, 39999)
+    expect(result.status, result.stdout + result.stderr).toBe(143)
+    await assertUnchanged(f)
+    expect(await readFile(f.eventLog, 'utf8')).not.toContain('new-build-id')
   }, 15_000)
 
-  it('Delta Fix 2b: runs short rollback health probe and honestly reports healthy recovery when symlinks are intact and rollback restart succeeds', async () => {
-    const fixture = await setupDeployFixture({ serviceManager: 'pm2' })
-    const server = createServer((_req, res) => {
-      // Simulate unhealthy new bundle (503) and healthy old bundle (200) once restored
-      readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')
-        .then((raw) => {
-          if (raw.trim() === 'old-build-id') {
-            res.writeHead(200, { 'content-type': 'application/json' })
-            res.end(JSON.stringify({ status: 'ok', database: 'ok' }))
-          } else {
-            res.writeHead(503, { 'content-type': 'application/json' })
-            res.end(JSON.stringify({ status: 'error' }))
-          }
-        })
-        .catch(() => {
-          res.writeHead(500)
-          res.end()
-        })
+  it('redeploys the same SHA into a unique release and never deletes the online original on rollback', async () => {
+    const f = await setupDeployFixture()
+    await withHealth(f, 'ok', async (port) => {
+      const first = await runDeployScript(f, port)
+      expect(first.status, first.stdout + first.stderr).toBe(0)
     })
-    await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
-    const { port } = server.address() as AddressInfo
-
-    try {
-      const result = await runDeployScript(fixture, port, { HEALTH_ROLLBACK_TIMEOUT_SECONDS: '3' })
-      const combinedOutput = `${result.stdout}\n${result.stderr}`
-      expect(result.status, combinedOutput).not.toBe(0)
-
-      expect((await readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
-      expect(combinedOutput).toContain('Running short rollback health probe (3s)')
-      expect(combinedOutput).toContain('Rollback health probe passed: previous .next bundle is serving healthy responses')
-      expect(combinedOutput).toMatch(/database migrations \(payload migrate\) were NOT automatically rolled back/i)
-      expect(combinedOutput).toContain('pre-deploy-')
-
-      const events = (await readFile(fixture.eventLog, 'utf8')).trim().split('\n')
-      expect(events[3]).toBe('pm2:reload:build_id=new-build-id')
-      expect(events[4]).toBe('pm2:reload:build_id=old-build-id')
-    } finally {
-      server.closeAllConnections()
-      await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
-    }
+    const initialLink = await readlink(join(f.work, 'current'))
+    await writeFile(join(f.work, initialLink, 'immutable-sentinel'), 'keep me')
+    await withHealth(f, 'fail', async (port) => {
+      const second = await runDeployScript(f, port)
+      expect(second.status, second.stdout + second.stderr).not.toBe(0)
+      expect(second.stdout).toContain(`releases/${f.headSha}-`)
+    })
+    expect(await readlink(join(f.work, 'current'))).toBe(initialLink)
+    expect(await readFile(join(f.work, initialLink, 'immutable-sentinel'), 'utf8')).toBe('keep me')
+    expect((await readdir(join(f.work, 'releases'))).sort()).toEqual([OTHER_SHA, f.headSha].sort())
   }, 15_000)
 
-  it('Delta Fix 3: restores .next.prev back to .next and cleans .next.staging when SIGTERM arrives during SWAP_IN_PROGRESS', async () => {
-    const fixture = await setupDeployFixture({ serviceManager: 'pm2', interruptOnFirstMv: true })
+  it.each([
+    { DATABASE_URL: 'file:./data/yyh.db' }, { MEDIA_DIR: './data/media' },
+    { DATABASE_URL: 'file:RELEASE/yyh.db' }, { MEDIA_DIR: 'CURRENT/media' },
+  ])('rejects relative or release-contained shared state: %j', async (raw) => {
+    const f = await setupDeployFixture()
+    const env = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, value.replace('RELEASE', f.oldRelease).replace('CURRENT', join(f.work, 'current'))]))
+    const result = await runDeployScript(f, 39999, env)
+    expect(result.status, result.stdout + result.stderr).not.toBe(0)
+    expect(result.stderr).toMatch(/relative|inside a release/)
+    await assertUnchanged(f)
+    await expect(readFile(f.eventLog)).rejects.toThrow()
+  })
+})
 
-    const result = await runDeployScript(fixture, 39999)
-    const combinedOutput = `${result.stdout}\n${result.stderr}`
 
-    expect(result.status, combinedOutput).toBe(143)
-    expect((await readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
-    await expect(readFile(join(fixture.work, '.next.staging', 'BUILD_ID'), 'utf8')).rejects.toThrow()
-    expect(combinedOutput).toContain('Interrupted during .next swap; restoring .next.prev back to .next')
-
-    const events = (await readFile(fixture.eventLog, 'utf8')).trim().split('\n')
-    expect(events).toContain('mv:first_done:sending_sigterm')
-    // Must not have proceeded to restart_service after SIGTERM
-    expect(events.filter((e) => e.startsWith('pm2:reload:'))).toEqual([])
-  }, 15_000)
+describe('workflow shared environment resolution', () => {
+  it('fails closed without shared env and honors production/custom precedence without leaking values', async () => {
+    const root = await makeTempDir('yyh-workflow-env-')
+    const workflow = await readFile(join(REPO_ROOT, '.github/workflows/deploy.yml'), 'utf8')
+    const start = workflow.indexOf("          const fs = require('node:fs')")
+    const end = workflow.indexOf('          NODE_EOF', start)
+    const code = workflow.slice(start, end).split('\n').map((line) => line.slice(10)).join('\n')
+    const env: NodeJS.ProcessEnv = { ...process.env, APP_ROOT: root }
+    delete env.ENV_FILE
+    delete env.BASE_PATH
+    delete env.SITE_URL
+    expect(() => execFileSync(process.execPath, ['-'], { input: code, env, stdio: 'pipe' })).toThrow()
+    await writeFile(join(root, '.env'), 'SITE_URL=https://private.example/yyh\nPAYLOAD_SECRET=never-print-this\n')
+    expect(execFileSync(process.execPath, ['-'], { input: code, env, encoding: 'utf8' })).toBe('/yyh')
+    await writeFile(join(root, '.env.production'), 'BASE_PATH=/production\n')
+    expect(execFileSync(process.execPath, ['-'], { input: code, env, encoding: 'utf8' })).toBe('/production')
+    const custom = join(root, 'custom.env')
+    await writeFile(custom, 'BASE_PATH=/custom\n')
+    expect(execFileSync(process.execPath, ['-'], { input: code, env: { ...env, ENV_FILE: custom }, encoding: 'utf8' })).toBe('/custom')
+  })
 })

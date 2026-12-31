@@ -4,9 +4,28 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# Application root: the directory that owns data/, releases/ and the current
+# symlink. When this checkout lives at <APP_ROOT>/repo (the release-symlink
+# layout created by scripts/bootstrap.sh) the app root is its parent; when the
+# checkout is itself the app root (legacy in-place layout) they are the same.
+if [[ "$(basename "$ROOT_DIR")" == "repo" ]]; then
+  APP_ROOT="${APP_ROOT:-$(cd "$ROOT_DIR/.." && pwd)}"
+else
+  APP_ROOT="${APP_ROOT:-$ROOT_DIR}"
+fi
+
 log() { printf '[deploy] %s\n' "$*"; }
 die() { printf '[deploy] ERROR: %s\n' "$*" >&2; exit 1; }
 trap 'printf "[deploy] Failed at line %d\n" "$LINENO" >&2' ERR
+
+readlink_f() {
+  # GNU -m resolves even missing shared-state parents; -f may return an empty
+  # value for those paths, which must never bypass the release boundary gate.
+  if readlink -m "$1" 2>/dev/null; then
+    return
+  fi
+  python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"
+}
 
 PULL=false
 RUN_CHECKS=false
@@ -15,30 +34,32 @@ SKIP_RESTART=false
 SKIP_PRUNE=false
 DEPLOY_REF=""
 DEPLOYED_SHA=""
-PREV_SHA=""
 ARTIFACT_PATH=""
 ARTIFACT_MANIFEST=""
 ARTIFACT_SHA256=""
-
-STAGING_DIR="$ROOT_DIR/.next.staging"
-PREV_NEXT_DIR="$ROOT_DIR/.next.prev"
-SWAP_IN_PROGRESS=false
-SWAPPED_NEXT=false
-HAD_PREV_NEXT=false
+STAGING_RELEASE_DIR=""
+RELEASE_DIR=""
+RELEASE_PUBLISHED=false
+RELEASE_OWNED=false
+STAGING_OWNED=false
+RELEASE_ACTIVATED=false
 SNAPSHOT_DIR=""
 MIGRATION_RAN=false
 
-cleanup_staging() {
-  # Recover .next if interrupted (INT/TERM/HUP) between the two mv operations.
-  # Note: SIGKILL or sudden power loss cannot run shell traps and is an inherent
-  # single-directory limit (full immutable release-dir isolation belongs to PR #27).
-  if [[ "$SWAP_IN_PROGRESS" == true && ! -d "$ROOT_DIR/.next" && -d "$PREV_NEXT_DIR" ]]; then
-    printf '[deploy] WARN: Interrupted during .next swap; restoring .next.prev back to .next\n' >&2
-    mv "$PREV_NEXT_DIR" "$ROOT_DIR/.next" || true
+cleanup_release() {
+  local status=$?
+  trap - EXIT
+  [[ "$STAGING_OWNED" != true ]] || rm -rf "$STAGING_RELEASE_DIR"
+  rm -f "$APP_ROOT/.current.tmp.$$"
+  # Also inspect current: a signal can arrive after rename but before the flag.
+  if [[ "$RELEASE_OWNED" == true && "$RELEASE_ACTIVATED" != true && -d "$RELEASE_DIR" ]]; then
+    if [[ "$(readlink_f "$APP_ROOT/current" 2>/dev/null || true)" != "$(readlink_f "$RELEASE_DIR")" ]]; then
+      rm -rf "$RELEASE_DIR"
+    fi
   fi
-  rm -rf "$STAGING_DIR"
+  return "$status"
 }
-trap cleanup_staging EXIT
+trap cleanup_release EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -47,40 +68,56 @@ usage() {
   cat <<'EOF'
 Usage: scripts/deploy.sh [options]
 
-Options:
-  --pull                     Pull latest code with git (fast-forward only) before deploying
-  --ref <SHA>                Fetch origin and check out the given 40-character commit SHA
-                             (detached HEAD; mutually exclusive with --pull; the SHA is
-                             recorded to data/deployed-sha once the health gate passes)
-  --artifact <path>          Deploy a prebuilt .next tarball (.tar.gz) instead of running
-                             a local `next build` (requires --artifact-manifest and --artifact-sha256)
-  --artifact-manifest <path> JSON manifest accompanying --artifact
-  --artifact-sha256 <hex>    Expected 64-character hex SHA-256 of --artifact
-  --checks                   Run lint and typecheck before building
-  --skip-backup              Skip the pre-deploy SQLite + media snapshot
-  --skip-restart             Install, stage/build, backup and migrate without restarting the app
-  --skip-prune               Skip pruning of old pre-deploy backups after a healthy deploy
-  -h, --help                 Show this help
+Assembles a verified CI artifact into APP_ROOT/releases/<sha>/ and switches the
+APP_ROOT/current symlink to it. Shared state (SQLite DB, media, backups,
+deployed-sha marker, .env) lives in APP_ROOT outside the symlink and is never
+copied into a release. Host next build is disabled; artifact inputs are required.
+If the restart or post-switch health gate fails, the symlink is
+switched back to the previous release and the service is restarted again.
 
-Environment (loaded from ENV_FILE, or .env.production / .env):
+Options:
+  --pull          Pull latest code with git (fast-forward only) before deploying
+  --ref <SHA>     Fetch origin and check out the given 40-character commit SHA
+                  (detached HEAD; mutually exclusive with --pull; the SHA is
+                  recorded to data/deployed-sha once the health gate passes)
+  --artifact <path>          Required prebuilt .next tarball from CI
+  --artifact-manifest <path> Required JSON manifest accompanying the artifact
+  --artifact-sha256 <hex>    Required 64-character artifact SHA-256
+  --checks        Run lint and typecheck before assembling the release
+  --skip-backup   Skip the pre-deploy SQLite + media snapshot
+  --skip-restart  Assemble and stage the release under releases/ and switch the
+                  current symlink, but do not restart the service or run the
+                  health gate (a later `systemctl restart` activates it)
+  --skip-prune    Skip pruning of old releases and pre-deploy backups after a
+                  healthy deploy
+  -h, --help      Show this help
+
+Environment (ENV_FILE -> $APP_ROOT/.env.production -> $APP_ROOT/.env;
+existing environment variables take precedence):
   APP_ENV=production
   CONTENT_SOURCE=payload
-  DATABASE_URL=file:./data/yyh.db
-  MEDIA_DIR=./data/media
+  DATABASE_URL=file:/srv/yyh/data/yyh.db   # absolute path recommended so the
+  MEDIA_DIR=/srv/yyh/data/media            # DB/media stay shared via the symlink
   SITE_URL=https://your-domain.com
   PAYLOAD_SECRET=...          # at least 32 characters
   PREVIEW_SECRET=...          # at least 32 characters
 
 Optional deploy settings:
-  ENV_FILE                          # dotenv file to load (default: .env.production, then .env)
-  BACKUP_ROOT=./data/backups        # parent dir for pre-deploy snapshots
-  BACKUP_KEEP=7                     # pre-deploy snapshots to keep when pruning
-  SERVICE_MANAGER=auto              # auto | systemd | pm2 | none
-  SERVICE_NAME=yyh                  # systemd unit or pm2 process name
-  PORT=3000                         # local listener port used by pm2 and health check
+  ENV_FILE                    # explicit dotenv file; otherwise shared
+                              # $APP_ROOT/.env.production, then $APP_ROOT/.env
+  APP_ROOT                    # default: parent dir when the checkout is named
+                              # "repo", otherwise the checkout dir itself
+  RELEASE_KEEP=3              # releases to keep when pruning (current and the
+                              # release rolled back from are never pruned)
+  BACKUP_ROOT=$APP_ROOT/data/backups
+                              # parent dir for pre-deploy snapshots
+  BACKUP_KEEP=7               # pre-deploy snapshots to keep when pruning
+  SERVICE_MANAGER=auto        # auto | systemd | pm2 | none
+  SERVICE_NAME=yyh            # systemd unit or pm2 process name
+  PORT=3000                   # local listener port used by pm2 and health check
   HEALTH_URL=http://127.0.0.1:${PORT}/api/health   # set empty to disable
-  HEALTH_TIMEOUT_SECONDS=30         # max seconds to wait for health check
-  HEALTH_ROLLBACK_TIMEOUT_SECONDS=5 # short health probe after rollback restart
+  HEALTH_TIMEOUT_SECONDS=30
+  HEALTH_ROLLBACK_TIMEOUT_SECONDS=15
 EOF
 }
 
@@ -123,22 +160,32 @@ if [[ -n "$DEPLOY_REF" ]]; then
   DEPLOY_REF="$(printf '%s' "$DEPLOY_REF" | tr 'A-F' 'a-f')"
 fi
 
-if [[ -n "$ARTIFACT_PATH" || -n "$ARTIFACT_MANIFEST" || -n "$ARTIFACT_SHA256" ]]; then
-  [[ -n "$ARTIFACT_PATH" && -n "$ARTIFACT_MANIFEST" && -n "$ARTIFACT_SHA256" ]] \
+command -v rsync >/dev/null 2>&1 || die "rsync is required to stage releases (install with: yum install -y rsync)"
+ROOT_DIR="$(readlink_f "$ROOT_DIR")"
+APP_ROOT="$(readlink_f "$APP_ROOT")"
+cd "$ROOT_DIR"
+
+
+[[ -n "$ARTIFACT_PATH" && -n "$ARTIFACT_MANIFEST" && -n "$ARTIFACT_SHA256" ]] \
     || die "--artifact, --artifact-manifest, and --artifact-sha256 must all be provided together"
-  [[ -f "$ARTIFACT_PATH" ]] || die "Artifact tarball not found: $ARTIFACT_PATH"
-  [[ -f "$ARTIFACT_MANIFEST" ]] || die "Artifact manifest not found: $ARTIFACT_MANIFEST"
-  [[ "$ARTIFACT_SHA256" =~ ^[0-9a-fA-F]{64}$ ]] || die "--artifact-sha256 must be a 64-character hex SHA-256, got: $ARTIFACT_SHA256"
-  ARTIFACT_SHA256="$(printf '%s' "$ARTIFACT_SHA256" | tr 'A-F' 'a-f')"
-fi
+[[ -f "$ARTIFACT_PATH" ]] || die "Artifact tarball not found: $ARTIFACT_PATH"
+[[ -f "$ARTIFACT_MANIFEST" ]] || die "Artifact manifest not found: $ARTIFACT_MANIFEST"
+[[ "$ARTIFACT_SHA256" =~ ^[0-9a-fA-F]{64}$ ]] || die "--artifact-sha256 must be a 64-character hex SHA-256, got: $ARTIFACT_SHA256"
+ARTIFACT_SHA256="$(printf '%s' "$ARTIFACT_SHA256" | tr 'A-F' 'a-f')"
+command -v pnpm >/dev/null 2>&1 || die "pnpm is required"
+command -v curl >/dev/null 2>&1 || die "curl is required"
 
 resolve_env_file() {
   if [[ -n "${ENV_FILE:-}" ]]; then
     [[ -f "$ENV_FILE" ]] || die "ENV_FILE not found: $ENV_FILE"
     printf '%s\n' "$ENV_FILE"
-  elif [[ -f .env.production ]]; then
+  elif [[ -f "$APP_ROOT/.env.production" ]]; then
+    printf '%s\n' "$APP_ROOT/.env.production"
+  elif [[ -f "$APP_ROOT/.env" ]]; then
+    printf '%s\n' "$APP_ROOT/.env"
+  elif [[ "$APP_ROOT" == "$ROOT_DIR" && -f .env.production ]]; then
     printf '%s\n' ".env.production"
-  elif [[ -f .env ]]; then
+  elif [[ "$APP_ROOT" == "$ROOT_DIR" && -f .env ]]; then
     printf '%s\n' ".env"
   fi
 }
@@ -164,20 +211,27 @@ export APP_ENV="${APP_ENV:-production}"
 export CONTENT_SOURCE="${CONTENT_SOURCE:-payload}"
 PORT="${PORT:-3000}"
 SITE_BASE_PATH="$(pnpm exec node -e 'const u = new URL(process.argv[1]); process.stdout.write(process.env.BASE_PATH ?? (u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, "")))' "${SITE_URL:-http://localhost:3000}")"
-if [[ ! "$SITE_BASE_PATH" =~ ^$|^(/[A-Za-z0-9._-]+)+$ ]]; then
+if [[ ! "$SITE_BASE_PATH" =~ ^$|^(/[A-Za-z0-9._-]+)+$ || "$SITE_BASE_PATH" =~ (^|/)\.\.?(/|$) ]]; then
   die "Invalid SITE_BASE_PATH: $SITE_BASE_PATH"
 fi
 HEALTH_URL="${HEALTH_URL-http://127.0.0.1:${PORT}${SITE_BASE_PATH}/api/health}"
 HEALTH_TIMEOUT_SECONDS="${HEALTH_TIMEOUT_SECONDS:-30}"
 [[ "$HEALTH_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || die "HEALTH_TIMEOUT_SECONDS must be a positive integer, got: $HEALTH_TIMEOUT_SECONDS"
-HEALTH_ROLLBACK_TIMEOUT_SECONDS="${HEALTH_ROLLBACK_TIMEOUT_SECONDS:-5}"
+HEALTH_ROLLBACK_TIMEOUT_SECONDS="${HEALTH_ROLLBACK_TIMEOUT_SECONDS:-15}"
 [[ "$HEALTH_ROLLBACK_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || die "HEALTH_ROLLBACK_TIMEOUT_SECONDS must be a positive integer, got: $HEALTH_ROLLBACK_TIMEOUT_SECONDS"
 SERVICE_MANAGER="${SERVICE_MANAGER:-auto}"
 SERVICE_NAME="${SERVICE_NAME:-yyh}"
-BACKUP_ROOT="${BACKUP_ROOT:-$ROOT_DIR/data/backups}"
+RELEASE_KEEP="${RELEASE_KEEP:-3}"
+BACKUP_ROOT="${BACKUP_ROOT:-$APP_ROOT/data/backups}"
 
 command -v pnpm >/dev/null 2>&1 || die "pnpm is required. Activate it with: corepack enable && corepack prepare pnpm@10.31.0 --activate"
 command -v curl >/dev/null 2>&1 || die "curl is required for the health check"
+
+# rename-over (mv -T) is what makes the symlink switch atomic; it needs GNU mv
+# (production is Linux). Rehearsal hosts without it (e.g. macOS) use a
+# documented single-rename fallback in switch_link.
+GNU_MV=false
+mv --version >/dev/null 2>&1 && GNU_MV=true
 
 NODE_VERSION="$(pnpm exec node -p 'process.versions.node')"
 [[ "${NODE_VERSION%%.*}" == "24" ]] || die "Node.js 24 is required (resolved: $NODE_VERSION). Run with pnpm so useNodeVersion is applied."
@@ -185,7 +239,7 @@ NODE_VERSION="$(pnpm exec node -p 'process.versions.node')"
 [[ "$APP_ENV" == "production" ]] || die "APP_ENV must be production"
 [[ "$CONTENT_SOURCE" == "payload" ]] || die "CONTENT_SOURCE must be payload in production"
 if [[ "${SITE_URL:-}" != https://* ]]; then
-  [[ "${SITE_URL:-}" =~ ^http://([0-9]{1,3}\.){3}[0-9]{1,3}(/|$|:) ]] \
+  [[ "${SITE_URL:-}" =~ ^http://([0-9]{1,3}\.){3}[0-9]{1,3}(:[0-9]+)?(/|$) ]] \
     || die "SITE_URL must use HTTPS, or an IP address such as http://203.0.113.10"
 fi
 PAYLOAD_SECRET="${PAYLOAD_SECRET:-}"
@@ -193,35 +247,48 @@ PREVIEW_SECRET="${PREVIEW_SECRET:-}"
 [[ "${#PAYLOAD_SECRET}" -ge 32 ]] || die "PAYLOAD_SECRET must contain at least 32 characters"
 [[ "${#PREVIEW_SECRET}" -ge 32 ]] || die "PREVIEW_SECRET must contain at least 32 characters"
 [[ "$PAYLOAD_SECRET" != "$PREVIEW_SECRET" ]] || die "PAYLOAD_SECRET and PREVIEW_SECRET must be different"
-[[ "${DATABASE_URL:-}" == file:?* ]] || die "DATABASE_URL must be a SQLite file URL (e.g. file:./data/yyh.db)"
+[[ "${DATABASE_URL:-}" == file:?* ]] || die "DATABASE_URL must be a SQLite file URL (e.g. file:/srv/yyh/data/yyh.db)"
 [[ -n "${MEDIA_DIR:-}" ]] || die "MEDIA_DIR is required"
 
+resolve_shared_path() {
+  # $1 = raw path (DATABASE_URL without the file: scheme, or MEDIA_DIR),
+  # $2 = name used in error messages.
+  local p="$1"
+  if [[ "$p" == /* ]]; then
+    printf '%s\n' "$p"
+    return
+  fi
+  if [[ -L "$APP_ROOT/current" || "$APP_ROOT" != "$ROOT_DIR" ]]; then
+    # Release layout: the service resolves a relative path against its
+    # WorkingDirectory, $APP_ROOT/current — i.e. inside the release symlink.
+    # The DB or media would vanish from the app's view on the next switch and
+    # be pruned with the old release, so refuse to continue.
+    die "$2 is relative ($1); with the $APP_ROOT/current symlink the service resolves it inside a release. Use an absolute path such as $APP_ROOT/data/${2##*.}"
+  fi
+  printf '%s\n' "$APP_ROOT/$p"
+}
+
 if [[ "$DATABASE_URL" == file:///* ]]; then
-  DB_PATH="${DATABASE_URL#file://}"
+  DB_PATH="$(resolve_shared_path "${DATABASE_URL#file://}" "DATABASE_URL")"
 elif [[ "$DATABASE_URL" == file://* ]]; then
   die "Remote SQLite hosts are not supported: $DATABASE_URL"
 else
-  DB_PATH="${DATABASE_URL#file:}"
-  [[ "$DB_PATH" == /* ]] || DB_PATH="$ROOT_DIR/$DB_PATH"
+  DB_PATH="$(resolve_shared_path "${DATABASE_URL#file:}" "DATABASE_URL")"
 fi
 
-MEDIA_PATH="$MEDIA_DIR"
-[[ "$MEDIA_PATH" == /* ]] || MEDIA_PATH="$ROOT_DIR/$MEDIA_PATH"
+MEDIA_PATH="$(resolve_shared_path "$MEDIA_DIR" "MEDIA_DIR")"
 
-# Capture previous deployed SHA before checkout/pull for honest manual recovery
-# guidance only (never triggers automatic git checkout or pnpm install on rollback).
-if [[ -f "$ROOT_DIR/data/deployed-sha" ]]; then
-  candidate_prev_sha="$(tr -d '[:space:]' < "$ROOT_DIR/data/deployed-sha")"
-  if [[ "$candidate_prev_sha" =~ ^[0-9a-fA-F]{40}$ ]]; then
-    PREV_SHA="$(printf '%s' "$candidate_prev_sha" | tr 'A-F' 'a-f')"
-  fi
-fi
-if [[ -z "$PREV_SHA" ]] && command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  candidate_prev_sha="$(git rev-parse HEAD 2>/dev/null || true)"
-  if [[ "$candidate_prev_sha" =~ ^[0-9a-fA-F]{40}$ ]]; then
-    PREV_SHA="$(printf '%s' "$candidate_prev_sha" | tr 'A-F' 'a-f')"
-  fi
-fi
+# Acceptance gate: shared state must live outside the release symlink. A
+# database or media dir resolved inside releases/ or current/ would be cut off
+# from the rest of the app on the next switch and pruned with old releases.
+case "$(readlink_f "$DB_PATH")" in
+  "$APP_ROOT"/releases/*|"$APP_ROOT"/current/*) \
+    die "DATABASE_URL resolves inside a release directory ($DB_PATH); it must point at shared storage such as $APP_ROOT/data/yyh.db" ;;
+esac
+case "$(readlink_f "$MEDIA_PATH")" in
+  "$APP_ROOT"/releases/*|"$APP_ROOT"/current/*) \
+    die "MEDIA_DIR resolves inside a release directory ($MEDIA_PATH); it must point at shared storage such as $APP_ROOT/data/media" ;;
+esac
 
 if [[ -n "$DEPLOY_REF" ]]; then
   command -v git >/dev/null 2>&1 || die "git is required for --ref"
@@ -244,38 +311,45 @@ elif [[ "$PULL" == true ]]; then
   DEPLOYED_SHA="$(git rev-parse HEAD)"
 fi
 
-TARGET_SHA="${DEPLOYED_SHA:-}"
-if [[ -z "$TARGET_SHA" && -n "$ARTIFACT_PATH" ]]; then
-  command -v git >/dev/null 2>&1 || die "git is required to verify artifact gitSha"
-  TARGET_SHA="$(git rev-parse HEAD)"
+TARGET_SHA="${DEPLOYED_SHA:-$(git rev-parse HEAD)}"
+RELEASE_NAME="${DEPLOYED_SHA:-$TARGET_SHA}"
+RELEASE_DIR="$APP_ROOT/releases/$RELEASE_NAME"
+if [[ -e "$RELEASE_DIR" || -L "$RELEASE_DIR" ]]; then
+  RELEASE_NAME="${RELEASE_NAME}-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+  RELEASE_DIR="$APP_ROOT/releases/$RELEASE_NAME"
 fi
+[[ ! -e "$RELEASE_DIR" && ! -L "$RELEASE_DIR" ]] || die "Release destination already exists: $RELEASE_DIR"
+STAGING_RELEASE_DIR="$APP_ROOT/releases/.staging-${RELEASE_NAME}.$$"
+[[ ! -e "$STAGING_RELEASE_DIR" && ! -L "$STAGING_RELEASE_DIR" ]] || die "Staging destination already exists"
+RELEASE_OWNED=true
+STAGING_OWNED=true
 
 log "Preparing persistent directories"
-mkdir -p "$MEDIA_PATH" "$(dirname "$DB_PATH")"
-
+mkdir -p "$MEDIA_PATH" "$(dirname "$DB_PATH")" "$APP_ROOT/releases"
 log "Installing dependencies (pnpm install --frozen-lockfile)"
 pnpm install --frozen-lockfile
-
 if [[ "$RUN_CHECKS" == true ]]; then
-  log "Running lint and typecheck"
   pnpm lint
   pnpm typecheck
 fi
 
-if [[ -n "$ARTIFACT_PATH" ]]; then
-  log "Staging and verifying prebuilt Next.js artifact into .next.staging"
-  pnpm exec node "$ROOT_DIR/scripts/deploy-artifact.ts" verify \
-    --tar "$ARTIFACT_PATH" \
-    --manifest "$ARTIFACT_MANIFEST" \
-    --sha256 "$ARTIFACT_SHA256" \
-    --git-sha "$TARGET_SHA" \
-    --base-path "$SITE_BASE_PATH" \
-    --staging-dir "$STAGING_DIR" \
-    --root-dir "$ROOT_DIR"
-else
-  log "Building Next.js production bundle locally (RAYON_NUM_THREADS=1)"
-  RAYON_NUM_THREADS=1 "$ROOT_DIR/node_modules/.bin/next" build
-fi
+# Releases are immutable after assembly. -H only preserves hard links within
+# this transfer; no --link-dest or cross-release inode sharing is assumed.
+# Never copy an old repo build or shared state into the new release.
+log "Assembling temporary release $STAGING_RELEASE_DIR"
+rsync -aH --delete \
+  --exclude '.git' --exclude 'data' --exclude '.env' --exclude '.env.*' \
+  --exclude 'releases' --exclude 'current' --exclude 'bootstrap-backup' \
+  --exclude 'repo' --exclude '.deploy-next.sh' \
+  --exclude '.next' --exclude '.next.staging' --exclude '.next.prev' \
+  "$ROOT_DIR/" "$STAGING_RELEASE_DIR/"
+
+log "Verifying CI artifact against the new release's own dependencies"
+pnpm exec node "$ROOT_DIR/scripts/deploy-artifact.ts" verify \
+  --tar "$ARTIFACT_PATH" --manifest "$ARTIFACT_MANIFEST" \
+  --sha256 "$ARTIFACT_SHA256" --git-sha "$TARGET_SHA" \
+  --base-path "$SITE_BASE_PATH" \
+  --staging-dir "$STAGING_RELEASE_DIR/.next" --root-dir "$STAGING_RELEASE_DIR"
 
 if [[ -f "$DB_PATH" && "$SKIP_BACKUP" == false ]]; then
   log "Creating pre-deploy backup"
@@ -291,29 +365,39 @@ log "Applying database migrations (payload migrate)"
 pnpm payload migrate
 MIGRATION_RAN=true
 
-if [[ -n "$ARTIFACT_PATH" ]]; then
-  log "Swapping verified .next.staging into .next"
-  rm -rf "$PREV_NEXT_DIR"
-  # Single-directory two-mv swap; guarded against INT/TERM/HUP via SWAP_IN_PROGRESS
-  # (SIGKILL/power-loss remains a single-directory limit addressed in PR #27).
-  SWAP_IN_PROGRESS=true
-  if [[ -d "$ROOT_DIR/.next" ]]; then
-    mv "$ROOT_DIR/.next" "$PREV_NEXT_DIR"
-    HAD_PREV_NEXT=true
-  fi
-  if ! mv "$STAGING_DIR" "$ROOT_DIR/.next"; then
-    if [[ "$HAD_PREV_NEXT" == true && -d "$PREV_NEXT_DIR" && ! -d "$ROOT_DIR/.next" ]]; then
-      mv "$PREV_NEXT_DIR" "$ROOT_DIR/.next" || true
-    fi
-    SWAP_IN_PROGRESS=false
-    die "Failed to move .next.staging into .next"
-  fi
-  SWAP_IN_PROGRESS=false
-  SWAPPED_NEXT=true
+log "Publishing verified release $RELEASE_DIR"
+mv "$STAGING_RELEASE_DIR" "$RELEASE_DIR"
+RELEASE_PUBLISHED=true
+pnpm exec node "$ROOT_DIR/scripts/deploy-artifact.ts" check-symlinks \
+  --dir "$RELEASE_DIR/.next" --root-dir "$RELEASE_DIR"
+
+PREVIOUS_LINK=""
+if [[ -L "$APP_ROOT/current" ]]; then
+  PREVIOUS_LINK="$(readlink "$APP_ROOT/current")"
 fi
 
+switch_link() {
+  # Atomic symlink switch: build a new symlink under a temporary name in the
+  # same directory, then rename over the old one (rename(2) is atomic), so no
+  # intermediate state is ever observable.
+  local tmp="$APP_ROOT/.current.tmp.$$"
+  ln -sfn "$1" "$tmp" || return 1
+  if [[ "$GNU_MV" == true ]]; then
+    mv -T "$tmp" "$APP_ROOT/current"
+  else
+    # Local rehearsal hosts without GNU mv still need a single rename(2),
+    # never unlink current first: a signal in that gap would lose the link.
+    python3 -c 'import os,sys; os.replace(sys.argv[1], sys.argv[2])' "$tmp" "$APP_ROOT/current"
+  fi
+}
+
+log "Switching $APP_ROOT/current -> ${RELEASE_DIR#"$APP_ROOT"/}"
+switch_link "${RELEASE_DIR#"$APP_ROOT"/}"
+RELEASE_ACTIVATED=true
+
 if [[ "$SKIP_RESTART" == true ]]; then
-  log "Done (restart skipped). Start with: pnpm start --hostname 127.0.0.1 --port $PORT"
+  log "Done (restart skipped). The symlink now points at the new release;"
+  log "activate it with: systemctl restart $SERVICE_NAME"
   exit 0
 fi
 
@@ -329,7 +413,7 @@ restart_pm2() {
   if pm2 describe "$SERVICE_NAME" >/dev/null 2>&1; then
     pm2 reload "$SERVICE_NAME" --update-env
   else
-    pm2 start "$ROOT_DIR/node_modules/next/dist/bin/next" \
+    pm2 start "$APP_ROOT/current/node_modules/next/dist/bin/next" \
       --name "$SERVICE_NAME" -- start --hostname 127.0.0.1 --port "$PORT"
   fi
 }
@@ -364,7 +448,7 @@ restart_service() {
       ;;
     none)
       log "No process manager restarted. Start the app with:"
-      log "  pnpm start --hostname 127.0.0.1 --port $PORT"
+      log "  cd $APP_ROOT/current && pnpm start --hostname 127.0.0.1 --port $PORT"
       ;;
     *)
       printf '[deploy] ERROR: Invalid SERVICE_MANAGER: %s (expected auto, systemd, pm2 or none)\n' "$SERVICE_MANAGER" >&2
@@ -373,11 +457,7 @@ restart_service() {
   esac
 }
 
-HEALTH_OK=false
-HEALTH_CODE=""
-HEALTH_BODY=""
-CURL_STATUS=""
-
+HEALTH_CONFIRMED=false
 probe_health() {
   local timeout_seconds="$1"
   HEALTH_OK=false
@@ -411,79 +491,92 @@ probe_health() {
   return 1
 }
 
-rollback_next_bundle() {
+rollback_release() {
   local reason="$1"
-  # Silence ERR trap inside rollback so no intermediate failure swallows
-  # symlink/health diagnostics or the honest database migration warning.
   trap - ERR
-
-  local prev_ref="${PREV_SHA:-<previous-sha>}"
-
-  if [[ "$SWAPPED_NEXT" == true && "$HAD_PREV_NEXT" == true && -d "$PREV_NEXT_DIR" ]]; then
-    log "Rollback triggered (${reason}): restoring previous .next bundle from .next.prev"
-    rm -rf "$ROOT_DIR/.next"
-    if ! mv "$PREV_NEXT_DIR" "$ROOT_DIR/.next"; then
-      printf '[deploy] ERROR: Failed to restore .next.prev back to .next; manual intervention required\n' >&2
-    else
-      if pnpm exec node "$ROOT_DIR/scripts/deploy-artifact.ts" check-symlinks \
-        --dir "$ROOT_DIR/.next" \
-        --root-dir "$ROOT_DIR"; then
-        if ! restart_service; then
-          printf '[deploy] ERROR: Rollback service restart failed for %s; manual intervention required\n' "$SERVICE_NAME" >&2
-        elif [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
-          log "Running short rollback health probe (${HEALTH_ROLLBACK_TIMEOUT_SECONDS}s) at $HEALTH_URL"
-          if probe_health "$HEALTH_ROLLBACK_TIMEOUT_SECONDS"; then
-            log "Rollback health probe passed: previous .next bundle is serving healthy responses"
-          else
-            printf '[deploy] WARN: Rollback restart exited 0, but rollback health probe failed after %ss at %s (last HTTP %s, curl exit %s); previous service health is NOT confirmed\n' \
-              "$HEALTH_ROLLBACK_TIMEOUT_SECONDS" "$HEALTH_URL" "${HEALTH_CODE:-<no response>}" "${CURL_STATUS:-<none>}" >&2
-          fi
+  set +e # Best-effort recovery must reach migration diagnostics even on errors.
+  if [[ -n "$PREVIOUS_LINK" && "$(readlink_f "$APP_ROOT/$PREVIOUS_LINK")" != "$(readlink_f "$RELEASE_DIR")" ]]; then
+    log "Rolling back: $APP_ROOT/current -> $PREVIOUS_LINK"
+    if switch_link "$PREVIOUS_LINK"; then
+      local previous_dir
+      previous_dir="$(readlink_f "$APP_ROOT/current")"
+      if [[ -d "$previous_dir/.next" ]] && ! pnpm exec node "$ROOT_DIR/scripts/deploy-artifact.ts" check-symlinks \
+        --dir "$previous_dir/.next" --root-dir "$previous_dir"; then
+        printf '[deploy] WARN: Previous release symlink verification failed; rollback health NOT confirmed\n' >&2
+      elif ! restart_service; then
+        printf '[deploy] WARN: Rollback service restart failed; rollback health NOT confirmed\n' >&2
+      elif [[ "$SERVICE_MANAGER" != none && -n "$HEALTH_URL" ]]; then
+        if probe_health "$HEALTH_ROLLBACK_TIMEOUT_SECONDS"; then
+          log "Rollback health probe passed: previous release is serving again."
         else
-          log "Rollback restart exited 0 (rollback health probe skipped: SERVICE_MANAGER=$SERVICE_MANAGER, HEALTH_URL=${HEALTH_URL:-<empty>})"
+          printf '[deploy] WARN: Rollback health probe failed; previous service health is NOT confirmed (HTTP %s, curl exit %s)\n' \
+            "${HEALTH_CODE:-<none>}" "${CURL_STATUS:-<none>}" >&2
         fi
       else
-        printf '[deploy] ERROR: Restored .next bundle has broken/dangling symlinks because pnpm install updated node_modules for this release. Previous service health is NOT restored. Re-run CI deploy for previous SHA (%s) or manually run: git checkout %s && pnpm install --frozen-lockfile\n' \
-          "$prev_ref" "$prev_ref" >&2
+        log "Rollback health probe skipped; previous service health is NOT confirmed."
       fi
+      # Only delete our failed release after current has safely moved away.
+      RELEASE_ACTIVATED=false
+      rm -rf "$RELEASE_DIR"
+    else
+      printf '[deploy] WARN: Failed to restore current; rollback health NOT confirmed\n' >&2
     fi
+  else
+    printf '[deploy] WARN: No distinct previous release; recovery requires manual intervention\n' >&2
   fi
-
   if [[ "$MIGRATION_RAN" == true ]]; then
     if [[ -n "$SNAPSHOT_DIR" ]]; then
-      printf '[deploy] WARN: Database migrations (payload migrate) were NOT automatically rolled back. Manually assess database compatibility against pre-deploy snapshot: %s\n' "$SNAPSHOT_DIR" >&2
+      printf '[deploy] WARN: Database migrations (payload migrate) were NOT automatically rolled back. Assess compatibility against pre-deploy snapshot: %s\n' "$SNAPSHOT_DIR" >&2
     else
-      printf '[deploy] WARN: Database migrations (payload migrate) were NOT automatically rolled back. No pre-deploy snapshot was created; manually inspect the database before retrying.\n' >&2
+      printf '[deploy] WARN: Database migrations (payload migrate) were NOT automatically rolled back. No pre-deploy snapshot was created; manually inspect the database.\n' >&2
     fi
   fi
-
   die "$reason"
 }
 
 trap - ERR
 if ! restart_service; then
-  rollback_next_bundle "Initial service restart failed for $SERVICE_NAME ($SERVICE_MANAGER)"
+  rollback_release "Initial service restart failed for $SERVICE_NAME ($SERVICE_MANAGER)"
 fi
 trap 'printf "[deploy] Failed at line %d\n" "$LINENO" >&2' ERR
-
-HEALTH_CONFIRMED=false
-if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
-  log "Waiting for health check at $HEALTH_URL (requires HTTP 200 with top-level \"status\":\"ok\" JSON)"
-  # Probes fail by design while the app warms up, so silence the ERR trap for
-  # the retry loop; re-arm it afterwards.
+if [[ "$SERVICE_MANAGER" != none && -n "$HEALTH_URL" ]]; then
+  log "Waiting for health check at $HEALTH_URL"
   trap - ERR
   probe_health "$HEALTH_TIMEOUT_SECONDS" || true
   trap 'printf "[deploy] Failed at line %d\n" "$LINENO" >&2' ERR
   if [[ "$HEALTH_OK" != true ]]; then
-    rollback_next_bundle "Health check failed after ${HEALTH_TIMEOUT_SECONDS}s: $HEALTH_URL (last HTTP ${HEALTH_CODE:-<no response>}, curl exit ${CURL_STATUS:-<none>}, body: ${HEALTH_BODY:-<empty>})"
+    rollback_release "Health check failed after ${HEALTH_TIMEOUT_SECONDS}s (HTTP ${HEALTH_CODE:-<none>}, curl exit ${CURL_STATUS:-<none>})"
   fi
   HEALTH_CONFIRMED=true
   log "Health check passed."
 else
-  log "Health gate skipped (SERVICE_MANAGER=$SERVICE_MANAGER, HEALTH_URL=${HEALTH_URL:-<empty>})"
-  log "Prepare-only deploy: backup pruning and data/deployed-sha recording are skipped."
+  log "Health gate skipped: release pruning and deployed-sha recording are skipped."
 fi
 
 if [[ "$HEALTH_CONFIRMED" == true && "$SKIP_PRUNE" == false ]]; then
+  log "Pruning releases in $APP_ROOT/releases (keep $RELEASE_KEEP)"
+  PROTECTED_CURRENT="$(readlink_f "$APP_ROOT/current" || true)"
+  PROTECTED_PREVIOUS=""
+  if [[ -n "$PREVIOUS_LINK" ]]; then
+    PROTECTED_PREVIOUS="$(readlink_f "$APP_ROOT/$PREVIOUS_LINK" 2>/dev/null || true)"
+  fi
+  kept=0
+  # Newest first by mtime; names are SHAs or UTC timestamps so mtime order is
+  # the deploy order.
+  while IFS= read -r dir; do
+    [[ -d "$dir" ]] || continue
+    kept=$((kept + 1))
+    if [[ "$kept" -le "$RELEASE_KEEP" ]]; then
+      continue
+    fi
+    resolved="$(readlink_f "$dir")"
+    if [[ "$resolved" == "$PROTECTED_CURRENT" || "$resolved" == "$PROTECTED_PREVIOUS" ]]; then
+      continue
+    fi
+    log "Removing old release: $dir"
+    rm -rf "$dir"
+  done < <(ls -1dt "$APP_ROOT/releases"/*/ 2>/dev/null || true)
+
   log "Pruning pre-deploy backups in $BACKUP_ROOT (keep ${BACKUP_KEEP:-7})"
   # payload's CLI parser drops unknown flags, so the separator keeps --keep intact
   if ! pnpm archive:backup prune "$BACKUP_ROOT" -- --keep "${BACKUP_KEEP:-7}"; then
@@ -492,9 +585,9 @@ if [[ "$HEALTH_CONFIRMED" == true && "$SKIP_PRUNE" == false ]]; then
 fi
 
 if [[ "$HEALTH_CONFIRMED" == true && -n "$DEPLOYED_SHA" ]]; then
-  mkdir -p "$ROOT_DIR/data"
-  printf '%s\n' "$DEPLOYED_SHA" > "$ROOT_DIR/data/deployed-sha"
-  log "Recorded deployed SHA to data/deployed-sha: $DEPLOYED_SHA"
+  mkdir -p "$APP_ROOT/data"
+  printf '%s\n' "$DEPLOYED_SHA" > "$APP_ROOT/data/deployed-sha"
+  log "Recorded deployed SHA to $APP_ROOT/data/deployed-sha: $DEPLOYED_SHA"
 fi
 
-log "Deployment complete."
+log "Deployment complete. current -> $(readlink "$APP_ROOT/current")"

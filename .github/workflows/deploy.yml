@@ -33,6 +33,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Release script isolation tests
+        run: python3 -B -m unittest discover -s tests/ops -v
+
       - name: Lint
         run: pnpm lint
 
@@ -119,12 +122,17 @@ jobs:
           # Gate 1: read-only extraction emits ONLY the computed SITE_BASE_PATH
           # (never prints .env contents, domain/IP, or secrets).
           BASE_PATH_OUT="$(ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "set -eu; cd '$DEPLOY_PATH' && pnpm exec node -" <<'NODE_EOF'
+            "set -eu; cd '$DEPLOY_PATH/repo' && APP_ROOT='$DEPLOY_PATH' pnpm exec node -" <<'NODE_EOF'
           const fs = require('node:fs')
           const { parseEnv } = require('node:util')
+          const path = require('node:path')
           try {
-            const envFile = fs.existsSync('.env.production') ? '.env.production' : (fs.existsSync('.env') ? '.env' : '')
-            const parsed = envFile ? parseEnv(fs.readFileSync(envFile, 'utf8')) : {}
+            const root = process.env.APP_ROOT
+            const productionEnv = path.join(root, '.env.production')
+            const sharedEnv = path.join(root, '.env')
+            const envFile = process.env.ENV_FILE || (fs.existsSync(productionEnv) ? productionEnv : (fs.existsSync(sharedEnv) ? sharedEnv : ''))
+            if (!envFile) throw new Error('Missing shared env file')
+            const parsed = { ...parseEnv(fs.readFileSync(envFile, 'utf8')), ...process.env }
             let bp = parsed.BASE_PATH
             if (bp === undefined) {
               let pathname = new URL(parsed.SITE_URL || 'http://localhost:3000').pathname
@@ -209,7 +217,7 @@ jobs:
 
           cleanup_remote() {
             ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-              "rm -f '$REMOTE_TAR' '$REMOTE_MANIFEST' '$DEPLOY_PATH/scripts/.deploy-next.sh'; rm -rf '$DEPLOY_PATH/.next.staging'" 2>/dev/null || true
+              "rm -f '$REMOTE_TAR' '$REMOTE_MANIFEST' '$DEPLOY_PATH/repo/scripts/.deploy-next.sh'; rm -rf '$DEPLOY_PATH/releases/'.staging-${DEPLOY_SHA}.* '$DEPLOY_PATH/releases/'.staging-${DEPLOY_SHA}-*" 2>/dev/null || true
           }
           trap cleanup_remote EXIT
 
@@ -220,8 +228,8 @@ jobs:
           # deployment, passing the prebuilt artifact so the server skips `next build`.
           ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
             "set -eu; \
-              trap 'rm -f \"$DEPLOY_PATH/scripts/.deploy-next.sh\" \"$REMOTE_TAR\" \"$REMOTE_MANIFEST\"; rm -rf \"$DEPLOY_PATH/.next.staging\"' EXIT; \
-              cd '$DEPLOY_PATH' \
+              trap 'rm -f \"$DEPLOY_PATH/repo/scripts/.deploy-next.sh\" \"$REMOTE_TAR\" \"$REMOTE_MANIFEST\"; rm -rf \"$DEPLOY_PATH/releases/\".staging-${DEPLOY_SHA}.* \"$DEPLOY_PATH/releases/\".staging-${DEPLOY_SHA}-*' EXIT; \
+              cd '$DEPLOY_PATH/repo' \
               && git fetch origin \
               && git show '$DEPLOY_SHA:scripts/deploy.sh' > scripts/.deploy-next.sh \
               && chmod +x scripts/.deploy-next.sh \

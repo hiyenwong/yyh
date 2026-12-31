@@ -1,0 +1,43 @@
+# yyh.service — release-symlink deployment unit (HIY-68 step 2).
+#
+# Install:  cp deploy/yyh.service /etc/systemd/system/yyh.service
+#           systemctl daemon-reload && systemctl restart yyh
+#
+# The unit deliberately keeps all shared state OUTSIDE /srv/yyh/current:
+#   - WorkingDirectory points at the `current` symlink, which deploy.sh
+#     switches atomically between releases under /srv/yyh/releases/<sha>/.
+#   - EnvironmentFile loads /srv/yyh/.env (shared, survives every switch);
+#     .env.production overrides .env when both exist; bootstrap requires one.
+#     The selected file must use ABSOLUTE paths, e.g.
+#     DATABASE_URL=file:/srv/yyh/data/yyh.db and MEDIA_DIR=/srv/yyh/data/media,
+#     so the SQLite DB and media are shared across releases.
+#   - The DB, media, pre-deploy backups and the deployed-sha marker live in
+#     /srv/yyh/data/, which is never copied into a release.
+#
+# Verify after install:
+#   systemctl cat yyh
+#   systemctl show -p WorkingDirectory -p EnvironmentFiles yyh
+#   systemctl restart yyh && systemctl status yyh --no-pager
+[Unit]
+Description=yyh (Next.js + Payload), release-symlink deployment
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/srv/yyh/current
+EnvironmentFile=-/srv/yyh/.env
+EnvironmentFile=-/srv/yyh/.env.production
+# Read-only host check (2026-12-31): /usr/local/bin/pnpm resolves to
+# /root/.nvm/versions/node/v24.14.0/lib/node_modules/pnpm/bin/pnpm.cjs;
+# /usr/local/bin/node resolves to that nvm version's bin/node (not corepack).
+# Before removing/changing an nvm version, recheck both symlinks and systemd's
+# PATH resolution, then verify service startup in an authorized window.
+ExecStart=/usr/bin/env pnpm start --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -1,13 +1,12 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readlink, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, expect, it } from 'vitest'
 import {
   packArtifact,
   scanDirectoryForLeaks,
-  verifyArtifact,
 } from '../../scripts/lib/deploy-artifact'
 
 const REPO_ROOT = resolve(process.cwd())
@@ -37,6 +36,7 @@ async function prepareIsolatedAppDir(destDir: string): Promise<void> {
     'tsconfig.json',
     'tsconfig.build.json',
     'src',
+    'scripts',
   ]) {
     await cp(join(REPO_ROOT, rel), join(destDir, rel), { recursive: true })
   }
@@ -54,17 +54,21 @@ afterAll(async () => {
 })
 
 it(
-  'Scenario 6: boots CI-packed .next tarball in a different directory without running next build and serves /yyh routes with HTTP 200',
+  'Scenario 6: assembles CI artifact into an immutable release and boots via current with shared state outside it',
   async () => {
     const buildDir = await mkdtemp(join(tmpdir(), 'yyh-ci-build-'))
-    const runDir = await mkdtemp(join(tmpdir(), 'yyh-prod-run-'))
+    const appRoot = await mkdtemp(join(tmpdir(), 'yyh-prod-run-'))
+    const runDir = join(appRoot, 'repo')
     const scratchDir = await mkdtemp(join(tmpdir(), 'yyh-artifact-out-'))
-    tempDirs.push(buildDir, runDir, scratchDir)
+    tempDirs.push(buildDir, appRoot, scratchDir)
 
     await prepareIsolatedAppDir(buildDir)
     await prepareIsolatedAppDir(runDir)
 
-    const gitSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim()
+    execFileSync('git', ['init', '-q'], { cwd: runDir })
+    execFileSync('git', ['add', 'package.json'], { cwd: runDir })
+    execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', 'commit', '-qm', 'runtime fixture'], { cwd: runDir })
+    const gitSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: runDir, encoding: 'utf8' }).trim()
 
     // 1. Build in buildDir using CI-style frozen env (with dummy secrets & BASE_PATH=/yyh)
     const buildEnv = { ...process.env }
@@ -108,21 +112,6 @@ it(
     execFileSync('tar', ['-xzf', tarPath, '-C', scanDir])
     expect(await scanDirectoryForLeaks(scanDir)).toEqual([])
 
-    // 4. Verify & stage into a completely different directory (runDir) without running next build
-    const stagingDir = join(runDir, '.next.staging')
-    await verifyArtifact({
-      tarPath,
-      manifestPath,
-      expectedSha256: manifest.tarSha256,
-      expectedGitSha: gitSha,
-      expectedBasePath: '/yyh',
-      stagingDir,
-      rootDir: runDir,
-    })
-
-    // Swap into runDir/.next
-    execFileSync('mv', [stagingDir, join(runDir, '.next')])
-
     // 5. Run payload migrate + start `next start` in runDir with totally different runtime secrets & DB
     const port = await findFreePort()
     const runtimeEnv = { ...process.env }
@@ -131,8 +120,9 @@ it(
       NODE_ENV: 'production',
       APP_ENV: 'production',
       CONTENT_SOURCE: 'payload',
-      DATABASE_URL: 'file:./data/runtime.db',
-      MEDIA_DIR: './data/media',
+      DATABASE_URL: `file:${appRoot}/data/runtime.db`,
+      MEDIA_DIR: `${appRoot}/data/media`,
+      APP_ROOT: appRoot,
       SITE_URL: `http://127.0.0.1:${port}/yyh`,
       BASE_PATH: '/yyh',
       PAYLOAD_SECRET: 'runtime-only-payload-secret-9876543210abcd',
@@ -140,20 +130,22 @@ it(
       NEXT_TELEMETRY_DISABLED: '1',
     })
 
-    execFileSync(join(runDir, 'node_modules', '.bin', 'payload'), ['migrate'], {
-      cwd: runDir,
-      env: runtimeEnv,
-      stdio: 'pipe',
+    // Real deploy.sh installs in repo, verifies in a temporary release, migrates,
+    // publishes and switches current. --skip-restart lets this test own next start.
+    execFileSync('bash', [join(runDir, 'scripts', 'deploy.sh'),
+      '--artifact', tarPath, '--artifact-manifest', manifestPath,
+      '--artifact-sha256', manifest.tarSha256, '--skip-backup', '--skip-restart'], {
+      cwd: runDir, env: runtimeEnv, stdio: 'pipe',
     })
-
+    const current = join(appRoot, 'current')
+    expect(await readlink(current)).toBe(`releases/${gitSha}`)
+    expect(await readdir(current)).not.toContain('data')
+    expect(await readdir(runDir)).not.toContain('.next.staging')
+    expect(await readdir(runDir)).not.toContain('.next.prev')
     const child = spawn(
-      join(runDir, 'node_modules', '.bin', 'next'),
+      join(current, 'node_modules', '.bin', 'next'),
       ['start', '--hostname', '127.0.0.1', '--port', String(port)],
-      {
-        cwd: runDir,
-        env: runtimeEnv,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
+      { cwd: current, env: runtimeEnv, stdio: ['ignore', 'pipe', 'pipe'] },
     )
 
     let serverLogs = ''
