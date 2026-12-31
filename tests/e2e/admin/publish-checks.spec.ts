@@ -1,5 +1,6 @@
 import { expect, request, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // The publish dialog of a record edited in both languages: it must not publish what the editor has not seen,
 // and it must say so when the connection fails. The texts are asserted in both admin languages.
@@ -11,8 +12,7 @@ const lostWhilePublishing = /The connection was lost, so it is not certain wheth
 const lostWhileTakingDown = /The connection was lost, so it is not certain whether this was taken down\. Reload the page to check the status\.|网络中断，不能确定是否已下线。请刷新页面查看状态。/
 
 async function signIn(page: Page) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
 }
 const publishButton = (page: Page) => page.getByRole('button', { name: /^(Publish…|发布…)$/ })
 const open = async (page: Page, id: number) => {

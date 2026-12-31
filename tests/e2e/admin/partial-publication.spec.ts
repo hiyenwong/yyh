@@ -1,12 +1,13 @@
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 for (const ui of ['en', 'zh']) for (const outcome of ['partial', 'success', 'failure']) {
   test(`HIY-92 ${outcome} gives one aggregate notice in ${ui}`, async ({ cms, page, baseURL, request }) => {
     const id = await cms.create('quotes', { text: 'Public English', _status: 'published' }, '?locale=en')
     await cms.update(`/api/quotes/${id}?locale=zh`, { text: '公开中文', _status: 'published' })
     await cms.update(`/api/quotes/${id}?locale=en&draft=true`, { text: 'English draft' })
-    expect((await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })).ok()).toBeTruthy()
+    await signInPageWithMfaSession(page, 'editor', baseURL!)
     await page.context().addCookies([{ name: 'payload-lng', value: ui, url: baseURL! }])
     await page.goto(`/admin/collections/quotes/${id}?locale=zh`)
     await page.waitForLoadState('networkidle')

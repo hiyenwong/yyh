@@ -1,8 +1,9 @@
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 for (const ui of ['en', 'zh']) test(`HIY-77 empty quote validation in ${ui} on the live server`, async ({ cms, page, baseURL }) => {
-  expect((await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })).ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor', baseURL!)
   await page.context().addCookies([{ name: 'payload-lng', value: ui, url: baseURL! }])
   await page.goto('/admin/collections/quotes/create?locale=zh')
   await page.getByLabel(/Interface language|界面语言/).selectOption(ui)

@@ -1,6 +1,7 @@
 import { expect, test as base, type APIRequestContext, type APIResponse } from '@playwright/test'
 import sharp from 'sharp'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
+import { ensureMfaSessionToken, sessionStorageState } from './mfa-helpers'
 
 async function savedId(response: APIResponse): Promise<number> {
   const body = await response.text()
@@ -20,8 +21,13 @@ export const test = base.extend<{ cms: {
 } }>({
   cms: async ({ playwright, baseURL }, provide) => {
     if (!baseURL) throw new Error('Missing test server URL')
+    const token = await ensureMfaSessionToken(baseURL, 'editor')
     const headers = { Origin: baseURL }
-    const request = await playwright.request.newContext({ baseURL, extraHTTPHeaders: headers })
+    const request = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: headers,
+      storageState: sessionStorageState(baseURL, token),
+    })
     const create = async (collection: string, data: Record<string, unknown>, query = '') =>
       savedId(await request.post(`/api/${collection}${query}`, { headers, data }))
     const update = async (path: string, data: Record<string, unknown>) => {
@@ -29,10 +35,6 @@ export const test = base.extend<{ cms: {
       expect(response.ok(), await response.text()).toBeTruthy()
     }
     try {
-      const login = await request.post('/api/users/login', {
-        data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
-      })
-      expect(login.ok()).toBeTruthy()
       await provide({
         request, headers, create, update,
         async upload(name, alt) {

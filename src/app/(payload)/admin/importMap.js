@@ -45,6 +45,8 @@ import { MediaReferences as MediaReferences_9b767517b1b7a377a9d61f0e1f070d15 } f
 import { PublishMenu as PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505 } from '../../../components/admin/PublishMenu'
 import { RevertToPublished as RevertToPublished_63cb1cc18249b09dfec7971044c30024 } from '../../../components/admin/RevertToPublished'
 import { AssignedContent as AssignedContent_25de6e92c5466bf8fe033dc2091fae40 } from '../../../components/admin/AssignedContent'
+import { UserMfaPanel as UserMfaPanel_c46078965260c9e5c534bf65b0dd71b9 } from '../../../components/admin/mfa/UserMfaPanel'
+import { UserPasswordField as UserPasswordField_6bc806168c421c787924cbd936120a6c } from '../../../components/admin/mfa/UserPasswordField'
 import { RetrySaveButton as RetrySaveButton_16adeabe8a30adc77db02bedfdcdedfe } from '../../../components/admin/RetrySaveButton'
 import { HomeSection as HomeSection_5c066b59bcbcb7b4b53837c8a3842195 } from '../../../components/admin/HomeSection'
 import { HomeSelection as HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2 } from '../../../components/admin/HomeSelection'
@@ -53,7 +55,13 @@ import { ViewWebsite as ViewWebsite_699597766d4d8137964caafe87585841 } from '../
 import { AdminLanguage as AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b } from '../../../components/admin/AdminLanguage'
 import { NarrowBar as NarrowBar_63b4a34aa865056f85099f81f67073e7 } from '../../../components/admin/NarrowBar'
 import { SiteVersion as SiteVersion_2b0a60bca8eccdc6aa2103c4c482bf26 } from '../../../components/admin/SiteVersion'
+import { EmailSettingsLink as EmailSettingsLink_a216013fa0adf9c56d104599059f9f56 } from '../../../components/admin/EmailSettingsLink'
+import { EmailSettingsNavLink as EmailSettingsNavLink_e9e3edf7d669e5765da6f96d2c27a2d6 } from '../../../components/admin/EmailSettingsNavLink'
 import { AssignmentDashboard as AssignmentDashboard_00a94582102845a99cce4e6ee40ae657 } from '../../../components/admin/AssignmentDashboard'
+import { MfaLogin as MfaLogin_e318f0b1a5bb3fe24a455e9d21ff9280 } from '../../../components/admin/mfa/MfaLogin'
+import { MfaForgot as MfaForgot_76acd211bb71e21b39630354f231c72a } from '../../../components/admin/mfa/MfaForgot'
+import { MfaSetup as MfaSetup_c0cbed8eef94ab7bae487c742fa222d2 } from '../../../components/admin/mfa/MfaSetup'
+import { EmailSettingsView as EmailSettingsView_6aa121f84c75c5ae371f51d7068f3fbe } from '../../../components/admin/email/EmailSettingsView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -105,6 +113,8 @@ export const importMap = {
   "/components/admin/PublishMenu#PublishMenu": PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505,
   "/components/admin/RevertToPublished#RevertToPublished": RevertToPublished_63cb1cc18249b09dfec7971044c30024,
   "/components/admin/AssignedContent#AssignedContent": AssignedContent_25de6e92c5466bf8fe033dc2091fae40,
+  "/components/admin/mfa/UserMfaPanel#UserMfaPanel": UserMfaPanel_c46078965260c9e5c534bf65b0dd71b9,
+  "/components/admin/mfa/UserPasswordField#UserPasswordField": UserPasswordField_6bc806168c421c787924cbd936120a6c,
   "/components/admin/RetrySaveButton#RetrySaveButton": RetrySaveButton_16adeabe8a30adc77db02bedfdcdedfe,
   "/components/admin/HomeSection#HomeSection": HomeSection_5c066b59bcbcb7b4b53837c8a3842195,
   "/components/admin/HomeSelection#HomeSelection": HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2,
@@ -113,6 +123,12 @@ export const importMap = {
   "/components/admin/AdminLanguage#AdminLanguage": AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b,
   "/components/admin/NarrowBar#NarrowBar": NarrowBar_63b4a34aa865056f85099f81f67073e7,
   "/components/admin/SiteVersion#SiteVersion": SiteVersion_2b0a60bca8eccdc6aa2103c4c482bf26,
+  "/components/admin/EmailSettingsLink#EmailSettingsLink": EmailSettingsLink_a216013fa0adf9c56d104599059f9f56,
+  "/components/admin/EmailSettingsNavLink#EmailSettingsNavLink": EmailSettingsNavLink_e9e3edf7d669e5765da6f96d2c27a2d6,
   "/components/admin/AssignmentDashboard#AssignmentDashboard": AssignmentDashboard_00a94582102845a99cce4e6ee40ae657,
+  "/components/admin/mfa/MfaLogin#MfaLogin": MfaLogin_e318f0b1a5bb3fe24a455e9d21ff9280,
+  "/components/admin/mfa/MfaForgot#MfaForgot": MfaForgot_76acd211bb71e21b39630354f231c72a,
+  "/components/admin/mfa/MfaSetup#MfaSetup": MfaSetup_c0cbed8eef94ab7bae487c742fa222d2,
+  "/components/admin/email/EmailSettingsView#EmailSettingsView": EmailSettingsView_6aa121f84c75c5ae371f51d7068f3fbe,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

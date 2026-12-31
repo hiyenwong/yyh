@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // Admin feedback A01: works, taxonomy, exhibitions, articles, publications, life events, media.
 // The feedback did not mention quotes and users; they follow media, quotes first. Users are admin-only
@@ -12,12 +13,9 @@ const accounts = [
 ] as const
 
 // Signs in through the API (sharing the page's cookies) so the check does not depend on when the login form hydrates.
-async function signIn(page: Page, role: string, password: string, language: 'zh' | 'en', origin: string) {
-  const login = await page.request.post('/api/users/login', {
-    headers: { Origin: origin },
-    data: { email: `${role}@example.test`, password },
-  })
-  expect(login.ok()).toBeTruthy()
+async function signIn(page: Page, role: 'admin' | 'editor', _password: string, language: 'zh' | 'en', origin: string) {
+  void _password
+  await signInPageWithMfaSession(page, role, origin)
   await page.goto('/admin')
   const picker = page.getByRole('combobox', { name: /Interface language|界面语言/ })
   await picker.selectOption(language)

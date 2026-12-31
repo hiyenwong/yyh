@@ -1,10 +1,11 @@
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 test('HIY-82 editing the same quote page after publishing Chinese', async ({ cms, page }) => {
   const id = await cms.create('quotes', { text: '公开中文', _other_text: 'Public English', _status: 'published' }, '?locale=zh')
   await cms.update(`/api/quotes/${id}?locale=zh&draft=true`, { text: '中文草稿' })
-  expect((await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })).ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
   await page.goto(`/admin/collections/quotes/${id}?locale=zh`)
   await page.waitForLoadState('networkidle')
   await page.locator('#action-save-popup button').first().click()
@@ -23,7 +24,7 @@ for (const role of ['admin', 'editor']) test(`HIY-72 ${role} selects and saves a
   const id = await cms.create('articles', { title: `HIY72 article ${suffix}` }, '?locale=zh&draft=true')
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  expect((await page.request.post('/api/users/login', { data: { email: `${role}@example.test`, password: process.env[role === 'admin' ? 'E2E_ADMIN_PASSWORD' : 'E2E_EDITOR_PASSWORD'] } })).ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, role as 'admin' | 'editor')
   await page.goto(`/admin/collections/articles/${id}?locale=zh`)
   await page.waitForLoadState('networkidle')
   await page.locator('[contenteditable=true]').first().click()

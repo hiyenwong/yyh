@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 
 // "Publish only this language" followed by restoring the version it made: the other language must come out as it was
 // public, whatever the draft history looked like. Quotes and the home page, over HTTP like the edit page.
@@ -14,8 +15,7 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'single-language-versions@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'editor', assignedCollections: [...manageableKeys] } })
-  token = (await cms.login({ collection: 'users', data: account })).token ?? ''
+  token = (await createAndLoginMfaUser(cms, { ...account, role: 'editor', assignedCollections: [...manageableKeys] })).token
 })
 afterAll(async () => { await cms?.destroy() })
 

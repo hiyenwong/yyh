@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { join } from 'node:path'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // What the form of a biography event says about the image still linked to it, and whether the image can then be deleted.
 // With YYH_SCREENSHOTS set to a directory, each state is also photographed at 1280 and 320 pixels wide.
@@ -28,11 +29,7 @@ const text = {
 type Ui = keyof typeof text
 
 async function signIn(page: Page) {
-  await page.goto('/admin/login')
-  await page.getByLabel('Email').fill('editor@example.test')
-  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_EDITOR_PASSWORD ?? '')
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
-  await expect(page).toHaveURL(/\/admin\/?$/)
+  await signInPageWithMfaSession(page, 'editor')
 }
 
 async function useInterface(page: Page, ui: Ui) {

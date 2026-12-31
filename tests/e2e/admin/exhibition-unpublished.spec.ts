@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 test('HIY-69 distinguishes drafts, published content and substantive unpublished changes', async ({ cms, page }) => {
   const suffix = Date.now()
@@ -10,7 +11,7 @@ test('HIY-69 distinguishes drafts, published content and substantive unpublished
   await cms.update(`/api/exhibitions/${published}?locale=zh&publishSpecificLocale=zh`, { _status: 'published' })
   // A new version and updatedAt alone are not content changes.
   await cms.update(`/api/exhibitions/${published}?locale=zh&draft=true`, { title: `HIY69 published ${suffix}` })
-  expect((await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })).ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
   // Explicit columns isolate this check from another spec's saved column preferences.
   const columns = encodeURIComponent(JSON.stringify(['poster', 'title', '_other_title', 'exhibitionVenue', 'period', 'exhibitionStatus', 'publicationStatus']))
   const show = async (ui: string, width = 1440) => {

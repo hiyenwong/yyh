@@ -6,6 +6,7 @@ import sharp from 'sharp'
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { GET, PATCH } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
@@ -16,8 +17,7 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const data = { email: 'bulk@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...data, role: 'editor', assignedCollections: [...manageableKeys] } })
-  token = (await cms.login({ collection: 'users', data })).token!
+  token = (await createAndLoginMfaUser(cms, { ...data, role: 'editor', assignedCollections: [...manageableKeys] })).token
   const buffer = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#777' } }).png().toBuffer()
   image = (await cms.create({ collection: 'media', data: { alt: 'test' }, file: { data: buffer, mimetype: 'image/png', name: 'bulk.png', size: buffer.length } })).id
 })

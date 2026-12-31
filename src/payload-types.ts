@@ -1464,6 +1464,7 @@ export interface User {
       )[]
     | null;
   role: 'admin' | 'editor';
+  newPassword?: string | null;
   totpEnabled?: boolean | null;
   mfaEnrolledAt?: string | null;
   totpSecret?: string | null;
@@ -1990,6 +1991,7 @@ export interface AutosaveSandboxSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   assignedCollections?: T;
   role?: T;
+  newPassword?: T;
   totpEnabled?: T;
   mfaEnrolledAt?: T;
   totpSecret?: T;

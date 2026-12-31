@@ -1,15 +1,16 @@
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { createMfaApiContext, signInPageWithMfaSession } from './mfa-helpers'
 
 for (const ui of ['en', 'zh']) test(`HIY-79 explicit server lock uses ${ui} wording`, async ({ cms, page, playwright, baseURL }) => {
   const id = await cms.create('quotes', { text: 'Lock test' }, '?locale=zh&draft=true')
-  expect((await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })).ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor', baseURL!)
   await page.context().addCookies([{ name: 'payload-lng', value: ui, url: baseURL! }])
-  const holder = await playwright.request.newContext({ baseURL })
+  const holder = await createMfaApiContext(playwright, baseURL!, 'admin')
   try {
-    const login = await holder.post('/api/users/login', { data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })
-    expect(login.ok()).toBeTruthy()
-    const user = (await login.json()).user
+    const me = await holder.get('/api/users/me')
+    expect(me.ok()).toBeTruthy()
+    const user = (await me.json()).user
     const lock = await holder.post('/api/payload-locked-documents', { headers: cms.headers, data: { document: { relationTo: 'quotes', value: id }, user: { relationTo: 'users', value: user.id } } })
     expect(lock.status(), await lock.text()).toBe(201)
     const response = await page.request.patch(`/api/quotes/${id}?locale=zh&draft=true`, { headers: { ...cms.headers, 'Accept-Language': ui }, data: { text: 'Must not save' } })

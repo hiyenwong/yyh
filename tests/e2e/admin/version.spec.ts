@@ -1,18 +1,24 @@
 import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { nextMfaFactor } from './mfa-helpers'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 
 test('shows the running version on the dashboard and keeps it off the login page', async ({ page }) => {
+  const factor = await nextMfaFactor('editor')
   await page.goto('/admin/login')
-  await expect(page.getByRole('button', { name: 'Login', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible()
   await expect(page.getByText(`v${version}`)).toHaveCount(0)
 
   await page.getByRole('combobox', { name: 'Interface language' }).selectOption('zh')
-  await page.getByLabel('电子邮件').fill('editor@example.test')
-  await page.getByLabel('密码', { exact: true }).fill(process.env.E2E_EDITOR_PASSWORD ?? '')
-  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await page.locator('#mfa-email').fill(factor.email)
+  await page.locator('#mfa-password').fill(factor.password)
+  await page.getByRole('button', { name: '继续验证', exact: true }).click()
+  await expect(page.locator('#mfa-code')).toBeVisible()
+  if (factor.mode === 'recovery') await page.getByRole('tab').nth(1).click()
+  await page.locator('#mfa-code').fill(factor.code)
+  await page.getByRole('button', { name: '验证并进入后台', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/?$/)
 
   const release = page.getByText('网站版本')

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { GET, PATCH } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 
 // Payload replaces the file of an image before the collection's own checks run. A save that is refused
 // must therefore be refused first, or the old file is gone and the record points at nothing.
@@ -17,10 +18,9 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'upload-refusals@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'admin' } })
-  const login = await cms.login({ collection: 'users', data: account })
+  const login = await createAndLoginMfaUser(cms, { ...account, role: 'admin' })
   user = login.user
-  token = login.token ?? ''
+  token = login.token
 })
 afterAll(async () => { await cms?.destroy() })
 

@@ -1,13 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { roleUserId, signInPageWithMfaSession } from './mfa-helpers'
 import { previewScope, signPreview } from '../../../src/lib/content/preview'
 
 test('only the signed-in editor can open a signed draft preview', async ({ page, baseURL }) => {
   const headers = { Origin: String(baseURL) }
-  const login = await page.request.post('/api/users/login', {
-    data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
-  })
-  expect(login.ok()).toBeTruthy()
-  const { user } = await login.json()
+  await signInPageWithMfaSession(page, 'editor', String(baseURL))
+  const user = { id: roleUserId('editor') }
   const draft = await page.request.post('/api/artworks?draft=true&locale=en', {
     headers, data: { title: 'Private preview test', summary: 'English only summary' },
   })

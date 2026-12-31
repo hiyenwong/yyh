@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 
 type Identity = 'anonymous' | 'admin' | 'editor' | 'invalid session'
 
@@ -19,8 +20,7 @@ beforeAll(async () => {
   const password = randomUUID()
   for (const role of ['admin', 'editor'] as const) {
     const email = `${role}@example.test`
-    await cms.create({ collection: 'users', data: { email, password, role } })
-    tokens[role] = (await cms.login({ collection: 'users', data: { email, password } })).token ?? ''
+    tokens[role] = (await createAndLoginMfaUser(cms, { email, password, role })).token
   }
   tokens['invalid session'] = 'not.a.valid.token'
   const article = await cms.create({ collection: 'articles', draft: true, data: { title: 'Versioned', type: 'news' } })

@@ -1,11 +1,11 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 type Ui = 'en' | 'zh'
 
 async function openPublishWindow(page: Page, path: string, ui: Ui) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(`${path}?locale=zh`)
   await page.getByLabel(/界面语言|Interface language/).selectOption(ui)

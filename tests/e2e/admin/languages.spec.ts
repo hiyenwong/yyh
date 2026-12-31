@@ -1,12 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 async function signIn(page: Page) {
-  const login = await page.request.post('/api/users/login', {
-    data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
-  })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
 }
 
 const statusBar = (page: Page) => page.getByRole('group', { name: /Language status|语言状态/ })

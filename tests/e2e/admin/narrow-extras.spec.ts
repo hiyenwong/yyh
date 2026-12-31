@@ -1,12 +1,12 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // HIY-15 director review: menu items to press, and the header at 200% text size, on a 390px phone.
 type Ui = 'en' | 'zh'
 
 async function openQuote(page: Page, cms: { create: (c: string, d: Record<string, unknown>, q?: string) => Promise<number>; update: (p: string, d: Record<string, unknown>) => Promise<void> }, baseURL: string | undefined, ui: Ui) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor', String(baseURL))
   await page.context().addCookies([{ name: 'payload-lng', value: ui, url: String(baseURL) }])
   const id = await cms.create('quotes', { text: `Published ${ui}`, _status: 'published' }, '?locale=en')
   await cms.update(`/api/quotes/${id}?locale=en&draft=true`, { text: `A changed draft ${ui}` })

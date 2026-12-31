@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // HIY-15 D1–D4: the edit pages of the admin on a phone. Overlap is checked control by control, because
 // no sideways overflow does not mean nothing is covered.
@@ -9,8 +10,7 @@ type Ui = (typeof interfaces)[number]
 const BAR = '.doc-controls__controls-wrapper'
 
 async function signIn(page: Page, baseURL: string | undefined, ui: Ui, role: 'admin' | 'editor' = 'admin') {
-  const login = await page.request.post('/api/users/login', { data: { email: `${role}@example.test`, password: process.env[role === 'admin' ? 'E2E_ADMIN_PASSWORD' : 'E2E_EDITOR_PASSWORD'] } })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, role, String(baseURL))
   await page.context().addCookies([{ name: 'payload-lng', value: ui, url: String(baseURL) }])
 }
 

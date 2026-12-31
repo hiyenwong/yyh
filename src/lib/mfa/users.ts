@@ -1,4 +1,5 @@
 import type { Payload } from 'payload'
+import type { ManageableKey } from '../../access/collection-keys'
 import { buildOtpauthUri, generateTotpSecret, isStepAllowed, verifyTotpWindow } from './totp'
 import { decryptSecret, encryptSecret } from './crypto'
 import { generateRecoveryCodes, consumeRecoveryCode, hashRecoveryCode } from './recovery'
@@ -48,12 +49,16 @@ export async function findUserById(payload: Payload, id: number | string): Promi
 // Passwords are hashed by us (not by the disabled local strategy) in Payload's storage format.
 export async function createUserWithPassword(
   payload: Payload,
-  input: { email: string; password: string; role: 'admin' | 'editor' },
+  input: { email: string; password: string; role: 'admin' | 'editor'; assignedCollections?: ManageableKey[] },
 ): Promise<MfaUser> {
   const { hash, salt } = hashPassword(input.password, payload.config.auth.passwordHashIterations)
   const doc = (await payload.create({
     collection: 'users',
-    data: { email: input.email.trim().toLowerCase(), role: input.role },
+    data: {
+      email: input.email.trim().toLowerCase(),
+      role: input.role,
+      ...(input.assignedCollections !== undefined && { assignedCollections: input.assignedCollections }),
+    },
     overrideAccess: true,
   })) as MfaUser
   await payload.db.updateOne({

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { expect, request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { test } from './archive-fixtures'
+import { ensureMfaSessionToken } from './mfa-helpers'
 
 // Where the screenshots of the status bar go (set it to compare two builds).
 const shots = process.env.REVERT_SHOTS
@@ -111,8 +112,8 @@ test('going back is refused while another editor has the quote open, and the pag
   await openAsEditor(page, cms, `/admin/collections/quotes/${id}?locale=en`, 'en')
   // Editor A opens the quote, which takes the lock.
   const holder = await browser.newContext({ baseURL })
-  const login = await holder.request.post('/api/users/login', { headers: { Origin: baseURL ?? '' }, data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  const adminToken = await ensureMfaSessionToken(baseURL ?? 'http://127.0.0.1:3101', 'admin')
+  await holder.addCookies([{ name: 'payload-token', value: adminToken, url: baseURL ?? 'http://127.0.0.1:3101', httpOnly: true, sameSite: 'Lax' }])
   const holderPage = await holder.newPage()
   await holderPage.goto(`/admin/collections/quotes/${id}?locale=zh`)
   await expect(holderPage.locator('#action-revert-to-published')).toBeVisible()

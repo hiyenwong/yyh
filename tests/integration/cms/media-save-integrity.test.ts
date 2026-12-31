@@ -6,6 +6,7 @@ import sharp from 'sharp'
 import { sql, type SQLiteAdapter } from '@payloadcms/db-sqlite'
 import { GET, PATCH } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 
 // Payload replaces an image's file before its own field validation and document-lock check run, so a
 // refused save used to delete the old file and its derived sizes first. The media collection refuses
@@ -22,8 +23,7 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'hiy73@example.test', password: 'temporary-local-test-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'admin' } })
-  token = (await cms.login({ collection: 'users', data: account })).token!
+  token = (await createAndLoginMfaUser(cms, { ...account, role: 'admin' })).token
   otherID = (await cms.create({ collection: 'users', data: { email: 'other@example.test', password: account.password, role: 'admin' } })).id
 })
 afterAll(async () => { await cms?.destroy() })

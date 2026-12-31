@@ -10,6 +10,7 @@ import { entryLanguages, getArchive } from '../../../src/lib/content/archive'
 import type { LanguageStatus } from '../../../src/lib/content/languages'
 import { searchArchive } from '../../../src/lib/content/search'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 import { bilingual } from '../../unit/mode'
 
 let cms: Payload
@@ -23,8 +24,7 @@ beforeAll(async () => {
   const data = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#777' } }).png().toBuffer()
   image = (await cms.create({ collection: 'media', locale: 'en', data: { alt: 'Plate', credit: 'Studio', copyright: 'Studio' }, file: { data, mimetype: 'image/png', name: 'plate.png', size: data.length } })).id
   const account = { email: 'editorial@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'editor', assignedCollections: [...manageableKeys] } })
-  token = (await cms.login({ collection: 'users', data: account })).token ?? ''
+  token = (await createAndLoginMfaUser(cms, { ...account, role: 'editor', assignedCollections: [...manageableKeys] })).token
 })
 afterAll(async () => { await cms?.destroy() })
 
