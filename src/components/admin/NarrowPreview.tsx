@@ -18,16 +18,25 @@ export function NarrowPreview() {
 
   useEffect(() => {
     const media = window.matchMedia(PHONE_OR_TABLET)
+    // Preference writes are batched by Payload. A narrow-screen update can reach
+    // fetch only after the viewport has widened, before this page unmounts.
+    // Keep that page session transient until a fresh desktop page opens.
+    let wasNarrow = media.matches
+    const rememberNarrow = () => { wasNarrow ||= media.matches }
+    media.addEventListener('change', rememberNarrow)
     const original = window.fetch
     window.fetch = (input, init) => {
       const address = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
       const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
-      if (media.matches && method !== 'GET' && PREFERENCE.test(address)) {
+      if ((wasNarrow || media.matches) && method !== 'GET' && PREFERENCE.test(address)) {
         return Promise.resolve(new Response(JSON.stringify({ doc: {}, message: 'Not saved on a narrow screen.' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       }
       return original(input, init)
     }
-    return () => { window.fetch = original }
+    return () => {
+      media.removeEventListener('change', rememberNarrow)
+      window.fetch = original
+    }
   }, [])
 
   useEffect(() => {

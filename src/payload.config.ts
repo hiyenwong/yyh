@@ -16,6 +16,7 @@ import { Quotes } from './collections/Quotes'
 import { TranslationReviews } from './collections/TranslationReviews'
 import { Users } from './collections/Users'
 import { getEnv } from './lib/env'
+import { localizeLockError } from './lib/payload/lock-message'
 
 const env = getEnv()
 const secret = process.env.PAYLOAD_SECRET
@@ -36,6 +37,7 @@ if (env.APP_ENV === 'production' && siteUrl.protocol !== 'https:' && !isIpAddres
 
 export default buildConfig({
   secret,
+  hooks: { afterError: [localizeLockError] },
   serverURL: siteUrl.origin,
   cors: [siteUrl.origin],
   csrf: [siteUrl.origin],
@@ -43,6 +45,7 @@ export default buildConfig({
     user: Users.slug,
     components: {
       actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage', '/components/admin/NarrowBar#NarrowBar'],
+      beforeDashboard: ['/components/admin/AssignmentDashboard#AssignmentDashboard'],
       afterDashboard: ['/components/admin/SiteVersion#SiteVersion'],
       beforeLogin: ['/components/admin/AdminLanguage#AdminLanguage'],
     },

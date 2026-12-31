@@ -7,7 +7,12 @@ import { APIError, isolateObjectProperty, NotFound, ValidationError } from 'payl
 import { adminMessage } from '../i18n/admin'
 import { asLanguage, isBlank as isBlankText, otherLanguage, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
 import { normalizeSlug } from '../lib/content/slug'
+import {
+  adapterDatabasePath, evictSqliteClient, isDatabaseOrUnknownError, quoteIdent, releaseWriteLock,
+  sqliteBaseName, sqliteTableName, verifyOnDisk, withSerializedWrite, writeTargetKey, type DiskCheck,
+} from '../lib/payload/serialized-write'
 import { nestedRequest } from './publishing'
+import { mayReadDrafts } from '../access/drafts'
 
 // The edit page shows Chinese and English side by side. Payload's form holds one language, so the
 // form carries the Chinese text in the field itself and the English text in a copy of it that is
@@ -45,8 +50,11 @@ export function pairedNames(fields: Field[]): string[] {
 // What a hook knows of the record it belongs to: a collection with the ID, or a global.
 type Subject = { collection?: { slug: string } | null; global?: { slug: string } | null }
 
-function readLanguage(req: PayloadRequest, subject: Subject, id: unknown, language: Language, isAllLanguages = false): Promise<Doc> {
-  const options = { locale: isAllLanguages ? 'all' as const : language, fallbackLocale: false as const, draft: true, depth: 0, overrideAccess: true, req: nestedPairRequest(req, { isPairRead: true }) }
+async function readLanguage(req: PayloadRequest, subject: Subject, id: unknown, language: Language, isAllLanguages = false, respectReadAccess = false): Promise<Doc> {
+  // Internal save checks keep their trusted draft read. Only the virtual field
+  // displayed to a reader follows that reader's permission and publication state.
+  const privileged = !respectReadAccess || await mayReadDrafts(req, subject)
+  const options = { locale: isAllLanguages ? 'all' as const : language, fallbackLocale: false as const, draft: privileged, depth: 0, overrideAccess: privileged, req: nestedPairRequest(req, { isPairRead: true }) }
   const found = subject.collection
     ? req.payload.findByID({ ...options, collection: subject.collection.slug as CollectionSlug, id: id as number })
     : req.payload.findGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })
@@ -57,13 +65,13 @@ function readLanguage(req: PayloadRequest, subject: Subject, id: unknown, langua
   })
 }
 
-const loadOther = (name: string): FieldHook => async ({ collection, data, global, path, req }) => {
+const loadOther = (name: string): FieldHook => async ({ collection, data, global, path, req, overrideAccess }) => {
   const isCollection = Boolean(collection)
   if (!req.user || req.locale === 'all' || req.context.isPairRead || (isCollection && data?.id === undefined)) return null
   const language = otherLanguage(asLanguage(req.locale))
   const key = `${collection?.slug ?? global?.slug}:${data?.id ?? ''}:${language}`
   const cache = (req.context.pairCache ??= {}) as Record<string, Promise<Doc>>
-  cache[key] ??= readLanguage(req, { collection, global }, data?.id, language)
+  cache[key] ??= readLanguage(req, { collection, global }, data?.id, language, false, !overrideAccess)
   // A copy inside a group, such as the search engine title, reads the same place in the other language.
   return readPath(await cache[key], [...path.slice(0, -1), name].join('.')) ?? null
 }
@@ -325,8 +333,10 @@ export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook 
   return data
 }
 
-// A nested request has a context of its own, so what it sets does not leak into the save or read in progress.
-function nestedPairRequest(req: PayloadRequest, context: Record<string, unknown>): PayloadRequest {
+// A nested request has a context of its own and inherits isolated upload state (no file,
+// payloadUploadSizes, or query.uploadEdits) from nestedRequest so paired reads/writes never
+// re-run image edits or clear the outer req.file.
+export function nestedPairRequest(req: PayloadRequest, context: Record<string, unknown>): PayloadRequest {
   const nested = isolateObjectProperty(nestedRequest(req), ['context'])
   nested.context = context
   return nested
@@ -384,9 +394,18 @@ const savePairedText = (mode: PairMode): CollectionAfterChangeHook & GlobalAfter
         locale: language, draft: isDraft, depth: 0, fallbackLocale: false as const, req: nestedPairRequest(req, { isPairWrite: true }),
         data: { ...Object.entries(changed).reduce<Doc>((result, [path, value]) => writePath(result, path, value), {}), ...(isPublishing && { _status: 'published' }) } as never,
       }
-      written = (subject.collection
-        ? await req.payload.update({ ...options, collection: subject.collection.slug as CollectionSlug, id: doc.id })
-        : await req.payload.updateGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })) as unknown as Doc
+      // HIY-78: serialize the other-language write per record and read it back on an independent connection before reporting success.
+      const target = subject.collection
+        ? { collection: subject.collection.slug as CollectionSlug, id: doc.id as number }
+        : { global: subject.global?.slug as GlobalSlug }
+      const targetKey = writeTargetKey(target)
+      written = await withSerializedWrite(targetKey, async () => {
+        const result = (subject.collection
+          ? await req.payload.update({ ...options, collection: subject.collection.slug as CollectionSlug, id: doc.id })
+          : await req.payload.updateGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })) as unknown as Doc
+        await verifyPairedWrite(req, subject, doc.id, language, changed, isDraft, targetKey)
+        return result
+      }, req)
     }
     // The answer shows what is saved, so a text someone else changed is not put back by the form. It also
     // carries what the page needs for its next save: the time of the English write, which came last, and the
@@ -402,8 +421,77 @@ const savePairedText = (mode: PairMode): CollectionAfterChangeHook & GlobalAfter
     // Only one language went public, so the other language's draft text is still unpublished: the page says so at once.
     return req.context.pairIsSingleLanguage && mode === 'shared-status' && hasUnpublishedText(req, submitted, changed, savedAt, language) ? { ...stamped, [UNPUBLISHED_MARK]: true } : stamped
   } catch (error) {
+    const targetKey = subject.collection
+      ? writeTargetKey({ collection: subject.collection.slug as CollectionSlug, id: doc.id as number })
+      : writeTargetKey({ global: subject.global?.slug as GlobalSlug })
+    if (isDatabaseOrUnknownError(error)) {
+      await evictSqliteClient(req.payload, 'paired_write_failure', targetKey).catch(() => undefined)
+    }
+    releaseWriteLock(req)
     explainFailure(req, language, error, ('collection' in args ? args.collection?.fields : args.global?.fields) ?? [])
   }
+}
+
+function decodeDiskValue(raw: unknown, expected: unknown): unknown {
+  if (typeof raw === 'string' && expected && typeof expected === 'object') {
+    try {
+      return JSON.parse(raw) as unknown
+    } catch {
+      return raw
+    }
+  }
+  return raw ?? null
+}
+
+// HIY-78: the paired write reported success — read the saved text back on an independent read-only
+// SQLite connection before the answer relies on it. A mismatch means the write was lost somewhere
+// below; report it instead of returning a stale success.
+async function verifyPairedWrite(
+  req: PayloadRequest,
+  subject: Subject,
+  id: unknown,
+  language: Language,
+  changed: Doc,
+  isDraft: boolean,
+  targetKey: string,
+): Promise<void> {
+  const paths = Object.keys(changed)
+  if (!paths.length) return
+  const slug = (subject.collection?.slug ?? subject.global?.slug) as string
+  const base = sqliteTableName(req.payload.db, sqliteBaseName(slug))
+  const locales = `${base}_locales`
+  const versions = sqliteTableName(req.payload.db, `_${sqliteBaseName(slug)}_v`)
+  const versionsLocales = `${versions}_locales`
+  const checks: DiskCheck[] = [async (db) => {
+    const tableExists = async (name: string) => Boolean(await db.get(`SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = ?`, [name]))
+    const useVersions = isDraft && await tableExists(versions) && await tableExists(versionsLocales)
+    const targetTable = useVersions ? versionsLocales : locales
+    if (!await tableExists(targetTable)) return null
+    const columns = new Set((await db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(targetTable)})`)).map((c) => c.name))
+    const parentId = subject.collection ? String(Number(id)) : `(SELECT id FROM ${quoteIdent(base)} LIMIT 1)`
+    const versionParent = subject.collection ? `parent_id = ${parentId} AND ` : ''
+    const versionRow = useVersions
+      ? await db.get<{ id: number }>(`SELECT id FROM ${quoteIdent(versions)} WHERE ${versionParent}latest = 1 ORDER BY id DESC LIMIT 1`)
+      : undefined
+    if (useVersions && !versionRow) return `no latest version row on disk for ${slug}`
+    const failures: string[] = []
+    for (const path of paths) {
+      const colBase = sqliteBaseName(path.replaceAll('.', '_'))
+      const col = useVersions ? `version_${colBase}` : colBase
+      if (!columns.has(col)) continue
+      const row = useVersions
+        ? await db.get<{ value: unknown }>(`SELECT ${quoteIdent(col)} AS value FROM ${quoteIdent(versionsLocales)} WHERE _parent_id = ? AND _locale = ?`, [versionRow!.id, language])
+        : await db.get<{ value: unknown }>(`SELECT ${quoteIdent(col)} AS value FROM ${quoteIdent(locales)} WHERE _locale = ? AND _parent_id = ${parentId}`, [language])
+      const actual = decodeDiskValue(row?.value ?? null, changed[path])
+      if (!sameText(actual, changed[path])) failures.push(`${path} (${language}) did not match on disk`)
+    }
+    return failures.length ? failures.join('; ') : null
+  }]
+  await verifyOnDisk(`paired ${language} write of ${slug}${subject.collection ? `/${id}` : ''}`, checks, {
+    dbPath: adapterDatabasePath(req.payload.db),
+    logger: req.payload.logger,
+    target: targetKey,
+  })
 }
 
 // The answer carries the main-language text as saved, which the page sends back as the original of its next save.

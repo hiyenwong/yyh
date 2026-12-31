@@ -1,5 +1,7 @@
 import type { Field, GlobalConfig } from 'payload'
-import { isAuthenticated } from '../access/isAuthenticated'
+import { email as validateEmail, upload as validateUpload } from 'payload/shared'
+import { guardManagedOperations, manageAccess } from '../access/collections'
+import { protectLockedHomeItems } from './home-locks'
 import { homeWorkLabels, publishedEntries, publishedQuotes, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
 import { readPublished } from '../fields/publishing'
 import { adminLabel } from '../i18n/admin'
@@ -9,6 +11,7 @@ import { homePreviewLink } from '../lib/content/preview'
 import { checkPairedLanguage, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage } from '../fields/language-pair'
 import { publishOneLanguage } from '../lib/payload/publish-one-language'
 import { discardGlobalDraft } from '../lib/payload/discard-draft'
+import { releaseLockOnError, releaseLockOnValidationFailure } from '../lib/payload/serialized-write'
 
 type HomeSection = 'hero' | 'works' | 'exhibitions' | 'literature' | 'studio'
 
@@ -30,7 +33,7 @@ function works(group: HomeWorkGroup): Field {
   const name = homeWorkFields[group]
   return {
     name, label: homeWorkLabels[group], type: 'relationship', relationTo: 'artworks', hasMany: true,
-    filterOptions: worksInGroup(group), validate: validateHomeWorks(group), admin: listAdmin(name, 'artworks'),
+    filterOptions: worksInGroup(group), validate: releaseLockOnValidationFailure(validateHomeWorks(group)), admin: listAdmin(name, 'artworks'),
   }
 }
 
@@ -39,16 +42,23 @@ const oneLanguage = publishOneLanguage({ global: 'homePage' })
 export const HomePage: GlobalConfig = {
   slug: 'homePage',
   label: adminLabel('Home Page', '首页设置'),
-  access: { read: readPublished, readVersions: isAuthenticated, update: isAuthenticated },
+  access: { read: readPublished('homePage'), readVersions: manageAccess('homePage'), update: manageAccess('homePage') },
   versions: { drafts: { validate: true }, max: 50 },
   hooks: {
-    beforeOperation: [blockDirectRestore, rememberPair, oneLanguage.beforeOperation],
-    beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), keepHomePublished],
-    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status')],
+    beforeOperation: [guardManagedOperations('homePage'), blockDirectRestore, rememberPair, oneLanguage.beforeOperation],
+    beforeValidate: [releaseLockOnError(protectLockedHomeItems)],
+    beforeChange: [
+      releaseLockOnError(refusePairedPublication('shared-status')),
+      releaseLockOnError(checkPairedLanguage('shared-status')),
+      releaseLockOnError(keepHomePublished),
+    ],
+    // Globals have no afterError hook: guardManagedOperations rejects before acquiring the write lock,
+    // beforeValidate/beforeChange/field validators release immediately on error, and afterChange/watchdog backstop the rest.
+    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status'), oneLanguage.releaseLock],
   },
   endpoints: [restoreHomeAsDraft, discardGlobalDraft('homePage')],
   admin: {
-    components: { elements: { PublishButton: '/components/admin/PublishMenu#PublishMenu', UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/NarrowPreview#NarrowPreview'], Status: '/components/admin/RevertToPublished#RevertToPublished' } },
+    components: { elements: { PublishButton: '/components/admin/PublishMenu#PublishMenu', UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair', '/components/admin/NarrowPreview#NarrowPreview'], Status: '/components/admin/RevertToPublished#RevertToPublished' } },
     preview: (_, { locale, req }) => homePreviewLink(locale, req),
     livePreview: {
       url: ({ locale, req }) => homePreviewLink(locale.code, req),
@@ -69,8 +79,8 @@ export const HomePage: GlobalConfig = {
           section('hero'),
           {
             name: 'featuredArtwork', label: adminLabel('Featured Artwork', '首屏代表作'), type: 'relationship', relationTo: 'artworks',
-            filterOptions: publishedEntries, validate: validateFeaturedArtwork,
-            admin: { appearance: 'drawer', description: adminLabel(
+            filterOptions: publishedEntries, validate: releaseLockOnValidationFailure(validateFeaturedArtwork),
+            admin: { appearance: 'drawer', components: { afterInput: [{ path: '/components/admin/HomeSelection#HomeSelection', clientProps: { collection: 'artworks', limit: 1 } }] }, description: adminLabel(
               'One artwork. It may also appear in the works section. If none is selected, the first published artwork is shown.',
               '选 1 件，也可以同时出现在作品区。不选时，自动显示第一件已发布的作品。',
             ) },
@@ -93,6 +103,7 @@ export const HomePage: GlobalConfig = {
           ...homeWorkGroups.map(works),
           {
             name: 'featuredPortrait', label: adminLabel('Featured Portrait', '肖像'), type: 'upload', relationTo: 'media',
+            validate: releaseLockOnValidationFailure(validateUpload),
             admin: { description: adminLabel(
               'One image, shown next to the figure group. It is hidden when that group has no works.',
               '选 1 张，显示在人物组旁边。人物组没有作品时不显示。',
@@ -110,7 +121,7 @@ export const HomePage: GlobalConfig = {
           section('exhibitions'),
           {
             name: 'featuredExhibitions', label: adminLabel('Featured Exhibitions', '精选展览'), type: 'relationship', relationTo: 'exhibitions', hasMany: true,
-            filterOptions: publishedEntries, validate: validateHomeList('featuredExhibitions', 'exhibitions'),
+            filterOptions: publishedEntries, validate: releaseLockOnValidationFailure(validateHomeList('featuredExhibitions', 'exhibitions')),
             admin: listAdmin('featuredExhibitions', 'exhibitions'),
           },
         ],
@@ -125,7 +136,7 @@ export const HomePage: GlobalConfig = {
           section('literature'),
           {
             name: 'quotes', label: adminLabel('Quotes', '金句'), type: 'relationship', relationTo: 'quotes', hasMany: true,
-            filterOptions: publishedQuotes, validate: validateHomeList('quotes', 'quotes'), admin: listAdmin('quotes', 'quotes'),
+            filterOptions: publishedQuotes, validate: releaseLockOnValidationFailure(validateHomeList('quotes', 'quotes')), admin: listAdmin('quotes', 'quotes'),
           },
         ],
       },
@@ -135,10 +146,12 @@ export const HomePage: GlobalConfig = {
           section('studio'),
           {
             name: 'studioLogo', label: adminLabel('Studio Logo', '工作室标志'), type: 'upload', relationTo: 'media',
+            validate: releaseLockOnValidationFailure(validateUpload),
             admin: { description: adminLabel('The studio section is hidden without a logo.', '没有标志时，前台不显示工作室区。') },
           },
           {
             name: 'studioEmail', label: adminLabel('Studio Email', '工作室邮箱'), type: 'email',
+            validate: releaseLockOnValidationFailure(validateEmail),
             admin: { description: adminLabel('Also used for the contact link on the About page.', '也用于简介页的“联系工作室”链接。') },
           },
         ],

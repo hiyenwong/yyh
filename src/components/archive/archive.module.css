@@ -2,8 +2,8 @@
 .card { display: flex; flex-direction: column; background: var(--surface); color: var(--ink); text-decoration: none; border-radius: .55rem; overflow: hidden; min-width: 0; }
 .card:hover strong { text-decoration: underline; text-underline-offset: .22em; }
 .cardImage { aspect-ratio: 4 / 3; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; }
-.cardImage img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.artCard .cardImage { aspect-ratio: 1; padding: clamp(.75rem, 3.25vw, 3.25rem) clamp(.75rem, 3vw, 2.75rem) .7rem; }
+.cardImage img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center center; }
+.artCard .cardImage { box-sizing: border-box; width: 76%; aspect-ratio: 1; margin: 12% auto 0; padding: 0; background: #e5e5e5; }
 .artCard .cardText { text-align: center; padding-bottom: 1.5rem; }
 .cardText { padding: .65rem 1rem 1rem; font-size: clamp(.72rem, 1.1vw, 1rem); overflow-wrap: anywhere; }
 .cardText strong { font-weight: 540; }
@@ -29,8 +29,8 @@
 .viewerNav { justify-content: space-between; border-top: 0; }
 .viewerNav span { color: var(--muted); }
 .viewer { text-align: center; }
-.viewerImage { margin: 1.5rem auto 1rem; min-height: 35vh; display: grid; place-items: center; }
-.viewerImage img { max-width: 100%; max-height: 73svh; width: auto; height: auto; object-fit: contain; }
+.viewerImage { margin: 1.5rem auto 1rem; min-height: 35vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
+.viewerImage img { display: block; max-width: 100%; max-height: 73svh; width: auto; height: auto; margin: 0 auto; object-fit: contain; object-position: center center; }
 .viewer h1 { font-size: 1.2rem; font-weight: 500; margin-block: .8rem .15rem; }
 .viewer p { margin-block: .12rem; color: var(--muted); }
 .editorial { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items: start; gap: clamp(1rem, 5vw, 5rem); margin-top: .8rem; }
@@ -102,8 +102,7 @@
 .sortArrow { font-size: .7em; line-height: 1; }
 .catalogue .grid { gap: clamp(.55rem, 1vw, 1rem); }
 .catalogue .artCard { min-height: 0; border-radius: .93rem; }
-.catalogue .artCard .cardImage { aspect-ratio: 5 / 4; padding: 19% 20% 0; }
-.catalogue .artCard .cardText { padding: .65rem .35rem 1.05rem; font-size: clamp(.67rem, .83vw, .87rem); color: var(--muted); line-height: 1.25; }
+.catalogue .artCard .cardText { padding: .65rem .5rem 1.05rem; font-size: clamp(.67rem, .83vw, .87rem); color: var(--muted); line-height: 1.25; }
 .viewer[data-archive-page] { position: relative; min-height: 100svh; display: grid; grid-template-columns: 25% 75%; align-items: center; text-align: left; }
 .viewer[data-archive-page] .viewerImage { grid-column: 2; grid-row: 1; margin: 0; min-width: 0; padding: 4vh 3vw 4vh 0; }
 .viewer[data-archive-page] .viewerImage img { max-height: 67svh; }
@@ -205,9 +204,7 @@
   .historyRows [data-timeline-type="publication"] .grid,
   .historyRows [data-timeline-type="article"] .grid { grid-template-columns: 1fr; max-width: none; }
 }
-.catalogue .artCard { aspect-ratio: .94; }
 
-.catalogue { padding-bottom: 5.5rem; }
 .catalogue .pagination { position: fixed; bottom: 0; inset-inline: clamp(1rem, 3.125vw, 4rem); z-index: 4; min-height: clamp(3.2rem, 3.65vw, 4.375rem); background: var(--canvas); border-top: 1px solid var(--line); margin: 0; padding-block: .6rem; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .45rem .85rem; font: .75rem/1.2 Inter, Arial, "PingFang SC", sans-serif; color: #4f4f4f; }
 .catalogue .pagination::before { content: ''; position: absolute; inset: 0 calc(-1 * clamp(1rem, 3.125vw, 4rem)); background: var(--canvas); z-index: -1; }
 .paginationTotal { color: #4f4f4f; white-space: nowrap; order: 1; }
@@ -229,7 +226,6 @@
   .pageJumpGo { display: inline-grid; place-items: center; }
 }
 @media (max-width: 760px) {
-  .catalogue { padding-bottom: 7.5rem; }
   .catalogueFilter { padding: .6rem .7rem; margin-top: .35rem; }
   .catalogueFilter .filterChip, .yearsSelect { min-height: 2rem; }
   .catalogue .pagination { inset-inline: 0; min-height: auto; padding: .5rem clamp(.75rem, 3.125vw, 1.25rem); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .45rem .6rem; }
@@ -245,15 +241,18 @@
   .pageJumpGo { display: inline-grid; place-items: center; }
 }
 .viewerFacts :is(h1,p) { color: var(--ink); }
-.zoomImage { position: relative; width: 100%; }
-.zoomViewport { overflow: auto; display: grid; place-items: center; height: 75svh; }
+.zoomImage { position: relative; width: 100%; min-width: 0; max-width: 100%; }
+.zoomViewport { overflow: auto; display: flex; width: 100%; min-width: 0; height: 75svh; }
+.zoomStage { margin: auto; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; max-width: 100%; }
+.zoomStage[data-zoomed="true"] { max-width: none; }
+.zoomStage[data-zoomed="true"] img,
+.viewer[data-archive-page] .viewerImage .zoomStage[data-zoomed="true"] img { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; }
 .zoomControls { position: absolute; bottom: 0; right: 0; display: flex; align-items: center; gap: .5rem; background: var(--canvas); z-index: 2; }
 .zoomControls button { min-width: 44px; min-height: 44px; font: inherit; cursor: pointer; }
 
 .timelineGroup { position: relative; }
 .timelineGroup > .yearMore { display: block; text-align: right; margin-top: .35rem; }
 .historyRows [data-timeline-type=artwork] .grid { grid-template-columns: repeat(3,minmax(0,1fr)); max-width: 57vw; }
-.historyRows [data-timeline-type=artwork] .artCard .cardImage, .detailSection .artCard .cardImage { aspect-ratio: 5 / 4; padding: 12% 14% 0; }
 .historyRows [data-timeline-type=artwork] .cardText, .detailSection .artCard .cardText { font-size: clamp(.7rem,.83vw,.9rem); line-height: 1.25; padding: .6rem .5rem; }
 @media (min-width: 1050px) { .historyFilters { height: var(--site-header-height, auto); box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; } }
 @media (max-width:760px) { .historyRows [data-timeline-type=artwork] .grid { max-width: none; grid-template-columns: repeat(2,minmax(0,1fr)); } }
@@ -294,20 +293,20 @@
 .historyRows [data-timeline-type=artwork] { display: grid; grid-template-columns: minmax(0,1fr) max-content; align-items: end; gap: 1rem; }
 .historyRows [data-timeline-type=artwork] .grid { max-width: none; }
 .historyRows [data-timeline-type=artwork] > .yearMore { margin: 0; }
-/* Desktop MoDao artwork card baseline (<= 760px stays on PR #8 status quo; no narrow-screen baseline invented).
+/* Desktop MoDao artwork card baseline (DC-006: H+V centered across all widths).
  * At 1920px: 435x465 card, 260x260 image slot (59.7701% wide, 19.7701% = 86px top offset).
  * Note: the 260px image height cap is an inferred constraint because MoDao has no ultra-tall example. */
 .artCard { container-type: inline-size; }
 .artCard .cardImage { box-sizing: border-box; width: 59.7701%; aspect-ratio: 1; margin: 19.7701% auto 0; padding: 0; background: #e5e5e5; }
 .artCard .cardText { box-sizing: border-box; min-height: 27.3563cqw; padding: 4.6cqw .5rem; text-align: center; }
-/* Works catalogue desktop ruling (1920px): 4 fixed cols with 20px gap -> x=148/602/1058/1513, width=260;
+/* Works catalogue desktop ruling (DC-006 / HIY-115, 1920px): 4 fixed cols with 20px gap -> x=148/602/1058/1513, width=260;
  * row pitch 485px -> rows at y=339/824/1309/1794/2279 below the 0..235 masthead;
- * images keep aspect ratio, top-aligned and unclipped (max height 260 inferred);
+ * images keep aspect ratio, strictly centered horizontally and vertically, and unclipped inside 260x260;
  * text fixed at y=632 (33px = 7.5862cqw below the 260px slot), independent of image bottom. */
 .catalogue .grid { gap: clamp(.55rem, 1.041667vw, 1.25rem); }
 .catalogue .artCard { aspect-ratio: auto; }
 .catalogue .artCard .cardImage { width: 59.7701%; aspect-ratio: 1; margin: 19.7701% auto 0; padding: 0; background: #e5e5e5; }
-.catalogue .artCard .cardImage img { object-fit: contain; object-position: center top; }
+.catalogue .artCard .cardImage img { object-fit: contain; object-position: center center; }
 .catalogue .artCard .cardText { min-height: 27.3563cqw; padding: 7.5862cqw .5rem 3.5cqw; font-size: clamp(.67rem, .83vw, .87rem); color: var(--muted); line-height: 1.25; }
 .historyRows [data-timeline-type=artwork] .artCard .cardImage { width: 59.7701%; aspect-ratio: 1; margin: 19.7701% auto 0; padding: 0; background: #e5e5e5; }
 .historyRows [data-timeline-type=artwork] .cardText { min-height: 27.3563cqw; padding: 4.6cqw .5rem; font-size: clamp(.7rem, .83vw, .9rem); line-height: 1.25; }

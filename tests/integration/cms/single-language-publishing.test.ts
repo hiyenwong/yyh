@@ -1,3 +1,4 @@
+import { manageableKeys } from '../../../src/access/collection-keys'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
@@ -13,7 +14,7 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'single-language@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'editor' } })
+  await cms.create({ collection: 'users', data: { ...account, role: 'editor', assignedCollections: [...manageableKeys] } })
   token = (await cms.login({ collection: 'users', data: account })).token ?? ''
 })
 afterAll(async () => { await cms?.destroy() })

@@ -1,10 +1,15 @@
 import type { CollectionConfig } from 'payload'
 import { adminLabel } from '../i18n/admin'
-import { mediaReferences, protectReferences } from '../lib/content/references'
-import { isAuthenticated } from '../access/isAuthenticated'
+import { mediaReferencesEndpoint, protectMediaReferences } from '../lib/media/references'
+import { manageAnyAccess } from '../access/collections'
+import { isAdmin } from '../access/isAdmin'
+import { guardEditorMedia } from '../lib/media/editor-access'
 import { imageMimes, validateUpload } from '../lib/media/validate-upload'
 import { checkPairedLanguage, languagePairs, refusePairedPublication, refusePairedSaveBeforeUpload, rememberPair, savePairedLanguage } from '../fields/language-pair'
 import { refuseMediaSaveBeforeUpload } from '../lib/media/refuse-save-before-upload'
+import { handleMissingMediaFile } from '../lib/media/missing-file-handler'
+import { acquireMediaWriteLock } from '../lib/media/media-write-lock'
+import { captureMediaRollbackSnapshot, recordCreatedMediaId } from '../lib/media/media-rollback'
 
 export function mediaCollection(directory: string): CollectionConfig {
   return {
@@ -12,9 +17,9 @@ export function mediaCollection(directory: string): CollectionConfig {
     labels: { singular: adminLabel('Media', '媒体'), plural: adminLabel('Media', '媒体') },
     access: {
       read: () => true,
-      create: isAuthenticated,
-      update: isAuthenticated,
-      delete: isAuthenticated,
+      create: manageAnyAccess,
+      update: manageAnyAccess,
+      delete: isAdmin,
     },
     upload: {
       staticDir: directory,
@@ -26,18 +31,30 @@ export function mediaCollection(directory: string): CollectionConfig {
         { name: 'detail', width: 1920, withoutEnlargement: true },
       ],
       adminThumbnail: 'thumbnail',
+      handlers: [handleMissingMediaFile],
     },
-    admin: { defaultColumns: ['filename', 'alt', '_other_alt', 'credit', 'updatedAt'], components: { beforeList: ['/components/admin/ListLanguage#ListLanguage'], edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } } },
+    endpoints: [mediaReferencesEndpoint],
+    admin: { defaultColumns: ['filename', 'alt', '_other_alt', 'credit', 'updatedAt'], components: { beforeList: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/ListLanguage#ListLanguage'], edit: { beforeDocumentControls: ['/components/admin/MediaReferences#MediaReferences', '/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } } },
     hooks: {
-      beforeDelete: [protectReferences(mediaReferences)],
+      beforeDelete: [protectMediaReferences],
       beforeChange: [refusePairedPublication('immediate'), checkPairedLanguage('immediate')],
-      afterChange: [savePairedLanguage('immediate')],
-      beforeOperation: [rememberPair, async ({ args, operation }) => {
-        if ((operation === 'create' || operation === 'update' || operation === 'updateByID') && args.req.file) {
-          args.req.file = await validateUpload(args.req.file, args.req)
-        }
-        return args
-      }, refusePairedSaveBeforeUpload('immediate'), refuseMediaSaveBeforeUpload],
+      afterChange: [recordCreatedMediaId, savePairedLanguage('immediate')],
+      // `guardEditorMedia` MUST stay strictly first so unauthorized editors are rejected with 403
+      // before upload validation, per-id lock acquisition, or rollback snapshot reads.
+      beforeOperation: [
+        guardEditorMedia,
+        rememberPair,
+        async ({ args, operation }) => {
+          if ((operation === 'create' || operation === 'update' || operation === 'updateByID') && args.req.file) {
+            args.req.file = await validateUpload(args.req.file, args.req)
+          }
+          return args
+        },
+        acquireMediaWriteLock,
+        refusePairedSaveBeforeUpload('immediate'),
+        refuseMediaSaveBeforeUpload,
+        captureMediaRollbackSnapshot,
+      ],
     },
     fields: languagePairs([
       { name: 'alt', label: adminLabel('Alternative Text', '替代文字'), type: 'text', localized: true, required: true },

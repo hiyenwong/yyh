@@ -62,7 +62,7 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
   await page.getByRole('combobox', { name: 'Interface language' }).selectOption('zh')
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh')
   await expect(row(page, 'B1 Past Show')).toContainText('已结束')
-  await expect(page.locator('table thead th').filter({ hasText: '状态' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: '状态', exact: true })).toBeVisible()
   await expect(row(page, 'B1 Running Show')).toContainText('展出中')
   await expect(row(page, 'B1 Coming Show')).toContainText('即将展出')
   await expect(row(page, 'B1 Draft Show')).toContainText('展出中')

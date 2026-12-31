@@ -7,7 +7,8 @@
 #   - WorkingDirectory points at the `current` symlink, which deploy.sh
 #     switches atomically between releases under /srv/yyh/releases/<sha>/.
 #   - EnvironmentFile loads /srv/yyh/.env (shared, survives every switch);
-#     that file must use ABSOLUTE paths, e.g.
+#     .env.production overrides .env when both exist; bootstrap requires one.
+#     The selected file must use ABSOLUTE paths, e.g.
 #     DATABASE_URL=file:/srv/yyh/data/yyh.db and MEDIA_DIR=/srv/yyh/data/media,
 #     so the SQLite DB and media are shared across releases.
 #   - The DB, media, pre-deploy backups and the deployed-sha marker live in
@@ -26,7 +27,8 @@ Wants=network-online.target
 Type=simple
 User=root
 WorkingDirectory=/srv/yyh/current
-EnvironmentFile=/srv/yyh/.env
+EnvironmentFile=-/srv/yyh/.env
+EnvironmentFile=-/srv/yyh/.env.production
 # Read-only host check (2026-12-31): /usr/local/bin/pnpm resolves to
 # /root/.nvm/versions/node/v24.14.0/lib/node_modules/pnpm/bin/pnpm.cjs;
 # /usr/local/bin/node resolves to that nvm version's bin/node (not corepack).

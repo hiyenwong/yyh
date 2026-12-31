@@ -18,6 +18,11 @@ class ReleaseScriptsTest(unittest.TestCase):
         self.target.mkdir()
         (self.target / 'scripts').mkdir()
         (self.target / 'scripts/deploy.sh').write_text('# legacy\n')
+        (self.target / '.next').mkdir()
+        (self.target / '.next/BUILD_ID').write_text('running-build')
+        for stale in ('.next.staging', '.next.prev'):
+            (self.target / stale).mkdir()
+            (self.target / stale / 'stale').write_text('excluded')
         (self.target / 'data').mkdir()
         (self.target / 'data/state').write_text('shared')
         self.bin = self.base / 'bin'
@@ -46,6 +51,11 @@ class ReleaseScriptsTest(unittest.TestCase):
         manifest = self.target / 'bootstrap-backup/manifest'
         self.assertIn('UNIT_INSTALLED=false', manifest.read_text())
         self.assertFalse((self.target / 'bootstrap-backup/yyh.service.orig').exists())
+        self.assertEqual((self.target / 'current/.next/BUILD_ID').read_text(), 'running-build')
+        for excluded in ('.next', '.next.staging', '.next.prev'):
+            self.assertFalse((self.target / 'repo' / excluded).exists())
+        for excluded in ('.next.staging', '.next.prev'):
+            self.assertFalse((self.target / 'current' / excluded).exists())
         return manifest
 
     def assert_isolated(self):

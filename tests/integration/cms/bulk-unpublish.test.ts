@@ -1,3 +1,4 @@
+import { manageableKeys } from '../../../src/access/collection-keys'
 import { afterAll, beforeAll, afterEach, expect, it, vi } from 'vitest'
 import type { Payload, Where } from 'payload'
 import { APIError, Forbidden, ValidationError } from 'payload'
@@ -15,7 +16,7 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const data = { email: 'bulk@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...data, role: 'editor' } })
+  await cms.create({ collection: 'users', data: { ...data, role: 'editor', assignedCollections: [...manageableKeys] } })
   token = (await cms.login({ collection: 'users', data })).token!
   const buffer = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#777' } }).png().toBuffer()
   image = (await cms.create({ collection: 'media', data: { alt: 'test' }, file: { data: buffer, mimetype: 'image/png', name: 'bulk.png', size: buffer.length } })).id
@@ -110,7 +111,7 @@ it.each(['en', 'zh', 'both'] as const)('takes down quotes with %s text without f
 it('leaves another editor lock, record and versions intact while continuing other targets', async () => {
   const blocked = await quote()
   const good = await quote()
-  const other = await cms.create({ collection: 'users', data: { email: 'bulk-lock@example.test', password: 'long-enough-password', role: 'editor' } })
+  const other = await cms.create({ collection: 'users', data: { email: 'bulk-lock@example.test', password: 'long-enough-password', role: 'editor', assignedCollections: [...manageableKeys] } })
   const lock = await cms.create({ collection: 'payload-locked-documents', data: { document: { relationTo: 'quotes', value: blocked }, user: { relationTo: 'users', value: other.id } } })
   const versions = () => cms.db.findVersions({ collection: 'quotes', locale: 'all', pagination: false, limit: 0, where: { parent: { equals: blocked } } })
   const before = { doc: await latest(blocked), versions: await versions() }

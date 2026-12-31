@@ -33,7 +33,7 @@
 }
 .heroArt:hover strong, .workTile:hover strong, .exhibitionTile:hover strong, .excerpt:hover cite,
 .label:hover, .literatureLabel:hover, .studio a:hover { text-decoration: underline; }
-.heroArt img { display: block; width: 100%; max-width: 21vw; height: auto; max-height: 27vw; object-fit: contain; }
+.heroArt img { display: block; width: 100%; max-width: 21vw; height: auto; max-height: 27vw; margin-inline: auto; object-fit: contain; object-position: center center; }
 .intro { grid-area: 1 / 3; min-height: 24vw; padding: 3vw .95vw 1.5vw; font: clamp(.9rem, 1.03vw, 1.3rem)/1.35 var(--home-serif); }
 .intro h1 { font-size: inherit; font-weight: 500; margin: 0 0 .9em; }
 .intro small { font-size: .87em; }
@@ -78,13 +78,13 @@
 }
 .workTile { min-height: var(--home-tile); display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 2.9vw 3.1vw 1.05vw; }
 .workArt, .exhibitionArt { display: grid; place-items: center; min-width: 0; }
-.workArt img { display: block; width: 100%; height: auto; max-height: 14.1vw; object-fit: contain; }
+.workArt img { display: block; width: 100%; height: auto; max-height: 14.1vw; object-fit: contain; object-position: center center; }
 .workTile .caption { margin-top: .9vw; }
 @media (min-width: 761px) {
-  /* Desktop MoDao home artwork frame (<= 760px keeps PR #8 layout; no narrow-screen baseline invented). */
+  /* Desktop MoDao home artwork frame (DC-006: H+V centered across all widths). */
   .workTile { container-type: inline-size; display: block; min-height: 0; padding: 0; }
   .workArt { box-sizing: border-box; width: 59.7701%; aspect-ratio: 1; margin: 19.7701% auto 0; background: #e5e5e5; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; min-width: 0; }
-  .workArt img { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+  .workArt img { width: 100%; height: 100%; max-height: none; object-fit: contain; object-position: center center; }
   .workTile .caption { box-sizing: border-box; min-height: 27.3563cqw; margin: 0; padding: 4.6cqw .5rem; align-content: start; }
 }
 .label, .literatureLabel {
@@ -167,8 +167,10 @@
   .mosaic > *, .mosaic .group > *, .exhibitions > *, .literature > * { grid-area: auto !important; }
   .home [data-repeat="true"] { display: none; }
   .mosaic .label, .exhibitions .label, .literatureLabel { grid-column: 1 / -1 !important; min-height: 3.8rem; justify-items: start; }
-  .workTile { padding: 1rem .85rem .6rem; }
-  .workArt img { max-height: 30vw; }
+  .workTile { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+  .workArt { box-sizing: border-box; width: 76%; aspect-ratio: 1; margin: 12% auto 0; background: #e5e5e5; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; min-width: 0; }
+  .workArt img { width: 100%; height: 100%; max-height: none; object-fit: contain; object-position: center center; }
+  .workTile .caption { margin: 0; padding: .65rem .5rem 1rem; }
   .mosaicQuote, .literatureQuote { padding: 1rem; }
   .exhibitions, .literature { margin-top: 1.5rem; }
   .exhibitionTile { padding: .8rem; gap: .5rem; }

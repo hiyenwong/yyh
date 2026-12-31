@@ -23,6 +23,34 @@ pnpm test:int
 pnpm test:e2e:admin
 ```
 
+## Editor assignments (HIY-48)
+
+Admins assign an editor's **Content this editor manages** in the user form:
+artworks, exhibitions, articles, publications, biography events, quotes, Home Page,
+and About Page. Admins always retain full access. Home Page and About Page are
+administrator-only until explicitly assigned; Site Settings and users cannot be
+delegated.
+
+The `20261229_164029_editor_content_assignments` migration creates only the
+`users_assigned_collections` child table. Existing user rows, passwords, roles and
+content are not rewritten, and no editor receives assignments automatically.
+After migrating, existing editors can sign in and view published content, but an
+admin must check each editor's assignments before that editor can write. Changes
+take effect on the next request; the assignment field is not saved into JWTs.
+
+An editor assigned any content or page can upload new images and edit image text.
+Replacing files, cropping, focal changes and deleting images remain admin-only.
+Artwork editors can create/edit taxonomy terms; only admins delete terms. Quotes
+are assigned independently. Denied writes, versions and restores return 403
+before resource lookup. Revoked preview links use the existing public 404 page.
+
+Apply the normal backup-before-migrate deployment process below. The migration's
+down step drops only the assignment child table, so export/backup assignments
+before rollback. Do not deploy or merge HIY-48 until director review, QA and the
+PR #5/#17 live-verification gates are closed.
+
+Local preflight and reproduction details: [HIY-48 validation](docs/hiy-48-preflight.md).
+
 ## Backup and restore
 
 Pause editorial writes while taking a backup so the database and media reflect

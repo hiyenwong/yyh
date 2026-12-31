@@ -112,13 +112,19 @@ log "  $TARGET/data, $TARGET/.env  (untouched, shared)"
 # --- 0. Pre-flight: the shared .env must use absolute paths once the app runs
 # from /srv/yyh/current, otherwise ./data/yyh.db would resolve inside the
 # release symlink (acceptance criterion #1).
-if [[ "$INSTALL_UNIT" == true && -f "$TARGET/.env" && "$DRY_RUN" == false ]]; then
-  if ! grep -qE '^DATABASE_URL=file:/' "$TARGET/.env"; then
-    die "$TARGET/.env must set an absolute SQLite path (DATABASE_URL=file:/srv/yyh/data/yyh.db) before the unit switch; edit it and rerun"
+if [[ "$INSTALL_UNIT" == true && "$DRY_RUN" == false ]]; then
+  if [[ -n "${ENV_FILE:-}" ]]; then
+    SHARED_ENV="$ENV_FILE"
+  elif [[ -f "$TARGET/.env.production" ]]; then
+    SHARED_ENV="$TARGET/.env.production"
+  else
+    SHARED_ENV="$TARGET/.env"
   fi
-  if ! grep -qE '^MEDIA_DIR=/' "$TARGET/.env"; then
-    die "$TARGET/.env must set an absolute media dir (MEDIA_DIR=/srv/yyh/data/media) before the unit switch; edit it and rerun"
-  fi
+  [[ -f "$SHARED_ENV" ]] || die "Shared env file not found: $SHARED_ENV"
+  grep -qE '^DATABASE_URL=file:/' "$SHARED_ENV" \
+    || die "$SHARED_ENV must set an absolute DATABASE_URL before the unit switch"
+  grep -qE '^MEDIA_DIR=/' "$SHARED_ENV" \
+    || die "$SHARED_ENV must set an absolute MEDIA_DIR before the unit switch"
 fi
 
 # --- 1. Snapshot marker: keep what rollback.sh needs to restore.
@@ -142,6 +148,8 @@ fi
 # transfer only; separate releases/repo do not automatically share inodes.
 run mkdir -p "$TARGET/releases"
 run rsync -aH --delete \
+  --exclude '.next.staging' \
+  --exclude '.next.prev' \
   --exclude '.git' \
   --exclude 'data' \
   --exclude '.env' \
@@ -155,6 +163,9 @@ run rsync -aH --delete \
 # --- 3. Move the git checkout into <target>/repo.
 run mkdir -p "$TARGET/repo"
 run rsync -aH \
+  --exclude '.next' \
+  --exclude '.next.staging' \
+  --exclude '.next.prev' \
   --exclude '.git' \
   --exclude 'data' \
   --exclude '.env' \
@@ -201,10 +212,8 @@ else
   if [[ "$GNU_MV" == true ]]; then
     mv -T "$TARGET/.current.tmp" "$TARGET/current"
   else
-    # Non-GNU mv (macOS rehearsal host): rename-over a symlink is a single
-    # unlink+rename there, so the two-step fallback is equivalent.
-    rm -f "$TARGET/current"
-    mv "$TARGET/.current.tmp" "$TARGET/current"
+    # Single rename(2) on local rehearsal hosts without GNU mv.
+    python3 -c 'import os,sys; os.replace(sys.argv[1], sys.argv[2])' "$TARGET/.current.tmp" "$TARGET/current"
   fi
 fi
 

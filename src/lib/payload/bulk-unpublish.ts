@@ -1,9 +1,14 @@
 import { isDeepStrictEqual } from 'node:util'
 import { getTranslation } from '@payloadcms/translations'
 import { APIError, enforceMaxVersions, executeAccess, Forbidden, headersWithCors, parseParams } from 'payload'
+import { assertCanManage } from '../../access/collections'
 import type { CollectionSlug, Endpoint, RawParams, Where } from 'payload'
 import { nestedRequest } from '../../fields/publishing'
 import { refuseWhenLockedByAnother } from './discard-draft'
+import {
+  adapterDatabasePath, evictSqliteClient, isDatabaseOrUnknownError, quoteIdent, sqliteBaseName,
+  verifyOnDisk, withSerializedWrite, writeTargetKey, type DiskCheck,
+} from './serialized-write'
 
 type Doc = Record<string, unknown>
 // Only the first clause is inserted by Payload's UnpublishMany control. All user clauses,
@@ -17,6 +22,36 @@ export function listWhere(where: Where): Where {
 }
 const published = (doc: Doc | null) => doc?._status === 'published'
   || (typeof doc?._status === 'object' && doc._status !== null && Object.values(doc._status).includes('published'))
+
+// HIY-78: read the public status back on an independent connection; a locale still published means
+// the take-down did not fully land. `_status` lives in the locales table only for localizeStatus
+// collections, so that table is checked only when it carries the column.
+function notPublishedOnDisk(slug: CollectionSlug, id: number): DiskCheck {
+  const name = sqliteBaseName(slug)
+  const base = quoteIdent(name)
+  const locales = quoteIdent(`${name}_locales`)
+  return async (db) => {
+    const baseColumns = await db.all<{ name: string }>(`PRAGMA table_info(${base})`)
+    const main = baseColumns.some(({ name: column }) => column === '_status')
+      ? await db.all<{ value: unknown }>(`SELECT _status AS value FROM ${base} WHERE id = ?`, [id])
+      : []
+    const localeColumns = await db.all<{ name: string }>(`PRAGMA table_info(${locales})`)
+    const locale = localeColumns.some(({ name }) => name === '_status')
+      ? await db.all<{ value: unknown }>(`SELECT _status AS value FROM ${locales} WHERE _parent_id = ?`, [id])
+      : []
+    const values = [...main, ...locale].flatMap(({ value }) => {
+      if (typeof value === 'string' && value.startsWith('{')) {
+        try {
+          return Object.values(JSON.parse(value) as Record<string, unknown>)
+        } catch {
+          return [value]
+        }
+      }
+      return [value]
+    })
+    return values.includes('published') ? `public status of ${slug}/${id} is still "published" on disk` : null
+  }
+}
 // Compare content independently of publication state and version bookkeeping.
 const content = (doc: Doc) => Object.fromEntries(Object.entries(doc).filter(([key]) =>
   !['id', 'createdAt', 'updatedAt', '_status', 'publishedOnce'].includes(key)))
@@ -35,7 +70,7 @@ export function bulkUnpublish(slug: CollectionSlug): Endpoint {
         if (!fallback) throw new APIError('Default collection update endpoint missing.', 500)
         return fallback.handler(req)
       }
-      if (!req.user) throw new Forbidden(req.t)
+      assertCanManage(req, slug)
       const { payload } = req
       // Resolve the entire confirmed selection once, with the same draft/locale semantics
       // as the list. Neither the current page nor the native update limit caps the IDs.
@@ -46,7 +81,11 @@ export function bulkUnpublish(slug: CollectionSlug): Endpoint {
       })
       const docs: Doc[] = []
       const errors: { id: number | string; message: string; isPublic: boolean }[] = []
+      // HIY-78: one record at a time, so the live read, the safety copy and the take-down cannot
+      // interleave with another write flow on the same record; the outcome is verified on disk.
       for (const target of targets.docs) {
+        const targetKey = writeTargetKey({ collection: slug, id: target.id })
+        await withSerializedWrite(targetKey, async () => {
         const id = target.id
         const request = () => nestedRequest(req)
         const live = () => payload.db.findOne({ collection: slug, locale: 'all', req: request(), where: { id: { equals: id } } }) as Promise<Doc | null>
@@ -69,7 +108,7 @@ export function bulkUnpublish(slug: CollectionSlug): Endpoint {
         let failure: unknown
         let updated: Doc | undefined
         try {
-          if (!published(await live())) continue
+          if (!published(await live())) return
           await refuseWhenLockedByAnother(req, slug, Number(id))
           const access = await executeAccess({ req: request(), id, data: { _status: 'draft' } }, config.access.update)
           if (typeof access === 'object') {
@@ -100,15 +139,24 @@ export function bulkUnpublish(slug: CollectionSlug): Endpoint {
         }
         if (!failure && updated) {
           try {
+            await verifyOnDisk(`bulk unpublish ${slug}/${id}`, [notPublishedOnDisk(slug, Number(id))], {
+              dbPath: adapterDatabasePath(payload.db),
+              logger: payload.logger,
+              target: targetKey,
+            })
             const max = typeof config.versions === 'object' ? config.versions.maxPerDoc ?? 100 : 100
             if (max > 0) await enforceMaxVersions({ id, collection: config, max, payload, req: request() })
           } catch (err) { failure = err }
         }
         if (failure) {
+          if (isDatabaseOrUnknownError(failure)) {
+            await evictSqliteClient(payload, 'bulk_unpublish_failure', targetKey).catch(() => undefined)
+          }
           payload.logger.error({ err: failure, collection: slug, id, msg: 'Could not bulk unpublish document.' })
           const publicError = failure instanceof APIError && failure.isPublic === true ? failure : null
           errors.push({ id, message: publicError ? publicError.message : 'Something went wrong.', isPublic: publicError !== null })
         } else if (updated) docs.push(updated)
+        }, req)
       }
       const total = docs.length + errors.length
       const label = getTranslation(config.labels[(errors.length ? total : docs.length) === 1 ? 'singular' : 'plural'], req.i18n)

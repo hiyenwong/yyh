@@ -12,14 +12,14 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default function NotFound() {
   if (publicLocales.includes('zh')) {
     return (
-      <section>
+      <section data-archive-page="not-found">
         <h1>Page not found / 页面未找到</h1>
         <p><Link href="/en">Home</Link> · <Link href="/zh">首页</Link></p>
       </section>
     )
   }
   return (
-    <section>
+    <section data-archive-page="not-found">
       <h1>Page not found</h1>
       <p><Link href="/en">Home</Link></p>
     </section>

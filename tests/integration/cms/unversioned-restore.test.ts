@@ -55,12 +55,12 @@ describe('restoring a version of something that has no versions', () => {
   const unversioned = ['users', 'media', 'taxonomyTerms', 'translationReviews', 'payload-preferences']
 
   it.each(unversioned.flatMap((slug) => identities.map((who) => [slug, who] as const)))(
-    'answers 404 for %s as %s and changes nothing',
+    'refuses restore for %s as %s before looking up versions and changes nothing',
     async (slug, who) => {
       const before = await snapshot()
       for (const id of [4, articleVersionId, 'abc']) {
         const response = await restore(who, `${slug}/versions/${id}`)
-        expect(response.status).toBe(404)
+        expect(response.status).toBe(who === 'admin' ? 404 : 403)
       }
       expect(await snapshot()).toBe(before)
     },
@@ -68,13 +68,13 @@ describe('restoring a version of something that has no versions', () => {
 
   it('does not let a version id of another collection reach the users', async () => {
     const before = await snapshot()
-    for (const who of identities) expect((await restore(who, `users/versions/${articleVersionId}`)).status).toBe(404)
+    for (const who of identities) expect((await restore(who, `users/versions/${articleVersionId}`)).status).toBe(who === 'admin' ? 404 : 403)
     expect(await snapshot()).toBe(before)
   })
 
-  it.each(identities)('answers 404 for globals without versions as %s', async (who) => {
+  it.each(identities)('refuses restore of globals without versions as %s', async (who) => {
     for (const global of ['aboutPage', 'siteSettings']) {
-      expect((await restore(who, `globals/${global}/versions/1`)).status).toBe(404)
+      expect((await restore(who, `globals/${global}/versions/1`)).status).toBe(who === 'admin' ? 404 : 403)
     }
   })
 

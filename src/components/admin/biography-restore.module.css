@@ -1,0 +1,3 @@
+.modal { z-index: 999; }
+.modal :global(.confirmation-modal__wrapper) { max-width: calc(100vw - 2rem); overflow-wrap: anywhere; }
+.modal :global(.confirmation-modal__controls) { flex-wrap: wrap; gap: 0.5rem; }

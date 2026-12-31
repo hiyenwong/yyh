@@ -44,7 +44,7 @@ test('pins navigation and pagination, applies filters immediately and zooms artw
   await expect(header.getByRole('link', { name: 'About', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
   await expect(language).toHaveCSS('color', 'rgb(96, 96, 96)')
   await expect(header.getByRole('link', { name: 'Search', exact: true })).toHaveCSS('color', 'rgb(96, 96, 96)')
-  await expect(page.getByRole('contentinfo')).toHaveCount(0)
+  await expect(page.getByRole('contentinfo')).toHaveText('沪ICP备2026041489号')
   const pagination = page.getByRole('navigation', { name: 'Pagination' })
   const filterForm = page.locator('[data-archive-page=works] form')
   const sortBar = page.getByRole('group', { name: 'Sort by' })

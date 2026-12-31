@@ -61,6 +61,7 @@ test('HIY-62 groups existing information fields and saves a single preface while
   await page.goto(`/admin/collections/exhibitions/${id}?locale=zh`)
   await page.getByRole('combobox', { name: /Interface language|界面语言/ }).selectOption('en')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await page.waitForLoadState('networkidle')
   await expect(page.getByText('Exhibition Information', { exact: true })).toBeVisible()
   for (const field of ['venue', 'city', 'country', 'curators', 'organizer', 'coOrganizer']) {
     await expect(page.locator(`.language-pair--of-${field} input`)).toHaveCount(2)

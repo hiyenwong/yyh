@@ -1,4 +1,5 @@
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { manageableKeys } from '../../../src/access/collection-keys'
 
 export default async function setup() {
   const cms = await getPayloadClient()
@@ -9,7 +10,7 @@ export default async function setup() {
       if (!password) throw new Error('Missing generated test account password')
       await cms.create({
         collection: 'users',
-        data: { email: `${role}@example.test`, password, role },
+        data: { email: `${role}@example.test`, password, role, ...(role === 'editor' && { assignedCollections: [...manageableKeys] }) },
       })
     }
   } finally {

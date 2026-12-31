@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { errorCopy } from '../../src/i18n/error-copy'
+import { errorCopy, rateLimitCopy } from '../../src/i18n/error-copy'
 
 const params = vi.hoisted(() => ({ locale: 'en' as string | undefined }))
 vi.mock('next/navigation', () => ({ useParams: () => params }))
@@ -22,9 +22,11 @@ beforeEach(() => { params.locale = 'en' })
 afterEach(() => { vi.unstubAllEnvs() })
 
 it('says the same thing in English and Chinese', () => {
-  expect(Object.keys(errorCopy.zh)).toEqual(Object.keys(errorCopy.en))
-  for (const locale of ['en', 'zh'] as const) {
-    for (const text of Object.values(errorCopy[locale])) expect(text.trim()).not.toBe('')
+  for (const copy of [errorCopy, rateLimitCopy]) {
+    expect(Object.keys(copy.zh)).toEqual(Object.keys(copy.en))
+    for (const locale of ['en', 'zh'] as const) {
+      for (const text of Object.values(copy[locale])) expect(text.trim()).not.toBe('')
+    }
   }
 })
 

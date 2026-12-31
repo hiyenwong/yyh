@@ -11,6 +11,7 @@ import { asLanguage, otherLanguage, readPath, sameValue, sharedFields, type Lang
 import { languageName } from './LanguageStatus'
 import styles from './language-status.module.css'
 import { useLanguageStatus } from './useLanguageStatus'
+import { useRetrySubmit } from './useRetrySubmit'
 
 type Pending = { isOtherPublic: boolean; changes: string[] }
 
@@ -21,7 +22,8 @@ export function PublishLanguage() {
     collectionSlug, hasPublishPermission, hasPublishedDoc, id, setHasPublishedDoc, setMostRecentVersionIsAutosaved,
     setUnpublishedVersionCount, unpublishedVersionCount, uploadStatus,
   } = useDocumentInfo()
-  const { getData, submit } = useForm()
+  const { getData } = useForm()
+  const submit = useRetrySubmit()
   const isModified = useFormModified()
   const { openModal } = useModal()
   const { i18n } = useTranslation()

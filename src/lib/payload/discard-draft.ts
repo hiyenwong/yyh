@@ -1,9 +1,15 @@
 import type {
   CollectionBeforeOperationHook, CollectionSlug, Endpoint, GlobalSlug, PayloadRequest, SanitizedCollectionConfig, SanitizedGlobalConfig,
 } from 'payload'
-import { APIError, enforceMaxVersions, Forbidden, Locked, NotFound } from 'payload'
+import { APIError, enforceMaxVersions, Locked, NotFound } from 'payload'
 import { nestedRequest } from '../../fields/publishing'
 import { adminMessage } from '../../i18n/admin'
+import { assertCanManage } from '../../access/collections'
+import { assertLockedHomeItems } from '../../globals/home-locks'
+import {
+  adapterDatabasePath, evictSqliteClient, isDatabaseOrUnknownError, quoteIdent, sqliteBaseName,
+  verifyOnDisk, withSerializedWrite, writeTargetKey, type DiskCheck,
+} from './serialized-write'
 
 type Doc = Record<string, unknown>
 // Payload keeps 100 versions when a configuration sets no limit.
@@ -15,8 +21,8 @@ export const blockNativeRestore: CollectionBeforeOperationHook = ({ args, operat
   return args
 }
 
-function requireUser(req: PayloadRequest): void {
-  if (!req.user) throw new Forbidden(req.t)
+function requireUser(req: PayloadRequest, key: string): void {
+  assertCanManage(req, key)
 }
 
 function idFrom(req: PayloadRequest): number {
@@ -67,9 +73,41 @@ async function pruneGlobal(req: PayloadRequest, config: SanitizedGlobalConfig): 
   await enforceMaxVersions({ global: config, max, payload: req.payload, req })
 }
 
-function failed(req: PayloadRequest, what: string, err: unknown): never {
+async function failed(req: PayloadRequest, what: string, targetKey: string, err: unknown): Promise<never> {
+  if (isDatabaseOrUnknownError(err)) {
+    await evictSqliteClient(req.payload, 'discard_or_restore_failure', targetKey).catch(() => undefined)
+  }
   req.payload.logger.error({ err, msg: `Could not go back to the published version of ${what}.` })
   throw err
+}
+
+// HIY-78: read the decisive rows back on an independent connection, so a silently lost write is
+// reported instead of an "updated successfully" answer.
+function versionRowOnDisk(slug: CollectionSlug | GlobalSlug, parent: number | null, now: string): DiskCheck {
+  const versions = quoteIdent(`_${sqliteBaseName(slug)}_v`)
+  const scope = parent === null ? '' : ` AND parent_id = ${parent}`
+  return async (db) => {
+    const row = await db.get<{ count: number | bigint }>(`SELECT COUNT(*) AS count FROM ${versions} WHERE created_at = ?${scope}`, [now])
+    return Number(row?.count ?? 0) > 0 ? null : `no version row stamped ${now}`
+  }
+}
+
+function draftVersionOnDisk(slug: CollectionSlug | GlobalSlug, parent: number | null, now: string): DiskCheck {
+  const versions = quoteIdent(`_${sqliteBaseName(slug)}_v`)
+  const scope = parent === null ? '' : ` AND parent_id = ${parent}`
+  return async (db) => {
+    const row = await db.get<{ count: number | bigint }>(`SELECT COUNT(*) AS count FROM ${versions} WHERE version__status = 'draft' AND created_at = ?${scope}`, [now])
+    return Number(row?.count ?? 0) > 0 ? null : `no draft version row stamped ${now}`
+  }
+}
+
+function publicRowStampedOnDisk(slug: CollectionSlug | GlobalSlug, id: number | null, now: string): DiskCheck {
+  const base = quoteIdent(sqliteBaseName(slug))
+  const scope = id === null ? '' : ` AND id = ${id}`
+  return async (db) => {
+    const row = await db.get<{ value: unknown }>(`SELECT updated_at AS value FROM ${base} WHERE updated_at = ?${scope}`, [now])
+    return row ? null : `no public row updated at ${now}`
+  }
 }
 
 // "Go back to the published version": the public record keeps its text, and the editor opens on it. Payload's own
@@ -80,7 +118,7 @@ export function discardCollectionDraft(slug: CollectionSlug): Endpoint {
   return {
     path: '/:id/discard-draft', method: 'post',
     handler: async (req) => {
-      requireUser(req)
+      requireUser(req, slug)
       const id = idFrom(req)
       const { db } = req.payload
       const live = await db.findOne({ collection: slug, locale: 'all', req, where: { id: { equals: id } } }) as Doc | null
@@ -88,16 +126,24 @@ export function discardCollectionDraft(slug: CollectionSlug): Endpoint {
       await refuseWhenLockedByAnother(req, slug, id)
       if (live._status !== 'published') throw noPublicVersion(req)
       const now = new Date().toISOString()
-      try {
-        await db.createVersion({
-          autosave: false, collectionSlug: slug, createdAt: now, updatedAt: now, parent: id, req, returning: false,
-          versionData: snapshotOf(live, now) as never,
-        })
-        await db.updateOne({ collection: slug, id, data: { updatedAt: now }, req, returning: false })
-        await pruneCollection(req, req.payload.collections[slug].config, id)
-      } catch (err) {
-        failed(req, `${slug}/${id}`, err)
-      }
+      const targetKey = writeTargetKey({ collection: slug, id })
+      await withSerializedWrite(targetKey, async () => {
+        try {
+          await db.createVersion({
+            autosave: false, collectionSlug: slug, createdAt: now, updatedAt: now, parent: id, req, returning: false,
+            versionData: snapshotOf(live, now) as never,
+          })
+          await db.updateOne({ collection: slug, id, data: { updatedAt: now }, req, returning: false })
+          await pruneCollection(req, req.payload.collections[slug].config, id)
+          await verifyOnDisk(`discard draft of ${slug}/${id}`, [versionRowOnDisk(slug, id, now), publicRowStampedOnDisk(slug, id, now)], {
+            dbPath: adapterDatabasePath(req.payload.db),
+            logger: req.payload.logger,
+            target: targetKey,
+          })
+        } catch (err) {
+          await failed(req, `${slug}/${id}`, targetKey, err)
+        }
+      }, req)
       const doc = await req.payload.findByID({
         collection: slug, id, draft: true, locale: req.locale, fallbackLocale: false, depth: 0, req: nestedRequest(req),
       })
@@ -110,21 +156,30 @@ export function discardGlobalDraft(slug: GlobalSlug): Endpoint {
   return {
     path: '/discard-draft', method: 'post',
     handler: async (req) => {
-      requireUser(req)
+      requireUser(req, slug)
       const { db } = req.payload
       const live = await db.findGlobal({ slug, locale: 'all', req }) as Doc | null
       if (!live || live._status !== 'published') throw noPublicVersion(req)
+      if (slug === 'homePage') await assertLockedHomeItems(req, live, true)
       const now = new Date().toISOString()
-      try {
-        await db.createGlobalVersion({
-          autosave: false, createdAt: now, updatedAt: now, globalSlug: slug, req, returning: false,
-          versionData: snapshotOf(live, now) as never,
-        })
-        await db.updateGlobal({ slug, data: { updatedAt: now }, req, returning: false })
-        await pruneGlobal(req, req.payload.globals.config.find((global) => global.slug === slug) as SanitizedGlobalConfig)
-      } catch (err) {
-        failed(req, slug, err)
-      }
+      const targetKey = writeTargetKey({ global: slug })
+      await withSerializedWrite(targetKey, async () => {
+        try {
+          await db.createGlobalVersion({
+            autosave: false, createdAt: now, updatedAt: now, globalSlug: slug, req, returning: false,
+            versionData: snapshotOf(live, now) as never,
+          })
+          await db.updateGlobal({ slug, data: { updatedAt: now }, req, returning: false })
+          await pruneGlobal(req, req.payload.globals.config.find((global) => global.slug === slug) as SanitizedGlobalConfig)
+          await verifyOnDisk(`discard draft of ${slug}`, [versionRowOnDisk(slug, null, now), publicRowStampedOnDisk(slug, null, now)], {
+            dbPath: adapterDatabasePath(req.payload.db),
+            logger: req.payload.logger,
+            target: targetKey,
+          })
+        } catch (err) {
+          await failed(req, slug, targetKey, err)
+        }
+      }, req)
       const doc = await req.payload.findGlobal({
         slug, draft: true, locale: req.locale, fallbackLocale: false, depth: 0, req: nestedRequest(req),
       })
@@ -139,7 +194,7 @@ export function restoreCollectionVersionAsDraft(slug: CollectionSlug): Endpoint 
   return {
     path: '/versions/:id', method: 'post',
     handler: async (req) => {
-      requireUser(req)
+      requireUser(req, slug)
       const id = idFrom(req)
       const { db } = req.payload
       const { docs: [chosen] } = await db.findVersions<Doc>({ collection: slug, limit: 1, locale: 'all', req, where: { id: { equals: id } } })
@@ -147,15 +202,23 @@ export function restoreCollectionVersionAsDraft(slug: CollectionSlug): Endpoint 
       const parent = chosen.parent as number
       await refuseWhenLockedByAnother(req, slug, parent)
       const now = new Date().toISOString()
-      try {
-        await db.createVersion({
-          autosave: false, collectionSlug: slug, createdAt: now, updatedAt: now, parent, req, returning: false,
-          versionData: { ...(chosen.version as Doc), _status: 'draft', updatedAt: now } as never,
-        })
-        await pruneCollection(req, req.payload.collections[slug].config, parent)
-      } catch (err) {
-        failed(req, `${slug}/${parent}`, err)
-      }
+      const targetKey = writeTargetKey({ collection: slug, id: parent })
+      await withSerializedWrite(targetKey, async () => {
+        try {
+          await db.createVersion({
+            autosave: false, collectionSlug: slug, createdAt: now, updatedAt: now, parent, req, returning: false,
+            versionData: { ...(chosen.version as Doc), _status: 'draft', updatedAt: now } as never,
+          })
+          await pruneCollection(req, req.payload.collections[slug].config, parent)
+          await verifyOnDisk(`restore version of ${slug}/${parent}`, [draftVersionOnDisk(slug, parent, now)], {
+            dbPath: adapterDatabasePath(req.payload.db),
+            logger: req.payload.logger,
+            target: targetKey,
+          })
+        } catch (err) {
+          await failed(req, `${slug}/${parent}`, targetKey, err)
+        }
+      }, req)
       return Response.json({ doc: { id: parent }, message: adminMessage(req.i18n.language,
         'Restored as a draft. Check it, then publish it.', '已恢复为草稿。请检查后再发布。') })
     },

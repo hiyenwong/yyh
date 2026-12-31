@@ -25,6 +25,7 @@ import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { NoField as NoField_15406160d8f995ce4fd1b49d94ffa87b } from '../../../components/admin/NoField'
 import { WorkDimensionsCell as WorkDimensionsCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
+import { PermissionNotice as PermissionNotice_bc54fe2c227cc34895708aeca06cb5eb } from '../../../components/admin/PermissionNotice'
 import { ListLanguage as ListLanguage_a237c99113bddae792901ea5a12c25ca } from '../../../components/admin/ListLanguage'
 import { LanguageStatus as LanguageStatus_234836b959a568034b2ec69a3233677f } from '../../../components/admin/LanguageStatus'
 import { LanguagePair as LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa } from '../../../components/admin/LanguagePair'
@@ -36,9 +37,14 @@ import { SaveAtOnce as SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822 } from '../..
 import { ExhibitionVenueCell as ExhibitionVenueCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { ExhibitionPeriodCell as ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { ExhibitionStatusCell as ExhibitionStatusCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
+import { ExhibitionPublicationCell as ExhibitionPublicationCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { RetiredImage as RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819 } from '../../../components/admin/RetiredImage'
+import { BiographyRestore as BiographyRestore_028ba206254045f5a6931a3fb703c0b4 } from '../../../components/admin/BiographyRestore'
+import { MediaReferences as MediaReferences_9b767517b1b7a377a9d61f0e1f070d15 } from '../../../components/admin/MediaReferences'
 import { PublishMenu as PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505 } from '../../../components/admin/PublishMenu'
 import { RevertToPublished as RevertToPublished_63cb1cc18249b09dfec7971044c30024 } from '../../../components/admin/RevertToPublished'
+import { AssignedContent as AssignedContent_25de6e92c5466bf8fe033dc2091fae40 } from '../../../components/admin/AssignedContent'
+import { RetrySaveButton as RetrySaveButton_16adeabe8a30adc77db02bedfdcdedfe } from '../../../components/admin/RetrySaveButton'
 import { HomeSection as HomeSection_5c066b59bcbcb7b4b53837c8a3842195 } from '../../../components/admin/HomeSection'
 import { HomeSelection as HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2 } from '../../../components/admin/HomeSelection'
 import { NarrowPreview as NarrowPreview_47bbcefae4dd71ff8a44104c091c4286 } from '../../../components/admin/NarrowPreview'
@@ -46,6 +52,7 @@ import { ViewWebsite as ViewWebsite_699597766d4d8137964caafe87585841 } from '../
 import { AdminLanguage as AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b } from '../../../components/admin/AdminLanguage'
 import { NarrowBar as NarrowBar_63b4a34aa865056f85099f81f67073e7 } from '../../../components/admin/NarrowBar'
 import { SiteVersion as SiteVersion_2b0a60bca8eccdc6aa2103c4c482bf26 } from '../../../components/admin/SiteVersion'
+import { AssignmentDashboard as AssignmentDashboard_00a94582102845a99cce4e6ee40ae657 } from '../../../components/admin/AssignmentDashboard'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -77,6 +84,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "/components/admin/NoField#NoField": NoField_15406160d8f995ce4fd1b49d94ffa87b,
   "/components/admin/ListCells#WorkDimensionsCell": WorkDimensionsCell_07f513c68167caf320c51b8dc6c45309,
+  "/components/admin/PermissionNotice#PermissionNotice": PermissionNotice_bc54fe2c227cc34895708aeca06cb5eb,
   "/components/admin/ListLanguage#ListLanguage": ListLanguage_a237c99113bddae792901ea5a12c25ca,
   "/components/admin/LanguageStatus#LanguageStatus": LanguageStatus_234836b959a568034b2ec69a3233677f,
   "/components/admin/LanguagePair#LanguagePair": LanguagePair_0c4e28ec128b24c327c008b1ee7ceaaa,
@@ -88,9 +96,14 @@ export const importMap = {
   "/components/admin/ListCells#ExhibitionVenueCell": ExhibitionVenueCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/ListCells#ExhibitionPeriodCell": ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/ListCells#ExhibitionStatusCell": ExhibitionStatusCell_07f513c68167caf320c51b8dc6c45309,
+  "/components/admin/ListCells#ExhibitionPublicationCell": ExhibitionPublicationCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/RetiredImage#RetiredImage": RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819,
+  "/components/admin/BiographyRestore#BiographyRestore": BiographyRestore_028ba206254045f5a6931a3fb703c0b4,
+  "/components/admin/MediaReferences#MediaReferences": MediaReferences_9b767517b1b7a377a9d61f0e1f070d15,
   "/components/admin/PublishMenu#PublishMenu": PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505,
   "/components/admin/RevertToPublished#RevertToPublished": RevertToPublished_63cb1cc18249b09dfec7971044c30024,
+  "/components/admin/AssignedContent#AssignedContent": AssignedContent_25de6e92c5466bf8fe033dc2091fae40,
+  "/components/admin/RetrySaveButton#RetrySaveButton": RetrySaveButton_16adeabe8a30adc77db02bedfdcdedfe,
   "/components/admin/HomeSection#HomeSection": HomeSection_5c066b59bcbcb7b4b53837c8a3842195,
   "/components/admin/HomeSelection#HomeSelection": HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2,
   "/components/admin/NarrowPreview#NarrowPreview": NarrowPreview_47bbcefae4dd71ff8a44104c091c4286,
@@ -98,5 +111,6 @@ export const importMap = {
   "/components/admin/AdminLanguage#AdminLanguage": AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b,
   "/components/admin/NarrowBar#NarrowBar": NarrowBar_63b4a34aa865056f85099f81f67073e7,
   "/components/admin/SiteVersion#SiteVersion": SiteVersion_2b0a60bca8eccdc6aa2103c4c482bf26,
+  "/components/admin/AssignmentDashboard#AssignmentDashboard": AssignmentDashboard_00a94582102845a99cce4e6ee40ae657,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

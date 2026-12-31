@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { CollectionConfig, Field } from 'payload'
-import { isAuthenticated } from '../access/isAuthenticated'
+import { canManage, guardManagedOperations, manageAccess } from '../access/collections'
+import { readPublishedForReaders } from '../access/drafts'
 import { limitVisitorQueries } from '../access/visitorQueries'
 import {
   baseLocaleField, finishLanguageChange, forgetReview, hideUnpublishedLanguages, languageEndpoints, lockPublishedSlug,
@@ -33,28 +34,29 @@ type Config = Pick<CollectionConfig, 'labels' | 'fields'> & {
 export function bilingualCollection({ slug, labels, fields, defaultColumns, hooks, isPaired = false, contentFields = editorialFields }: Config, required: Requirement[] = []): CollectionConfig {
   // The form starts with the language it is opened in, as a record created through the API does.
   const original = { ...baseLocaleField, defaultValue: ({ locale }: { locale?: string }) => asLanguage(locale) } as Field
-  const content = [...contentFields.filter((field) => field !== slugField), isPaired ? original : baseLocaleField, statusField, publishedOnceField, ...fields]
+  const content = [...contentFields.filter((field) => field !== slugField), isPaired ? original : baseLocaleField, statusField, { ...publishedOnceField, access: { ...publishedOnceField.access, read: ({ req }) => canManage(req.user, slug) } } as Field, ...fields]
   const requirements = [{ path: 'title', label: adminLabel('title', '标题') }, ...required]
   return {
     slug, labels,
     admin: {
       useAsTitle: 'title', ...(isPaired && { listSearchableFields: ['title', 'title.en'] }), preview: previewLink(slug), defaultColumns: isPaired && defaultColumns ? withPairColumns(defaultColumns) : defaultColumns,
-      components: { beforeList: ['/components/admin/ListLanguage#ListLanguage'], edit: {
-        beforeDocumentControls: ['/components/admin/LanguageStatus#LanguageStatus', ...(isPaired ? ['/components/admin/LanguagePair#LanguagePair'] : [])],
+      components: { beforeList: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/ListLanguage#ListLanguage'], edit: {
+        beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguageStatus#LanguageStatus', ...(isPaired ? ['/components/admin/LanguagePair#LanguagePair'] : [])],
         ...(isPaired ? { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish' } : {}),
         PreviewButton: isPaired ? '/components/admin/PreviewLanguages#PreviewLanguages' : undefined,
         PublishButton: isPaired ? '/components/admin/PublishPair#PublishPair' : '/components/admin/PublishLanguage#PublishLanguage',
+        ...(slug === 'biographyEvents' ? { Status: '/components/admin/BiographyRestore#BiographyRestore' } : {}),
       } },
     },
     // Which text a visitor may receive depends on the status, so a query always reads it.
     forceSelect: { _status: true },
     versions: { drafts: { localizeStatus: true }, maxPerDoc: 50 },
     access: {
-      read: readPublishedLanguage, readVersions: isAuthenticated,
-      create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
+      read: readPublishedLanguage(slug), readVersions: manageAccess(slug),
+      create: manageAccess(slug), update: manageAccess(slug), delete: manageAccess(slug),
     },
     hooks: {
-      beforeOperation: [limitVisitorQueries, rememberPublication, ...(isPaired ? [rememberPair] : [])],
+      beforeOperation: [guardManagedOperations(slug), readPublishedForReaders, limitVisitorQueries, rememberPublication, ...(isPaired ? [rememberPair] : [])],
       beforeValidate: [...(isPaired ? [setPairedSlug] : []), setSlug, setBaseLocale, ...(hooks?.beforeValidate ?? [])],
       beforeChange: [...(isPaired ? [refusePairedPublication('language-drafts')] : []), ...(hooks?.beforeChange ?? []), requireForPublication(requirements), lockPublishedSlug, prepareLanguageChange],
       afterChange: [finishLanguageChange, ...(isPaired ? [savePairedLanguage('language-drafts')] : [])],

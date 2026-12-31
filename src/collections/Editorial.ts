@@ -2,7 +2,7 @@ import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
 import type { CollectionBeforeChangeHook, Field } from 'payload'
 import { checkDate, dateFields } from '../fields/date'
-import { exhibitionPeriodColumn, exhibitionStatusColumn, exhibitionVenueColumn } from '../fields/list-columns'
+import { exhibitionPeriodColumn, exhibitionPublicationColumn, exhibitionStatusColumn, exhibitionVenueColumn } from '../fields/list-columns'
 import { editorialFields, failField } from '../fields/publishing'
 import { retiredAdmin, retiredImageAdmin } from '../fields/retired'
 import { seoField } from '../fields/seo'
@@ -32,7 +32,7 @@ const checkPeriod: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => 
 export const Exhibitions = bilingualCollection({
   slug: 'exhibitions', isPaired: true,
   labels: { singular: adminLabel('Exhibition', '展览'), plural: adminLabel('Exhibitions', '展览') },
-  defaultColumns: ['poster', 'title', 'exhibitionVenue', 'period', 'exhibitionStatus'],
+  defaultColumns: ['poster', 'title', 'exhibitionVenue', 'period', 'exhibitionStatus', 'publicationStatus'],
   contentFields: editorialFields.filter((field) => !('name' in field) || !['summary', 'body'].includes(field.name)),
   hooks: {
     beforeChange: [checkPeriod, ({ data, originalDoc, req }) => {
@@ -59,7 +59,7 @@ export const Exhibitions = bilingualCollection({
     { name: 'originalBody', label: adminLabel('Original Body', '原正文'), type: 'richText', localized: true, admin: prefaceBackupAdmin },
     { name: 'searchText', label: adminLabel('Search Text', '搜索文字'), type: 'textarea', localized: true, admin: prefaceBackupAdmin },
     seoField,
-    exhibitionVenueColumn, exhibitionPeriodColumn, exhibitionStatusColumn,
+    exhibitionVenueColumn, exhibitionPeriodColumn, exhibitionStatusColumn, exhibitionPublicationColumn,
   ],
 }, [{ path: 'poster', label: adminLabel('poster', '海报') }, { path: 'startDate', label: adminLabel('start date', '开始日期') }, { path: 'body', label: adminLabel('preface', '展览前言') }])
 
