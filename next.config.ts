@@ -3,6 +3,7 @@ import type { NextConfig } from 'next'
 import packageInfo from './package.json' with { type: 'json' }
 import { publicLocales, isPublicLocale } from './src/i18n/public-locales'
 import { shortCommit } from './src/lib/release'
+import { scopeClientHintHeadersToAdmin } from './src/lib/http/client-hints'
 
 const siteUrl = process.env.SITE_URL ? new URL(process.env.SITE_URL) : null
 const basePath = process.env.BASE_PATH ?? (siteUrl && siteUrl.pathname !== '/' ? siteUrl.pathname.replace(/\/+$/, '') : '')
@@ -34,4 +35,12 @@ const config: NextConfig = {
     return [{ source: '/', destination: '/en', permanent: false }, ...toEnglish]
   },
 }
-export default withPayload(config)
+const payloadConfig = withPayload(config)
+const payloadHeaders = payloadConfig.headers
+
+const nextConfig: NextConfig = {
+  ...payloadConfig,
+  ...(payloadHeaders ? { headers: async () => scopeClientHintHeadersToAdmin(await payloadHeaders()) } : {}),
+}
+
+export default nextConfig
