@@ -19,3 +19,9 @@ export const errorCopy = {
     reference: '参考编号',
   },
 } as const satisfies Record<Locale, Record<string, string>>
+
+/** Copy for the 429 page shown when a visitor searches too often; same buttons as the 500 page. */
+export const rateLimitCopy = {
+  en: { title: 'Too many searches', body: 'Please wait about a minute, then try again.', retry: errorCopy.en.retry, home: errorCopy.en.home },
+  zh: { title: '搜索过于频繁', body: '请等约一分钟后再试。', retry: errorCopy.zh.retry, home: errorCopy.zh.home },
+} as const satisfies Record<Locale, Record<string, string>>

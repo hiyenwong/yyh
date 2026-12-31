@@ -3,6 +3,7 @@ import { isIP } from 'node:net'
 import { NextResponse, type NextRequest } from 'next/server'
 import { MinuteBudget, publicCsp } from './lib/http/traffic'
 import { isPublicLocale } from './i18n/public-locales'
+import { siteBasePath } from './lib/content/metadata'
 import { renderErrorDocument } from './lib/http/error-document'
 import { READINESS_HEADER, createReadinessGuard, readinessToken } from './lib/http/readiness'
 
@@ -14,6 +15,12 @@ const readiness = createReadinessGuard({ okMs: 5_000, failMs: 2_000 })
 // cold start slower than this may show the 500 page once. The probe request keeps running on the server, so the next check passes.
 const PROBE_TIMEOUT_MS = 3_000
 
+// Headers of the self-contained 500 and 429 documents.
+const documentHeaders = {
+  'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-cache, no-store', 'X-Robots-Tag': 'noindex',
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+}
+
 async function probeCatalogue(basePath: string): Promise<void> {
   const origin = process.env.__NEXT_PRIVATE_ORIGIN ?? `http://127.0.0.1:${process.env.PORT ?? 3000}`
   const response = await fetch(`${origin}${basePath}/api/ready`, {
@@ -23,36 +30,45 @@ async function probeCatalogue(basePath: string): Promise<void> {
 }
 
 export async function proxy(request: NextRequest) {
-  if (process.env.APP_ENV !== 'production') return NextResponse.next()
+  const production = process.env.APP_ENV === 'production'
+  const enforceLimits = production || (process.env.APP_ENV === 'test' && process.env.TEST_RATE_LIMIT === 'true')
+  if (!enforceLimits) return NextResponse.next()
 
   const { pathname } = request.nextUrl
+  const basePath = request.nextUrl.basePath || siteBasePath()
   const isApi = pathname === '/api' || pathname.startsWith('/api/')
-  const isSearch = /^\/(api|en|zh)\/search\/?$/.test(pathname)
+  const isSearchApi = /^\/api\/search\/?$/.test(pathname)
+  // A search page counts only when it carries a search term; opening it blank, or prefetching a link to it, costs nothing.
+  // Prefetch headers are never trusted (anyone can forge them), so every request with a term counts.
+  const isSearchPage = /^\/(en|zh)\/search\/?$/.test(pathname) && request.nextUrl.searchParams.getAll('q').some((term) => term !== '')
+  const isSearch = isSearchApi || isSearchPage
   const forwarded = process.env.TRUST_REVERSE_PROXY === 'true' ? request.headers.get('x-real-ip') : null
   const ownProbe = pathname === '/api/ready' && request.headers.get(READINESS_HEADER) === readinessToken()
   const client = forwarded && isIP(forwarded) ? forwarded : 'direct'
   if ((isApi && !ownProbe && !apiBudget.consume(client)) || (isSearch && !searchBudget.consume(client))) {
-    const seconds = 60 - Math.floor(Date.now() / 1000) % 60
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(seconds) } })
+    const retryAfter = String(60 - Math.floor(Date.now() / 1000) % 60)
+    if (isApi) return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': retryAfter } })
+    const html = renderErrorDocument({
+      locale: pathname.startsWith('/zh') && isPublicLocale('zh') ? 'zh' : 'en', basePath,
+      retryPath: pathname + request.nextUrl.search, kind: 'rate-limit',
+    })
+    return new NextResponse(request.method === 'HEAD' ? null : html, { status: 429, headers: { ...documentHeaders, 'Retry-After': retryAfter } })
   }
 
-  if (isApi) return NextResponse.next()
+  if (!production || isApi) return NextResponse.next()
 
   // Pages cannot answer with their own markup once rendering has failed (Next sends a blank shell that only
   // JavaScript fills in), so an unreadable catalogue is answered here with a complete 500 document.
   if ((request.method === 'GET' || request.method === 'HEAD') && /^\/(en|zh)(\/|$)/.test(pathname)) {
-    const status = await readiness.check(() => probeCatalogue(request.nextUrl.basePath))
+    const status = await readiness.check(() => probeCatalogue(basePath))
     if (!status.ok) {
       // Answered here rather than rewritten to another route: nothing from the request but the path is used, the
       // reference is the one the server logged, and no internal rewrite header reaches the visitor.
       const html = renderErrorDocument({
-        locale: pathname.startsWith('/zh') && isPublicLocale('zh') ? 'zh' : 'en', basePath: request.nextUrl.basePath,
+        locale: pathname.startsWith('/zh') && isPublicLocale('zh') ? 'zh' : 'en', basePath,
         retryPath: pathname + request.nextUrl.search, reference: status.reference,
       })
-      return new NextResponse(request.method === 'HEAD' ? null : html, { status: 500, headers: {
-        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-cache, no-store', 'X-Robots-Tag': 'noindex',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-      } })
+      return new NextResponse(request.method === 'HEAD' ? null : html, { status: 500, headers: documentHeaders })
     }
   }
 

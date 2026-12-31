@@ -70,3 +70,43 @@ it('probes once per interval, shares a running probe and remembers failures brie
   await guard.check(probe)
   expect(probe).toHaveBeenCalledTimes(3)
 })
+
+it('renders the search limit page in both languages without a reference', () => {
+  const html = renderErrorDocument({ locale: 'en', basePath: '/yyh', retryPath: '/en/search?q=a&b', kind: 'rate-limit', languages: both })
+  expect(html).toContain('<title>Too many searches | Yu Youhan Archive</title>')
+  expect(html.indexOf('Too many searches')).toBeLessThan(html.indexOf('搜索过于频繁'))
+  expect(html).toContain('Please wait about a minute, then try again.')
+  expect(html).toContain('请等约一分钟后再试。')
+  expect(html).toContain('href="/yyh/en/search?q=a&amp;b"')
+  expect(html).toContain('href="/yyh/en"')
+  expect(html).toContain('href="/yyh/zh"')
+  expect(html).not.toContain('class="reference"')
+  expect(html).not.toContain('<script')
+})
+
+it.runIf(!bilingual)('renders the search limit page in English only by default', () => {
+  for (const locale of ['en', 'zh'] as const) {
+    const html = renderErrorDocument({ locale, basePath: '/yyh', retryPath: `/${locale}/search?q=ink`, kind: 'rate-limit' })
+    expect(html).toContain('<html lang="en">')
+    expect(html).toContain('<title>Too many searches | Yu Youhan Archive</title>')
+    expect(html).toContain('Please wait about a minute, then try again.')
+    expect(html).toContain(`href="/yyh/${locale}/search?q=ink"`)
+    expect(html).toContain('href="/yyh/en"')
+    expect(html).not.toMatch(/\p{Script=Han}/u)
+    expect(html).not.toContain('href="/yyh/zh"')
+    expect(html).not.toContain('class="reference"')
+    expect(html).not.toContain('<script')
+  }
+})
+
+it.runIf(bilingual)('renders the search limit page bilingually by default when both languages are public', () => {
+  const html = renderErrorDocument({ locale: 'zh', basePath: '/yyh', retryPath: '/zh/search?q=%E5%A2%A8', kind: 'rate-limit' })
+  expect(html).toContain('<html lang="zh-Hans">')
+  expect(html).toContain('<title>搜索过于频繁 | 余友涵档案</title>')
+  expect(html.indexOf('搜索过于频繁')).toBeLessThan(html.indexOf('Too many searches'))
+  expect(html).toContain('href="/yyh/zh/search?q=%E5%A2%A8"')
+  expect(html).toContain('href="/yyh/zh"')
+  expect(html).toContain('href="/yyh/en"')
+  expect(html).not.toContain('class="reference"')
+  expect(html).not.toContain('<script')
+})
