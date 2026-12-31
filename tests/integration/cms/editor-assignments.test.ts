@@ -8,6 +8,7 @@ import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route
 import sharp from 'sharp'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
 let empty: User
@@ -72,7 +73,7 @@ it('takes effect on the next request and prevents self assignment', async () => 
 })
 
 it('does not reveal a hidden language through filters, counts or paired fields', async () => {
-  const article = await cms.create({ collection: 'articles', draft: true, locale: 'zh', data: { title: '公开中文', summary: '摘要', _other_title: 'SECRET English', _other_summary: 'SECRET excerpt' } as never })
+  const article = await cms.create({ collection: 'articles', draft: true, locale: 'zh', data: { title: '公开中文', body: plainTextBody(['正文']), _other_title: 'SECRET English', _other_body: plainTextBody(['SECRET body']) } as never })
   await cms.update({ collection: 'articles', id: article.id, locale: 'zh', data: { _status: 'published' } })
   const readable = await cms.findByID({ collection: 'articles', id: article.id, locale: 'zh', user: empty, overrideAccess: false })
   expect(readable.title).toBe('公开中文')

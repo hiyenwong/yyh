@@ -1,19 +1,19 @@
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { test, textBody } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // HIY-63 A16：摘要并入正文。表单只剩一个图文正文栏（摘要退役、搜索文字与正文备份列不显示），
 // 发布条件是正文必填（双语各自校验），搜索文字列随保存由正文自动维护。
-const statusBar = (page: import('@playwright/test').Page) => page.getByRole('group', { name: /Language status|语言状态/ })
+const statusBar = (page: Page) => page.getByRole('group', { name: /Language status|语言状态/ })
 
-async function signIn(page: import('@playwright/test').Page) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+async function signIn(page: Page, baseURL?: string) {
+  await signInPageWithMfaSession(page, 'editor', baseURL)
 }
 
-test('the article form shows one rich text body and no summary or system columns', async ({ cms, page }) => {
+test('the article form shows one rich text body and no summary or system columns', async ({ cms, page, baseURL }) => {
   page.setDefaultTimeout(10_000)
   const id = await cms.create('articles', { title: 'A16 Form', body: textBody('正文内容。') }, '?draft=true&locale=zh')
-  await signIn(page)
+  await signIn(page, baseURL)
   await page.goto(`/admin/collections/articles/${id}?locale=zh`)
   await expect(page.locator('#field-title')).toBeVisible()
   await expect(page.locator('.language-pair--of-body')).toBeVisible()
@@ -30,7 +30,7 @@ test('publishing asks for the body in each language, and the search column follo
   // 门径：只有标题的文章，状态栏点名「正文」，发布对话框里中文不可选。
   const gate = await cms.create('articles', { title: 'A16 Gate' }, '?draft=true&locale=zh')
   await cms.update(`/api/articles/${gate}?draft=true&locale=en`, { title: 'A16 Gate English' })
-  await signIn(page)
+  await signIn(page, baseURL)
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(`/admin/collections/articles/${gate}?locale=zh`)
   await expect(statusBar(page).getByRole('button', { name: /正文|Body|body/ }).first()).toBeVisible()

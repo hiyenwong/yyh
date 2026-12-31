@@ -15,7 +15,7 @@ import * as migration_20261230_002700_exhibition_preface from './20261230_002700
 import * as migration_20261230_075415_hiy81_autosave_sandbox from './20261230_075415_hiy81_autosave_sandbox';
 import * as migration_20261230_124842_home_studio_wechat from './20261230_124842_home_studio_wechat';
 import * as migration_20261230_130803_hiy9_mfa_email from './20261230_130803_hiy9_mfa_email';
-import * as migration_20261229_170457_article_body_merge from './20261229_170457_article_body_merge';
+import * as migration_20261231_040457_article_body_merge from './20261231_040457_article_body_merge';
 
 export const migrations = [
   {
@@ -104,8 +104,8 @@ export const migrations = [
     name: '20261230_130803_hiy9_mfa_email',
   },
   {
-    up: migration_20261229_170457_article_body_merge.up,
-    down: migration_20261229_170457_article_body_merge.down,
-    name: '20261229_170457_article_body_merge',
+    up: migration_20261231_040457_article_body_merge.up,
+    down: migration_20261231_040457_article_body_merge.down,
+    name: '20261231_040457_article_body_merge'
   },
 ];

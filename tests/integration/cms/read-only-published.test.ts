@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { Access, Payload } from 'payload'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
 beforeAll(async () => {
@@ -11,7 +12,7 @@ afterAll(async () => { await cms?.destroy() })
 
 it('reads the public record and public paired language when the newest draft is private', async () => {
   const user = await cms.create({ collection: 'users', data: { email: 'read-only@example.test', password: 'test-local-password', role: 'editor' } })
-  const article = await cms.create({ collection: 'articles', draft: true, locale: 'zh', data: { title: '公开中文', summary: '公开摘要', _other_title: 'Public English', _other_summary: 'Public summary' } })
+  const article = await cms.create({ collection: 'articles', draft: true, locale: 'zh', data: { title: '公开中文', body: plainTextBody(['公开正文']), _other_title: 'Public English', _other_body: plainTextBody(['Public body']) } as never })
   await cms.update({ collection: 'articles', id: article.id, locale: 'zh', data: { _status: 'published' } })
   await cms.update({ collection: 'articles', id: article.id, locale: 'en', data: { _status: 'published' } })
   await cms.update({ collection: 'articles', id: article.id, draft: true, locale: 'zh', data: { title: 'SECRET Chinese draft', _other_title: 'SECRET English draft', _base_title: 'Public English' } })

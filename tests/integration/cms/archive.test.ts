@@ -5,7 +5,6 @@ import { getPayloadClient } from '../../../src/lib/payload/server'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { getArchive } from '../../../src/lib/content/archive'
 import { searchArchive } from '../../../src/lib/content/search'
-import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
 beforeAll(async () => {

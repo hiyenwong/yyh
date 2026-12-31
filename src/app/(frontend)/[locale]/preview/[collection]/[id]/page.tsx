@@ -24,7 +24,7 @@ const loadPreview = cache(async (rawLocale: string, collection: string, rawId: s
   if (!user || !verifyPreview(secret, previewScope(locale, collection, id, user.id), token) || !canManage(user, collection)) return null
   const doc = await cms.findByID({ collection, id, locale, fallbackLocale: false, depth: 1, draft: true, overrideAccess: false, user, disableErrors: true })
   if (!doc) return null
-  return { locale, cms, doc }
+  return { locale, collection, cms, doc }
 })
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ locale: string; collection: string; id: string }>; searchParams: Promise<{ token?: string | string[] }> }) {
@@ -37,7 +37,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
 export default async function DraftPreview({ params, searchParams }: { params: Promise<{ locale: string; collection: string; id: string }>; searchParams: Promise<{ token?: string | string[] }> }) {
   const preview = await loadPreview((await params).locale, (await params).collection, (await params).id, (await searchParams).token)
   if (!preview) notFound()
-  const { locale, cms, doc } = preview
+  const { locale, collection, cms, doc } = preview
   const media = 'images' in doc ? doc.images?.[0]
     : 'poster' in doc ? doc.poster : 'cover' in doc ? doc.cover : 'image' in doc ? doc.image : null
   return <article className={`${styles.contentSection} ${styles.reading}`}>
