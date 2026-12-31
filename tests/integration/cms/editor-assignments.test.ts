@@ -23,7 +23,10 @@ it('leaves an existing or unassigned editor without write permission', async () 
 
 it('keeps an explicit resource and endpoint inventory so new collections cannot inherit a permissive default', () => {
   const resources = cms.config.collections.filter(({ slug }) => !slug.startsWith('payload-')).map(({ slug }) => slug).sort()
-  expect(resources).toEqual([...contentKeys, 'users', 'media', 'taxonomyTerms', 'translationReviews'].sort())
+  // autosaveSandbox is the e2e-only surface for the HIY-81 autosave/save coexistence checks:
+  // denied to every account outside APP_ENV=test, and in test mode restricted to admins and
+  // the dedicated sandbox account, not part of the managed content keys.
+  expect(resources).toEqual([...contentKeys, 'users', 'media', 'taxonomyTerms', 'translationReviews', 'autosaveSandbox'].sort())
   expect(cms.config.globals.map(({ slug }) => slug).sort()).toEqual(['aboutPage', 'homePage', 'siteSettings'])
   for (const key of contentKeys) expect(cms.collections[key].config.access.update).toBeTypeOf('function')
   const endpoints = cms.collections.media.config.endpoints
@@ -112,4 +115,38 @@ it('allows new images and text, but refuses replacement, cropping, focal changes
     expect((await cms.findByID({ collection: 'media', id: image.id })).alt).toBe('Changed plate')
   }
   await expect(cms.create({ collection: 'media', data: { alt: 'Forbidden' }, file, user: empty, overrideAccess: false })).rejects.toMatchObject({ status: 403 })
+})
+
+it('refuses autosaveSandbox access for regular accounts in test and for everyone in production with zero side effects', async () => {
+  const admin = await cms.create({ collection: 'users', data: { email: 'sandbox-admin@example.test', password: 'test-local-password', role: 'admin' } })
+  const articlesEditor = await cms.create({ collection: 'users', data: { email: 'sandbox-articles@example.test', password: 'test-local-password', role: 'editor', assignedCollections: ['articles'] } })
+  const seeded = await cms.create({ collection: 'autosaveSandbox', draft: true, data: { title: 'Seeded Sandbox' }, overrideAccess: true })
+  const beforeCount = (await cms.find({ collection: 'autosaveSandbox', draft: true, overrideAccess: true })).totalDocs
+
+  const assertAllDenied = async (user?: User) => {
+    await expect(cms.find({ collection: 'autosaveSandbox', draft: true, overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.findByID({ collection: 'autosaveSandbox', id: seeded.id, draft: true, overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.findVersions({ collection: 'autosaveSandbox', overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.create({ collection: 'autosaveSandbox', draft: true, data: { title: 'Forbidden Create' }, overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.update({ collection: 'autosaveSandbox', id: seeded.id, draft: true, data: { title: 'Tampered' }, overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.delete({ collection: 'autosaveSandbox', id: seeded.id, overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    expect((await cms.find({ collection: 'autosaveSandbox', draft: true, overrideAccess: true })).totalDocs).toBe(beforeCount)
+    expect((await cms.findByID({ collection: 'autosaveSandbox', id: seeded.id, draft: true, overrideAccess: true })).title).toBe('Seeded Sandbox')
+  }
+
+  const originalEnv = process.env.APP_ENV
+  try {
+    // APP_ENV=test: anonymous, unassigned editor, and single-collection editor are all refused.
+    process.env.APP_ENV = 'test'
+    for (const actor of [undefined, empty, articlesEditor]) await assertAllDenied(actor)
+    // Sanity check: admin is allowed in APP_ENV=test.
+    await expect(cms.findByID({ collection: 'autosaveSandbox', id: seeded.id, draft: true, overrideAccess: false, user: admin })).resolves.toMatchObject({ title: 'Seeded Sandbox' })
+
+    // APP_ENV=production: anonymous, unassigned editor, single-collection editor, and admin are all refused.
+    process.env.APP_ENV = 'production'
+    for (const actor of [undefined, empty, articlesEditor, admin]) await assertAllDenied(actor)
+  } finally {
+    if (originalEnv === undefined) delete process.env.APP_ENV
+    else process.env.APP_ENV = originalEnv
+  }
 })

@@ -13,6 +13,7 @@ import { HomePage } from './globals/home'
 import { AboutPage, SiteSettings } from './globals/site'
 import { Artworks } from './collections/Artworks'
 import { Quotes } from './collections/Quotes'
+import { AutosaveSandbox } from './collections/AutosaveSandbox'
 import { TranslationReviews } from './collections/TranslationReviews'
 import { Users } from './collections/Users'
 import { getEnv } from './lib/env'
@@ -61,7 +62,7 @@ export default buildConfig({
   experimental: { localizeStatus: true },
   editor: lexicalEditor(),
   // The array order is the order of the dashboard cards and the sidebar (admin feedback A01).
-  collections: [Artworks, TaxonomyTerms, Exhibitions, Articles, Publications, BiographyEvents, mediaCollection(env.MEDIA_DIR), Quotes, Users, TranslationReviews],
+  collections: [Artworks, TaxonomyTerms, Exhibitions, Articles, Publications, BiographyEvents, mediaCollection(env.MEDIA_DIR), Quotes, AutosaveSandbox, Users, TranslationReviews],
   globals: [HomePage, AboutPage, SiteSettings],
   sharp,
   // The form sends each text four times, so a long bilingual body is far above the default size of one field (1 MiB).

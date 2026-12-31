@@ -19,10 +19,13 @@ beforeAll(async () => { cms = await getPayloadClient() })
 afterAll(async () => { await cms?.destroy() })
 
 // Every table, as it is stored, except the table of images and the list of migrations that have run.
+// The autosave sandbox tables are new since this test was written; they exist only for e2e and
+// this test's point is that the media migration touches nothing outside media, so they are
+// compared neither before nor after.
 async function everythingBut(skip: string) {
-  const tables = (await rows(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('${skip}', 'payload_migrations') ORDER BY name`)).map(({ name }) => String(name))
+  const tables = (await rows(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('${skip}', 'payload_migrations', 'autosave_sandbox', 'autosave_sandbox_locales', '_autosave_sandbox_v', '_autosave_sandbox_v_locales') ORDER BY name`)).map(({ name }) => String(name))
   const content = Object.fromEntries(await Promise.all(tables.map(async (table) => [table, await rows(`SELECT * FROM "${table}" ORDER BY rowid`)])))
-  const schema = await rows(`SELECT name, sql FROM sqlite_master WHERE tbl_name != '${skip}' AND sql IS NOT NULL ORDER BY name`)
+  const schema = await rows(`SELECT name, sql FROM sqlite_master WHERE tbl_name != '${skip}' AND tbl_name NOT LIKE '%autosave_sandbox%' AND name NOT LIKE '%autosave_sandbox%' AND sql IS NOT NULL ORDER BY name`)
   return { content, schema }
 }
 

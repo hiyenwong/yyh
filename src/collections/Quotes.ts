@@ -70,7 +70,11 @@ export const Quotes: CollectionConfig = {
     useAsTitle: 'text', listSearchableFields: ['text', 'text.en'], defaultColumns: ['text', '_other_text', 'author', 'sourceArticle', '_status'],
     components: {
       beforeList: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/ListLanguage#ListLanguage'],
-      edit: { beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair'], PublishButton: '/components/admin/PublishMenu#PublishMenu', Status: '/components/admin/RevertToPublished#RevertToPublished' },
+      edit: {
+        // The default button wipes rich-text edits made while the save flies (HIY-81); this one merges like autosave.
+        SaveDraftButton: '/components/admin/SaveDraftKeepingChanges#SaveDraftKeepingChanges',
+        beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair'], PublishButton: '/components/admin/PublishMenu#PublishMenu', Status: '/components/admin/RevertToPublished#RevertToPublished',
+      },
     },
   },
   versions: { drafts: true, maxPerDoc: 50 },
