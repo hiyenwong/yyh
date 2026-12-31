@@ -33,10 +33,16 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
 })
 
-test('autosave and the manual save-draft button carry in-flight text the same way (HIY-81)', async ({ cms, page }) => {
-  const id = await cms.create('autosaveSandbox', { title: '并存', note: richBody('初稿') }, '?draft=true&locale=zh')
+test('autosave and the manual save-draft button carry in-flight text the same way (HIY-81)', async ({ baseURL, page }) => {
+  const created = await page.request.post('/api/autosaveSandbox?draft=true&locale=zh', {
+    headers: { Origin: baseURL ?? '' },
+    data: { title: '并存', note: richBody('初稿') },
+  })
+  expect(created.ok(), await created.text()).toBeTruthy()
+  const { doc: { id } } = await created.json()
   const { hold } = delaySaves(page, 2_000)
-  await page.goto(`/admin/collections/autosaveSandbox/${id}?locale=zh`)
+  // First navigation under next dev compiles the route on demand and can exceed the 10s action default.
+  await page.goto(`/admin/collections/autosaveSandbox/${id}?locale=zh`, { timeout: 30_000 })
   await page.waitForLoadState('networkidle')
   const editor = noteEditor(page)
 

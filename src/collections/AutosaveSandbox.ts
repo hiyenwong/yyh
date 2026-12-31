@@ -1,19 +1,28 @@
-import type { CollectionConfig } from 'payload'
-import { isAuthenticated } from '../access/isAuthenticated'
+import type { Access, CollectionConfig } from 'payload'
 import { adminLabel } from '../i18n/admin'
+
+const SANDBOX_EDITOR_EMAIL = 'sandbox-editor@example.test'
+
+// Evaluated at runtime on every request (never cached at module load): outside APP_ENV=test
+// every role — including admins — is denied; inside APP_ENV=test only admins and the dedicated
+// e2e sandbox account may access this collection.
+const sandboxAccess: Access = ({ req }) =>
+  process.env.APP_ENV === 'test'
+  && (req.user?.role === 'admin' || req.user?.email === SANDBOX_EDITOR_EMAIL)
 
 // A hidden surface where Payload's autosave and the manual save-draft button exist side by side.
 // It exists so the e2e suite can hold a save request in flight and compare how the two saving
 // paths treat text typed during the flight: both must keep it as "modified" and carry it on the
-// next save (HIY-81). It is not linked from the admin navigation and only authenticated staff
-// can read or write it.
+// next save (HIY-81). It is disabled outside APP_ENV=test and never exposed to regular accounts.
 export const AutosaveSandbox: CollectionConfig = {
   slug: 'autosaveSandbox',
   labels: { singular: adminLabel('Autosave Sandbox', '自动保存沙盒'), plural: adminLabel('Autosave Sandboxes', '自动保存沙盒') },
-  // Payload 只给当前用户可见的集合注册后台路由：hidden: true 会让编辑页 404，所以改为只对
-  // e2e 沙盒账号可见——既不进真实用户的导航/仪表盘，也不影响断言导航内容的用例。
+  // Payload 只给当前用户可见的集合注册后台路由：hidden: true 会让编辑页 404，所以改为仅在
+  // APP_ENV=test 下对 e2e 沙盒账号可见——非测试环境对全部账号隐藏，且不影响导航断言用例。
   admin: {
-    hidden: ({ user }) => (user as { email?: string } | null)?.email !== 'sandbox-editor@example.test',
+    hidden: ({ user }) =>
+      process.env.APP_ENV !== 'test'
+      || (user as { email?: string } | null)?.email !== SANDBOX_EDITOR_EMAIL,
     components: {
       edit: {
         // Same manual-save semantics as the rest of the admin (HIY-81).
@@ -27,8 +36,8 @@ export const AutosaveSandbox: CollectionConfig = {
   lockDocuments: false,
   versions: { drafts: { autosave: { showSaveDraftButton: true }, localizeStatus: true }, maxPerDoc: 10 },
   access: {
-    read: isAuthenticated, readVersions: isAuthenticated,
-    create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
+    read: sandboxAccess, readVersions: sandboxAccess,
+    create: sandboxAccess, update: sandboxAccess, delete: sandboxAccess,
   },
   fields: [
     { name: 'title', label: adminLabel('Title', '标题'), type: 'text' },
