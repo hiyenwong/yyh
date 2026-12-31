@@ -1,11 +1,11 @@
 import { expect } from '@playwright/test'
-import { test } from './archive-fixtures'
+import { test, textBody } from './archive-fixtures'
 import { signInPageWithMfaSession } from './mfa-helpers'
 
 test('restores an older content version and removes deleted records from public pages and queries', async ({ cms, page, request }) => {
   const slug = 'version-control-proof'
   const detail = `/en/articles/${slug}`
-  const data = { title: 'Version Control Proof', summary: 'Excerpt.', type: 'news', publishedAt: '2074-04-08' }
+  const data = { title: 'Version Control Proof', body: textBody('Excerpt body.'), type: 'news', publishedAt: '2074-04-08' }
   const id = await cms.create('articles', data, '?draft=true&locale=en')
   const endpoint = `/api/articles/${id}`
   const versions = '/api/articles/versions'
@@ -16,7 +16,7 @@ test('restores an older content version and removes deleted records from public 
   expect(await (await request.get(search)).json()).toMatchObject({ totalDocs: 0 })
   expect(await (await request.get(timeline)).json()).toEqual([])
   expect(await (await request.get('/sitemap.xml')).text()).not.toContain(detail)
-  await cms.update(`${endpoint}?draft=true&locale=zh`, { title: '版本恢复验证', summary: '摘录。' })
+  await cms.update(`${endpoint}?draft=true&locale=zh`, { title: '版本恢复验证', body: textBody('正文。') })
   await cms.update(`${endpoint}?locale=en&publishAllLocales=true`, { _status: 'published' })
 
   const history = await cms.request.get(`${versions}?locale=en&where[parent][equals]=${id}`)
@@ -53,8 +53,8 @@ test('restores an older content version and removes deleted records from public 
 test('bulk publishes selected content while leaving other records in draft', async ({ cms, request }) => {
   const selected = []
   for (const label of ['First', 'Second', 'Unselected']) {
-    const id = await cms.create('articles', { title: `Bulk Proof ${label}`, summary: 'Excerpt.' }, '?draft=true&locale=en')
-    await cms.update(`/api/articles/${id}?locale=zh&draft=true`, { title: `批量发布 ${label}` })
+    const id = await cms.create('articles', { title: `Bulk Proof ${label}`, body: textBody('Body.') }, '?draft=true&locale=en')
+    await cms.update(`/api/articles/${id}?locale=zh&draft=true`, { title: `批量发布 ${label}`, body: textBody('正文。') })
     if (label !== 'Unselected') selected.push(id)
   }
   const query = new URLSearchParams({ 'where[id][in]': selected.join(','), locale: 'en' })

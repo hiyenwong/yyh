@@ -24,7 +24,7 @@ const loadPreview = cache(async (rawLocale: string, collection: string, rawId: s
   if (!user || !verifyPreview(secret, previewScope(locale, collection, id, user.id), token) || !canManage(user, collection)) return null
   const doc = await cms.findByID({ collection, id, locale, fallbackLocale: false, depth: 1, draft: true, overrideAccess: false, user, disableErrors: true })
   if (!doc) return null
-  return { locale, cms, doc }
+  return { locale, collection, cms, doc }
 })
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ locale: string; collection: string; id: string }>; searchParams: Promise<{ token?: string | string[] }> }) {
@@ -37,7 +37,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
 export default async function DraftPreview({ params, searchParams }: { params: Promise<{ locale: string; collection: string; id: string }>; searchParams: Promise<{ token?: string | string[] }> }) {
   const preview = await loadPreview((await params).locale, (await params).collection, (await params).id, (await searchParams).token)
   if (!preview) notFound()
-  const { locale, cms, doc } = preview
+  const { locale, collection, cms, doc } = preview
   const media = 'images' in doc ? doc.images?.[0]
     : 'poster' in doc ? doc.poster : 'cover' in doc ? doc.cover : 'image' in doc ? doc.image : null
   return <article className={`${styles.contentSection} ${styles.reading}`}>
@@ -46,7 +46,8 @@ export default async function DraftPreview({ params, searchParams }: { params: P
     {typeof media === 'object' && media?.url && media.width && media.height && <div className={styles.viewerImage}>
       <WorkImage image={{ url: new URL(media.url, cms.config.serverURL).pathname, alt: media.alt ?? '', width: media.width, height: media.height }} />
     </div>}
-    {doc.summary && <p>{doc.summary}</p>}
+    {/* 文章摘要已并入正文（A16），再单独渲染摘要会重复；其他集合的摘要仍是独立导语。 */}
+    {collection !== 'articles' && doc.summary && <p>{doc.summary}</p>}
     {doc.body && <RichText data={doc.body} />}
   </article>
 }

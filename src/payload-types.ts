@@ -657,25 +657,6 @@ export interface Exhibition {
     | boolean
     | null;
   summary?: string | null;
-  _other_summary?: string | null;
-  _base_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
   originalBody?: {
     root: {
       type: string;
@@ -691,59 +672,7 @@ export interface Exhibition {
     };
     [k: string]: unknown;
   } | null;
-  _other_originalBody?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  _base_originalBody?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_originalBody?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
   searchText?: string | null;
-  _other_searchText?: string | null;
-  _base_searchText?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_searchText?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
   seo?: {
     title?: string | null;
     _other_title?: string | null;
@@ -822,25 +751,6 @@ export interface Article {
     | boolean
     | null;
   summary?: string | null;
-  _other_summary?: string | null;
-  _base_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
   body?: {
     root: {
       type: string;
@@ -982,6 +892,16 @@ export interface Article {
       | null;
     image?: (number | null) | Media;
   };
+  searchText?: string | null;
+  bodyBackup?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Use lowercase letters, numbers and hyphens.
    */
@@ -1736,17 +1656,8 @@ export interface ExhibitionsSelect<T extends boolean = true> {
   _base_body?: T;
   _orig_body?: T;
   summary?: T;
-  _other_summary?: T;
-  _base_summary?: T;
-  _orig_summary?: T;
   originalBody?: T;
-  _other_originalBody?: T;
-  _base_originalBody?: T;
-  _orig_originalBody?: T;
   searchText?: T;
-  _other_searchText?: T;
-  _base_searchText?: T;
-  _orig_searchText?: T;
   seo?:
     | T
     | {
@@ -1775,9 +1686,6 @@ export interface ArticlesSelect<T extends boolean = true> {
   _base_title?: T;
   _orig_title?: T;
   summary?: T;
-  _other_summary?: T;
-  _base_summary?: T;
-  _orig_summary?: T;
   body?: T;
   _other_body?: T;
   _base_body?: T;
@@ -1810,6 +1718,8 @@ export interface ArticlesSelect<T extends boolean = true> {
         _orig_description?: T;
         image?: T;
       };
+  searchText?: T;
+  bodyBackup?: T;
   slug?: T;
   updatedAt?: T;
   createdAt?: T;

@@ -173,8 +173,9 @@ describe('HIY-93 WAL mode (production configuration)', () => {
     exhibitionB = await makeExh('hiy93-exh-b', 'Exhibition B')
 
     const makeArticle = async (slug: string, title: string) => {
-      const created = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { slug, title, summary: 'Summary', type: 'literature' } })
-      await cms.update({ collection: 'articles', id: created.id, locale: 'zh', publishAllLocales: true, data: { title: `${title}中文`, summary: '摘要', _status: 'published' } })
+      const body = { root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'paragraph', version: 1, direction: null, format: '', indent: 0, textFormat: 0, textStyle: '', children: [{ type: 'text', version: 1, detail: 0, format: 0, mode: 'normal', style: '', text: 'Article body' }] }] } }
+      const created = await cms.create({ collection: 'articles', locale: 'en', draft: true, data: { slug, title, body, type: 'literature' } as never })
+      await cms.update({ collection: 'articles', id: created.id, locale: 'zh', publishAllLocales: true, data: { title: `${title}中文`, body, _status: 'published' } as never })
       return created.id as number
     }
     articleA = await makeArticle('hiy93-art-a', 'Article A')

@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { test } from './archive-fixtures'
+import { test, textBody } from './archive-fixtures'
 import { signInPageWithMfaSession } from './mfa-helpers'
 
 async function signIn(page: Page) {
@@ -17,7 +17,7 @@ const isBelow = async (upper: Locator, lower: Locator) => {
 
 const statusBar = (page: Page) => page.getByRole('group', { name: /Language status|语言状态/ })
 
-test('writes an article in both languages at once and publishes the languages one by one', async ({ page, request }) => {
+test('writes an article in both languages at once and publishes the languages one by one', async ({ cms, page, request }) => {
   page.setDefaultTimeout(10_000)
   await signIn(page)
   await page.setViewportSize({ width: 1440, height: 1000 })
@@ -30,12 +30,17 @@ test('writes an article in both languages at once and publishes the languages on
   expect(await isBeside(title, englishTitle)).toBe(true)
   await title.fill('并排标题')
   await englishTitle.fill('Side By Side Title')
-  await page.locator('#field-summary').fill('并排摘要')
-  await page.locator('#field-_other_summary').fill('Side by side summary')
+  await page.locator('#field-source').fill('并排来源')
+  await page.locator('#field-_other_source').fill('Side by side source')
   await page.screenshot({ path: 'test-results/language-pair-wide.png' })
   await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/collections\/articles\/\d+/)
   const id = Number(/articles\/(\d+)/.exec(page.url())?.[1])
+  // A16 后正文必填：并排表单里的图文正文用 API 补上（与 UI 填写的文字字段互不干扰）。
+  await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { body: textBody('并排正文') })
+  await cms.update(`/api/articles/${id}?draft=true&locale=en`, { body: textBody('Side by side body') })
+  await page.reload()
+  await expect(page.locator('#field-title')).toHaveValue('并排标题')
   await expect(title).toHaveValue('并排标题')
   await expect(englishTitle).toHaveValue('Side By Side Title')
   const saved = await (await page.request.get(`/api/articles/${id}?locale=all&draft=true&depth=0`)).json()
@@ -94,7 +99,7 @@ test('opens and saves an article that has no English text, and shows what Englis
   page.setDefaultTimeout(10_000)
   await signIn(page)
   // Published in Chinese only, as before the two languages were published apart.
-  const id = await cms.create('articles', { title: '历史文章', summary: '只有中文摘要' }, '?draft=true&locale=zh')
+  const id = await cms.create('articles', { title: '历史文章', body: textBody('只有中文正文') }, '?draft=true&locale=zh')
   await cms.update(`/api/articles/${id}?locale=zh`, { _status: 'published' })
   await page.goto(`/admin/collections/articles/${id}?locale=zh`)
   await expect(page.locator('#field-title')).toHaveValue('历史文章')
@@ -186,8 +191,8 @@ test('shows unpublished changes at once after only one language of a quote was p
 // On the running server: a take-down of what a filtered list shows leaves the entries it does not show public.
 test('a bulk take-down of a filtered list does not take down what the list does not show', async ({ cms, request }) => {
   const made = async (label: string) => {
-    const id = await cms.create('articles', { title: `Real Bulk ${label}`, summary: 'Excerpt', type: 'literature' }, '?draft=true&locale=en')
-    await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: `真实批量${label}`, summary: '摘录' })
+    const id = await cms.create('articles', { title: `Real Bulk ${label}`, body: textBody('Body'), type: 'literature' }, '?draft=true&locale=en')
+    await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: `真实批量${label}`, body: textBody('正文') })
     return id
   }
   const [shown, englishOnly] = [await made('zh'), await made('en')]

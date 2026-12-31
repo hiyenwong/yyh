@@ -2,9 +2,9 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import type { Payload } from 'payload'
 import sharp from 'sharp'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { getArchive } from '../../../src/lib/content/archive'
 import { searchArchive } from '../../../src/lib/content/search'
-import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
 beforeAll(async () => {
@@ -55,7 +55,8 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
     { type: 'upload', version: 3, relationTo: 'media', value: media.id },
   ] } }
   const article = await cms.create({ collection: 'articles', draft: true, locale: 'en', data: { title: 'Illustrated literature', body, author: 'Writer', publishedAt: '2004-01-01' } })
-  await cms.update({ collection: 'articles', id: article.id, draft: true, locale: 'zh', data: { title: '图文文献', summary: '图文摘要' } })
+  const zhBody = plainTextBody(['图文文章'])
+  await cms.update({ collection: 'articles', id: article.id, draft: true, locale: 'zh', data: { title: '图文文献', summary: '图文摘要', body: zhBody } })
   await cms.update({ collection: 'articles', id: article.id, publishAllLocales: true, data: { _status: 'published' } })
   await cms.updateGlobal({ slug: 'homePage', data: { introduction: 'Studio archive', briefYear: '1943–2023', studioEmail: 'studio@example.test', featuredArtwork: artwork.id, featuredExhibitions: [exhibition.id], _status: 'published' } })
   await cms.updateGlobal({ slug: 'aboutPage', data: { portrait: media.id, photos: [media.id], quote: 'From the archive', quoteBody: body } })
@@ -76,9 +77,10 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
     expect.objectContaining({ type: 'publication', metadata: expect.arrayContaining([{ label: 'Publisher', value: 'Archive Press' }, { label: 'Place', value: 'Shanghai' }]) }),
     expect.objectContaining({ type: 'article', metadata: expect.arrayContaining([{ label: 'Author', value: 'Writer, 2004' }]), body: { root: expect.objectContaining({ children: expect.arrayContaining([expect.objectContaining({ type: 'upload', value: expect.objectContaining({ alt: 'Catalogue plate' }) })]) }) } }),
   ]))
-  const newsArticle = await cms.create({ collection: 'articles', draft: true, locale: 'en', data: { title: 'Studio News Dispatch', type: 'news', summary: 'Studio news summary', publishedAt: '2025-02-01' } })
-  await cms.update({ collection: 'articles', id: newsArticle.id, draft: true, locale: 'zh', data: { title: '工作室新闻', summary: '新闻摘要' } })
+  const newsArticle = await cms.create({ collection: 'articles', draft: true, locale: 'en', data: { title: 'Studio News Dispatch', type: 'news', body: plainTextBody(['Studio news body needle']), publishedAt: '2025-02-01' } })
+  await cms.update({ collection: 'articles', id: newsArticle.id, draft: true, locale: 'zh', data: { title: '工作室新闻', body: plainTextBody(['新闻正文']) } })
   await cms.update({ collection: 'articles', id: newsArticle.id, publishAllLocales: true, data: { _status: 'published' } })
+  await cms.update({ collection: 'articles', id: newsArticle.id, draft: true, locale: 'en', data: { body: plainTextBody(['SECRET_NEWS_DRAFT_TOKEN']) } })
   expect((await searchArchive('zh', '工作室', 1)).totalDocs).toBe(4)
   const studioEn = await searchArchive('en', 'Studio', 1)
   expect(studioEn.docs.map((doc) => `${doc.type}:${doc.category ?? ''}:${doc.slug}`)).toEqual([
@@ -91,6 +93,10 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
   expect(studioEn.docs[2]).toMatchObject({ details: ['Archive Press, Shanghai', 'ISBN: 9781234567897'] })
   expect((await searchArchive('en', 'Studio', 1, ['news'])).docs.map((d) => d.slug)).toEqual(['studio-news-dispatch'])
   expect((await searchArchive('en', 'Studio', 1, ['literature'])).docs).toEqual([])
+  expect((await searchArchive('en', 'news body needle', 1, ['news'])).docs).toMatchObject([{ slug: 'studio-news-dispatch', category: 'news', summary: 'Studio news body needle' }])
+  expect((await searchArchive('en', 'news body needle', 1, ['literature'])).docs).toEqual([])
+  expect((await searchArchive('en', 'SECRET_NEWS_DRAFT_TOKEN', 1, ['news'])).docs).toEqual([])
+  expect((await searchArchive('en', 'SECRET_NEWS_DRAFT_TOKEN', 1)).docs).toEqual([])
   expect((await searchArchive('en', 'Illustrated', 1, ['literature'])).docs).toMatchObject([{ slug: 'illustrated-literature', category: 'literature', summary: 'Illustrated article' }])
   expect((await searchArchive('en', 'Archive team', 1)).docs).toMatchObject([{ slug: 'studio-catalogue' }])
   expect((await searchArchive('en', '%_', 1)).docs).toEqual([])
