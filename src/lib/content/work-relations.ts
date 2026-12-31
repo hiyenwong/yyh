@@ -1,29 +1,12 @@
 import type { Locale } from '../../i18n/locale'
 import type { ArchiveEntry, RelatedExhibition, RelatedPublication } from './types'
 
-export type RelationRef = number | { id: number; _status?: string | null; slug?: string | null }
-export type RelationList = RelationRef[] | null | undefined
-
-export interface PublishedDocRef {
-  id: number
-  slug: string
-  _status?: string | null
-}
-
 export interface RelatedLinkItem {
   slug: string
   title: string
   label: string
   href: string
   year: number | null
-}
-
-function refId(value: RelationRef): number {
-  return typeof value === 'number' ? value : value.id
-}
-
-function isPublishedDoc(doc: { _status?: string | null }): boolean {
-  return doc._status === 'published'
 }
 
 function joinNonEmpty(parts: (string | null | undefined)[], locale: Locale): string {
@@ -88,52 +71,6 @@ export function compareRelatedExhibitions(left: RelatedExhibition, right: Relate
 
 export function compareRelatedPublications(left: RelatedPublication, right: RelatedPublication, locale: Locale): number {
   return compareByYearTitleSlug(left, left.publishedAt, right, right.publishedAt, locale)
-}
-
-// Temporary HIY-118 fallback helper until PR #41 merges into main: unions optional forward relation refs
-// with reverse links from published current-locale documents, filtering strictly to _status === 'published'
-// and deduplicating by id and slug.
-export function collectPublishedRelatedDocs<T extends PublishedDocRef>(
-  publishedTargets: T[],
-  forwardRefs: RelationList,
-  reverseTargets: (PublishedDocRef & { refs: RelationList })[],
-  ownerId: number,
-): T[] {
-  const publishedById = new Map<number, T>()
-  for (const target of publishedTargets) {
-    if (isPublishedDoc(target) && target.slug) publishedById.set(target.id, target)
-  }
-  const seenIds = new Set<number>()
-  const seenSlugs = new Set<string>()
-  const result: T[] = []
-  const addById = (id: number) => {
-    if (seenIds.has(id)) return
-    const target = publishedById.get(id)
-    if (!target || seenSlugs.has(target.slug)) return
-    seenIds.add(id)
-    seenSlugs.add(target.slug)
-    result.push(target)
-  }
-  for (const ref of forwardRefs ?? []) {
-    if (typeof ref !== 'number' && ref._status != null && ref._status !== 'published') continue
-    addById(refId(ref))
-  }
-  for (const candidate of reverseTargets) {
-    if (!isPublishedDoc(candidate)) continue
-    if ((candidate.refs ?? []).some((ref) => refId(ref) === ownerId)) {
-      addById(candidate.id)
-    }
-  }
-  return result
-}
-
-export function collectPublishedRelationSlugs(
-  publishedTargets: PublishedDocRef[],
-  forwardRefs: RelationList,
-  reverseTargets: (PublishedDocRef & { refs: RelationList })[],
-  ownerId: number,
-): string[] {
-  return collectPublishedRelatedDocs(publishedTargets, forwardRefs, reverseTargets, ownerId).map(({ slug }) => slug)
 }
 
 export function relatedLinksForWork(

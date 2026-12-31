@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { prototypeArchive } from '../../src/lib/content/prototype'
 import type { ArchiveEntry, RelatedExhibition, RelatedPublication } from '../../src/lib/content/types'
 import {
-  collectPublishedRelatedDocs,
-  collectPublishedRelationSlugs,
   compareRelatedExhibitions,
   compareRelatedPublications,
   extractFourDigitYear,
@@ -142,43 +140,8 @@ describe('DC-008 sorting', () => {
   })
 })
 
-describe('forward-compatible relation union, draft filtering, and work link resolution', () => {
-  it('unions optional forward relations with reverse relations, filters drafts, and deduplicates by id and slug', () => {
-    const publishedTargets = [
-      { id: 10, slug: 'pub-a', _status: 'published', title: 'A' },
-      { id: 20, slug: 'pub-b', _status: 'published', title: 'B' },
-      { id: 30, slug: 'draft-c', _status: 'draft', title: 'Draft' },
-      { id: 40, slug: 'pub-b', _status: 'published', title: 'Dup B' },
-    ]
-    const forwardRefs = [
-      10,
-      { id: 10, _status: 'published', slug: 'pub-a' },
-      { id: 30, _status: 'draft', slug: 'draft-c' },
-      30,
-      999,
-    ]
-    const reverseTargets = [
-      { id: 20, slug: 'pub-b', _status: 'published', refs: [1, { id: 2 }] },
-      { id: 10, slug: 'pub-a', _status: 'published', refs: [{ id: 1 }] },
-      { id: 30, slug: 'draft-c', _status: 'draft', refs: [1] },
-      { id: 40, slug: 'pub-b', _status: 'published', refs: [1] },
-    ]
-
-    expect(collectPublishedRelatedDocs(publishedTargets, forwardRefs, reverseTargets, 1).map(({ id, slug }) => ({ id, slug })))
-      .toEqual([{ id: 10, slug: 'pub-a' }, { id: 20, slug: 'pub-b' }])
-    expect(collectPublishedRelationSlugs(publishedTargets, forwardRefs, reverseTargets, 1))
-      .toEqual(['pub-a', 'pub-b'])
-
-    // Backward-compatible when forwardRefs is undefined (before backend PR #41 merges).
-    expect(collectPublishedRelationSlugs(publishedTargets, undefined, reverseTargets, 1))
-      .toEqual(['pub-b', 'pub-a'])
-
-    // Empty when neither side references the owner.
-    expect(collectPublishedRelationSlugs(publishedTargets, [], reverseTargets, 999))
-      .toEqual([])
-  })
-
-  it('deduplicates, sorts, and formats PR #41 RelatedExhibition[] / RelatedPublication[] directly from ArchiveEntry', () => {
+describe('work link resolution from PR #41 aggregated ArchiveEntry arrays', () => {
+  it('deduplicates, drops blank slugs, sorts, and formats RelatedExhibition[] / RelatedPublication[] directly from ArchiveEntry', () => {
     const work: ArchiveEntry = {
       type: 'artwork',
       slug: 'w-1',
@@ -186,27 +149,35 @@ describe('forward-compatible relation union, draft filtering, and work link reso
       date: '1989',
       images: [],
       relatedExhibitions: [
+        { slug: '', title: 'Blank Slug Should Drop' },
         { slug: 'ex-reverse', title: 'Reverse Show', venue: 'Museum C' },
         { slug: 'ex-forward', title: 'Forward Show', venue: 'Museum A', startDate: '2025-05-01' },
         { slug: 'ex-both', title: 'Both Sides Show', venue: 'Museum B', startDate: '2026-01-01', year: '2026' },
         { slug: 'ex-both', title: 'Duplicate Should Drop', venue: 'Museum B', year: '2026' },
       ],
       relatedPublications: [
+        { slug: 'pub-undated', title: 'Undated Book', publisher: 'Press C' },
         { slug: 'pub-forward', title: 'Forward Book', publisher: 'Press A', publishedAt: '2024' },
         { slug: 'pub-reverse', title: 'Reverse Book', publisher: 'Press B', place: 'Shanghai', year: '2026' },
         { slug: 'pub-reverse', title: 'Dup Book', publisher: 'Press B', year: '2026' },
       ],
     }
     const result = relatedLinksForWork(work, 'en')
-    expect(result.exhibitions.map((item) => ({ slug: item.slug, href: item.href, label: item.label }))).toEqual([
-      { slug: 'ex-both', href: '/en/exhibitions/ex-both', label: 'Both Sides Show, Museum B, 2026' },
-      { slug: 'ex-forward', href: '/en/exhibitions/ex-forward', label: 'Forward Show, Museum A, 2025' },
-      { slug: 'ex-reverse', href: '/en/exhibitions/ex-reverse', label: 'Reverse Show, Museum C' },
+    expect(result.exhibitions.map((item) => ({ slug: item.slug, href: item.href, label: item.label, year: item.year }))).toEqual([
+      { slug: 'ex-both', href: '/en/exhibitions/ex-both', label: 'Both Sides Show, Museum B, 2026', year: 2026 },
+      { slug: 'ex-forward', href: '/en/exhibitions/ex-forward', label: 'Forward Show, Museum A, 2025', year: 2025 },
+      { slug: 'ex-reverse', href: '/en/exhibitions/ex-reverse', label: 'Reverse Show, Museum C', year: null },
     ])
-    expect(result.publications.map((item) => ({ slug: item.slug, href: item.href, label: item.label }))).toEqual([
-      { slug: 'pub-reverse', href: '/en/publications/pub-reverse', label: 'Reverse Book, Press B, Shanghai, 2026' },
-      { slug: 'pub-forward', href: '/en/publications/pub-forward', label: 'Forward Book, Press A, 2024' },
+    expect(result.publications.map((item) => ({ slug: item.slug, href: item.href, label: item.label, year: item.year }))).toEqual([
+      { slug: 'pub-reverse', href: '/en/publications/pub-reverse', label: 'Reverse Book, Press B, Shanghai, 2026', year: 2026 },
+      { slug: 'pub-forward', href: '/en/publications/pub-forward', label: 'Forward Book, Press A, 2024', year: 2024 },
+      { slug: 'pub-undated', href: '/en/publications/pub-undated', label: 'Undated Book, Press C', year: null },
     ])
+
+    expect(relatedLinksForWork({ relatedExhibitions: undefined, relatedPublications: undefined }, 'en')).toEqual({
+      exhibitions: [],
+      publications: [],
+    })
   })
 
   it.each(['en', 'zh'] as const)('prototype fixtures populate PR #41 RelatedExhibition/RelatedPublication arrays across populated, partial, and empty works in %s', (locale) => {

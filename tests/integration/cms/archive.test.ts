@@ -5,6 +5,7 @@ import { getPayloadClient } from '../../../src/lib/payload/server'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { getArchive } from '../../../src/lib/content/archive'
 import { searchArchive } from '../../../src/lib/content/search'
+import { relatedLinksForWork } from '../../../src/lib/content/work-relations'
 
 let cms: Payload
 beforeAll(async () => {
@@ -109,6 +110,87 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
   expect((await searchArchive('en', 'Archive team', 1)).docs).toMatchObject([{ slug: 'studio-catalogue' }])
   expect((await searchArchive('en', '%_', 1)).docs).toEqual([])
   await cms.updateGlobal({ slug: 'aboutPage', data: { photos: [] } })
+})
+
+it('unions four-way published artwork, exhibition, and publication relations through getArchive without draft leaks', async () => {
+  const data = await sharp({ create: { width: 400, height: 300, channels: 3, background: '#456' } }).jpeg().toBuffer()
+  const media = await cms.create({
+    collection: 'media', file: { data, size: data.length, name: 'four-way.jpg', mimetype: 'image/jpeg' },
+    data: { alt: 'Four-way relation plate' },
+  })
+  const forwardExhibition = await cms.create({
+    collection: 'exhibitions', draft: true, locale: 'en', data: {
+      title: 'Forward Survey', body: plainTextBody(['Forward preface']), startDate: '2026-04-01',
+      poster: media.id, venue: 'East Museum', city: 'Shanghai', country: 'China',
+    },
+  })
+  await cms.update({ collection: 'exhibitions', id: forwardExhibition.id, draft: true, locale: 'zh', data: { title: '正向展览', body: plainTextBody(['正向展览前言']) } })
+  await cms.update({ collection: 'exhibitions', id: forwardExhibition.id, publishAllLocales: true, data: { _status: 'published' } })
+
+  const draftExhibition = await cms.create({
+    collection: 'exhibitions', draft: true, locale: 'en', data: {
+      title: 'Unpublished Draft Show', body: plainTextBody(['Draft preface']), startDate: '2026-05-01', poster: media.id,
+    },
+  })
+
+  const forwardPublication = await cms.create({
+    collection: 'publications', draft: true, locale: 'en', data: {
+      title: 'Forward Monograph', authors: 'Curator', cover: media.id,
+      publisher: 'East Press', publicationPlace: 'Shanghai', publishedAt: '2026-03-01',
+    },
+  })
+  await cms.update({ collection: 'publications', id: forwardPublication.id, draft: true, locale: 'zh', data: { title: '正向图录' } })
+  await cms.update({ collection: 'publications', id: forwardPublication.id, publishAllLocales: true, data: { _status: 'published' } })
+
+  const draftPublication = await cms.create({
+    collection: 'publications', draft: true, locale: 'en', data: {
+      title: 'Unpublished Draft Book', authors: 'Curator', cover: media.id, publishedAt: '2026-06-01',
+    },
+  })
+
+  const fourWayWork = await cms.create({
+    collection: 'artworks', draft: true, locale: 'en', data: {
+      title: 'Four-Way Relation Painting', dateValue: '1992', datePrecision: 'year', images: [media.id],
+      relatedExhibitions: [forwardExhibition.id, draftExhibition.id],
+      relatedPublications: [forwardPublication.id, draftPublication.id],
+    },
+  })
+  await cms.update({ collection: 'artworks', id: fourWayWork.id, draft: true, locale: 'zh', data: { title: '四向关联画作' } })
+  await cms.update({ collection: 'artworks', id: fourWayWork.id, publishAllLocales: true, data: { _status: 'published' } })
+
+  const reverseExhibition = await cms.create({
+    collection: 'exhibitions', draft: true, locale: 'en', data: {
+      title: 'Reverse Survey', body: plainTextBody(['Reverse preface']), startDate: '2024-02-01',
+      poster: media.id, venue: 'West Hall', artworks: [fourWayWork.id],
+    },
+  })
+  await cms.update({ collection: 'exhibitions', id: reverseExhibition.id, draft: true, locale: 'zh', data: { title: '反向展览', body: plainTextBody(['反向展览前言']) } })
+  await cms.update({ collection: 'exhibitions', id: reverseExhibition.id, publishAllLocales: true, data: { _status: 'published' } })
+
+  const reversePublication = await cms.create({
+    collection: 'publications', draft: true, locale: 'en', data: {
+      title: 'Reverse Monograph', authors: 'Editor', cover: media.id,
+      publisher: 'West Press', publishedAt: '2024-08-01', relatedArtworks: [fourWayWork.id],
+    },
+  })
+  await cms.update({ collection: 'publications', id: reversePublication.id, draft: true, locale: 'zh', data: { title: '反向图录' } })
+  await cms.update({ collection: 'publications', id: reversePublication.id, publishAllLocales: true, data: { _status: 'published' } })
+
+  const enArchive = await getArchive('en')
+  const workEntry = enArchive.entries.find((entry) => entry.type === 'artwork' && entry.slug === 'four-way-relation-painting')!
+  const links = relatedLinksForWork(workEntry, 'en')
+  expect(links.exhibitions.map((item) => item.label)).toEqual([
+    'Forward Survey, East Museum, Shanghai, China, 2026',
+    'Reverse Survey, West Hall, 2024',
+  ])
+  expect(links.publications.map((item) => item.label)).toEqual([
+    'Forward Monograph, East Press, Shanghai, 2026',
+    'Reverse Monograph, West Press, 2024',
+  ])
+  expect(enArchive.entries.find((entry) => entry.type === 'exhibition' && entry.slug === 'forward-survey')?.related)
+    .toEqual(['four-way-relation-painting'])
+  expect(enArchive.entries.find((entry) => entry.type === 'publication' && entry.slug === 'forward-monograph')?.related)
+    .toEqual(['four-way-relation-painting'])
 })
 
 it('keeps prototype queries accessible only in the fixture test environment', async () => {
