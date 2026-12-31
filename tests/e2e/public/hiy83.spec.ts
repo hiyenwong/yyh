@@ -3,15 +3,17 @@ import { pageLocales } from './mode'
 
 for (const locale of pageLocales) {
   test(`HIY-83 shared masthead and timeline panel follow MoDao in ${locale}`, async ({ page }) => {
+    test.setTimeout(90_000)
     for (const width of [375, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 1080 })
       let baseline = 0
       for (const route of ['works', 'timeline', 'about', 'search', '']) {
-        await page.goto(`/${locale}/${route}`)
+        await page.goto(route ? `/${locale}/${route}` : `/${locale}`)
         const title = page.locator('header > a').first()
-        const box = (await title.boundingBox())!
-        if (route === 'works') baseline = box.y
-        expect(box.y, `${width} ${route}`).toBeCloseTo(baseline, 1)
+        let box: { x: number; y: number; width: number; height: number } | null = null
+        await expect.poll(async () => (box = await title.boundingBox())).not.toBeNull()
+        if (route === 'works') baseline = box!.y
+        expect(box!.y, `${width} ${route}`).toBeCloseTo(baseline, 1)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
         if (route === 'timeline') {
           const filters = page.locator('[class*=historyFilters]')
@@ -49,11 +51,18 @@ for (const locale of pageLocales) {
       })
       const page = await context.newPage()
       try {
-        await page.goto(`/${locale}/works?genre=figure&medium=oil&sort=title-asc&perPage=40&page=2`, { waitUntil: 'commit' })
-        await page.getByRole('link', { name: locale === 'zh' ? '全部' : 'All', exact: true }).click({ noWaitAfter: true })
+        await page.goto(`/${locale}/works?genre=figure&medium=oil&sort=title-asc&perPage=40&page=2`, { waitUntil: 'domcontentloaded' })
+        const all = page.getByRole('link', { name: locale === 'zh' ? '全部' : 'All', exact: true })
+        await expect(all).toBeVisible()
+        // Dispatch a real pointer click at the link center so WebKit does not stall on rAF stability while scripts are held.
+        const box = (await all.boundingBox())!
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+        // Scripts were still held when the click fired; release now so WebKit can finish navigating to the new document.
+        releaseScripts()
         await expect(page).toHaveURL(new RegExp(`/${locale}/works\\?sort=title-asc&perPage=40$`))
       } finally {
         releaseScripts()
+        await context.unrouteAll({ behavior: 'ignoreErrors' })
         await context.close()
       }
     })

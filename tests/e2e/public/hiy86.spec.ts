@@ -93,6 +93,7 @@ for (const locale of pageLocales) {
       await input.fill('999999999999999999999999')
       await input.press('Enter')
       await expect(input).toHaveValue('2')
+      await page.waitForLoadState('load')
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await page.setViewportSize({ width: 1920, height: 1080 })
       await page.goto(`/${locale}/works?perPage=40&sort=size-desc&genre=figure&genre=abstract&genre=landscape`)
