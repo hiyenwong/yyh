@@ -333,8 +333,10 @@ export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook 
   return data
 }
 
-// A nested request has a context of its own, so what it sets does not leak into the save or read in progress.
-function nestedPairRequest(req: PayloadRequest, context: Record<string, unknown>): PayloadRequest {
+// A nested request has a context of its own and inherits isolated upload state (no file,
+// payloadUploadSizes, or query.uploadEdits) from nestedRequest so paired reads/writes never
+// re-run image edits or clear the outer req.file.
+export function nestedPairRequest(req: PayloadRequest, context: Record<string, unknown>): PayloadRequest {
   const nested = isolateObjectProperty(nestedRequest(req), ['context'])
   nested.context = context
   return nested
