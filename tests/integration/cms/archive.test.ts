@@ -76,7 +76,22 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
     expect.objectContaining({ type: 'publication', metadata: expect.arrayContaining([{ label: 'Publisher', value: 'Archive Press' }, { label: 'Place', value: 'Shanghai' }]) }),
     expect.objectContaining({ type: 'article', metadata: expect.arrayContaining([{ label: 'Author', value: 'Writer, 2004' }]), body: { root: expect.objectContaining({ children: expect.arrayContaining([expect.objectContaining({ type: 'upload', value: expect.objectContaining({ alt: 'Catalogue plate' }) })]) }) } }),
   ]))
-  expect((await searchArchive('zh', '工作室', 1)).totalDocs).toBe(3)
+  const newsArticle = await cms.create({ collection: 'articles', draft: true, locale: 'en', data: { title: 'Studio News Dispatch', type: 'news', summary: 'Studio news summary', publishedAt: '2025-02-01' } })
+  await cms.update({ collection: 'articles', id: newsArticle.id, draft: true, locale: 'zh', data: { title: '工作室新闻', summary: '新闻摘要' } })
+  await cms.update({ collection: 'articles', id: newsArticle.id, publishAllLocales: true, data: { _status: 'published' } })
+  expect((await searchArchive('zh', '工作室', 1)).totalDocs).toBe(4)
+  const studioEn = await searchArchive('en', 'Studio', 1)
+  expect(studioEn.docs.map((doc) => `${doc.type}:${doc.category ?? ''}:${doc.slug}`)).toEqual([
+    'artwork::studio-landscape',
+    'exhibition::studio-survey',
+    'publication::studio-catalogue',
+    'article:news:studio-news-dispatch',
+  ])
+  expect(studioEn.docs[0]).toMatchObject({ details: ['Oil'], dimensions: '25 × 40 × 2 cm' })
+  expect(studioEn.docs[2]).toMatchObject({ details: ['Archive Press, Shanghai', 'ISBN: 9781234567897'] })
+  expect((await searchArchive('en', 'Studio', 1, ['news'])).docs.map((d) => d.slug)).toEqual(['studio-news-dispatch'])
+  expect((await searchArchive('en', 'Studio', 1, ['literature'])).docs).toEqual([])
+  expect((await searchArchive('en', 'Illustrated', 1, ['literature'])).docs).toMatchObject([{ slug: 'illustrated-literature', category: 'literature', summary: 'Illustrated article' }])
   expect((await searchArchive('en', 'Archive team', 1)).docs).toMatchObject([{ slug: 'studio-catalogue' }])
   expect((await searchArchive('en', '%_', 1)).docs).toEqual([])
   await cms.updateGlobal({ slug: 'aboutPage', data: { photos: [] } })
