@@ -16,7 +16,7 @@ test('follows the desktop MoDao composition for the catalogue, viewer and readin
   await expect(page.getByRole('banner')).toBeHidden()
   const viewer = page.locator('[data-archive-page=viewer]')
   const art = await viewer.getByRole('img').boundingBox()
-  const caption = await viewer.getByRole('heading').boundingBox()
+  const caption = await viewer.getByRole('heading', { level: 1 }).boundingBox()
   expect(art?.x).toBeGreaterThan(caption?.x ?? 0)
   await expect(page.getByRole('link', { name: 'Close' })).toBeVisible()
   await page.goto('/en/publications/exhibition-catalogue')

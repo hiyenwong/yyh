@@ -36,24 +36,24 @@ for (const [locale, button, heading, closeLabel, categories] of [
       const term = locale === 'zh' ? '余友涵' : 'Yu'
       await page.goto(`${basePath}/${locale}/search?q=${encodeURIComponent(term)}`)
       await expect(page.locator('[data-search-total]')).toBeVisible()
-      await expect(page.locator('[data-search-category="exhibition"]')).toHaveCount(1)
+      await expect(page.locator('[data-search-category="exhibition"]')).toHaveCount(3)
       await expect(page.locator('[data-search-category="literature"]').first()).toBeVisible()
-      await expect(page.locator('[data-search-category="publication"]')).toHaveCount(1)
+      await expect(page.locator('[data-search-category="publication"]')).toHaveCount(2)
 
       // Check exhibition only -> instant update, hides other categories.
       await page.getByRole('checkbox', { name: categories.exhibition, exact: true }).check()
       await expect.poll(() => new URL(page.url()).searchParams.getAll('in')).toEqual(['exhibition'])
-      await expect(page.locator('[data-search-category="exhibition"]')).toHaveCount(1)
+      await expect(page.locator('[data-search-category="exhibition"]')).toHaveCount(3)
       await expect(page.locator('[data-search-category="literature"]')).toHaveCount(0)
       await expect(page.locator('[data-search-category="publication"]')).toHaveCount(0)
-      await expect(page.locator('[data-search-total]')).toContainText('1')
+      await expect(page.locator('[data-search-total]')).toContainText('3')
 
       // Add publication -> multi-select OR.
       await page.getByRole('checkbox', { name: categories.publication, exact: true }).check()
       await expect.poll(() => new URL(page.url()).searchParams.getAll('in')).toEqual(['exhibition', 'publication'])
-      await expect(page.locator('[data-search-category="exhibition"]')).toHaveCount(1)
-      await expect(page.locator('[data-search-category="publication"]')).toHaveCount(1)
-      await expect(page.locator('[data-search-total]')).toContainText('2')
+      await expect(page.locator('[data-search-category="exhibition"]')).toHaveCount(3)
+      await expect(page.locator('[data-search-category="publication"]')).toHaveCount(2)
+      await expect(page.locator('[data-search-total]')).toContainText('5')
 
       // Uncheck all -> restores all categories.
       await page.getByRole('checkbox', { name: categories.exhibition, exact: true }).uncheck()
@@ -116,7 +116,7 @@ for (const [locale, button, heading, closeLabel, categories] of [
         await page.getByRole('button', { name: button, exact: true }).click()
         await expect.poll(() => new URL(page.url()).searchParams.getAll('in')).toEqual(['exhibition'])
         expect(new URL(page.url()).pathname).toBe(`${basePath}/${locale}/search`)
-        await expect(page.locator('[data-search-category="exhibition"]')).toHaveCount(1)
+        await expect(page.locator('[data-search-category="exhibition"]')).toHaveCount(3)
         await expect(page.locator('[data-search-category="publication"]')).toHaveCount(0)
       })
     })
