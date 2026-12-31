@@ -87,15 +87,22 @@ export const verifyEndpoint: PayloadHandler = async (req) => {
 
 // Enrollment tokens arrive via the Authorization: MFA <token> header; the session cookie
 // is also accepted so an already-enrolled user can rotate credentials from a full session.
-function enrollmentClaims(req: PayloadRequest): { userId: number | string } | null {
+type EnrollmentAuth = {
+  userId: number | string
+  enrollJti: string | null
+  viaEnrollToken: boolean
+}
+
+function enrollmentClaims(req: PayloadRequest): EnrollmentAuth | null {
   const headerToken = mfaHeader(req)
   if (headerToken) {
     const claims = verifyMfaToken(headerToken, 'mfa-enroll')
-    return claims ? { userId: claims.u } : null
+    if (!claims || isMfaTokenConsumed(claims.jti)) return null
+    return { userId: claims.u, enrollJti: claims.jti, viaEnrollToken: true }
   }
   const cookieToken = parseCookies(req.headers).get(`${req.payload.config.cookiePrefix}-token`)
   if (cookieToken && verifyMfaToken(cookieToken, 'session') && req.user) {
-    return { userId: req.user.id }
+    return { userId: req.user.id, enrollJti: null, viaEnrollToken: false }
   }
   return null
 }
@@ -103,6 +110,10 @@ function enrollmentClaims(req: PayloadRequest): { userId: number | string } | nu
 export const enrollBeginEndpoint: PayloadHandler = async (req) => {
   const auth = enrollmentClaims(req)
   if (!auth) return fail(401, 'UNAUTHENTICATED')
+  if (auth.viaEnrollToken) {
+    const existing = await findUserById(req.payload, auth.userId)
+    if (!existing || existing.totpEnabled) return fail(401, 'UNAUTHENTICATED')
+  }
   const keys = limiterKeys('enroll-begin', String(auth.userId), requestIp(req))
   const limited = checkRateLimits(keys, codeLimiter)
   if (!limited.allowed) return fail(429, 'RATE_LIMITED', { retryAfterSeconds: limited.retryAfterSeconds })
@@ -116,12 +127,17 @@ export const enrollVerifyEndpoint: PayloadHandler = async (req) => {
   const body = await readJsonBody(req)
   const auth = enrollmentClaims(req)
   if (!auth) return fail(401, 'UNAUTHENTICATED')
+  if (auth.viaEnrollToken) {
+    const existing = await findUserById(req.payload, auth.userId)
+    if (!existing || existing.totpEnabled) return fail(401, 'UNAUTHENTICATED')
+  }
   const keys = limiterKeys('enroll-verify', String(auth.userId), requestIp(req))
   const limited = checkRateLimits(keys, codeLimiter)
   if (!limited.allowed) return fail(429, 'RATE_LIMITED', { retryAfterSeconds: limited.retryAfterSeconds })
 
   try {
     const { codes } = await verifyTotpEnrollment(req.payload, auth.userId, stringField(body.code))
+    if (auth.enrollJti) markMfaTokenConsumed(auth.enrollJti)
     resetFailureKeys(keys)
     const user = await findUserById(req.payload, auth.userId)
     const token = user ? issueSessionToken(req.payload, user) : null

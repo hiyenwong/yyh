@@ -387,4 +387,123 @@ describe('HIY-9 MFA backend integration & hardening', () => {
     )
     expect(blocked.status).toBe(429)
   })
+
+  it('rejects replaying a used enrollmentToken on GET /api/users/mfa/enroll-begin and keeps existing MFA secrets untouched', async () => {
+    const target = await createUserWithPassword(cms, {
+      email: 'mfa-replay-begin@example.test',
+      password: 'replay-begin-password-1234',
+      role: 'editor',
+    })
+    const loginRes = await loginEndpoint(
+      jsonRequest(cms, { body: { email: target.email, password: 'replay-begin-password-1234' } }),
+    )
+    expect(loginRes.status).toBe(200)
+    const { enrollmentToken } = (await loginRes.json()) as { enrollmentToken: string }
+
+    const beginRes = await enrollBeginEndpoint(
+      jsonRequest(cms, { method: 'GET', path: '/api/users/mfa/enroll-begin', headers: { Authorization: `MFA ${enrollmentToken}` } }),
+    )
+    expect(beginRes.status).toBe(200)
+    const { secret } = (await beginRes.json()) as { secret: string }
+
+    const verifyRes = await enrollVerifyEndpoint(
+      jsonRequest(cms, {
+        path: '/api/users/mfa/enroll-verify',
+        headers: { Authorization: `MFA ${enrollmentToken}` },
+        body: { code: totp(secret, Date.now() - 30_000) },
+      }),
+    )
+    expect(verifyRes.status).toBe(200)
+
+    const [before] = await rawRows(
+      `SELECT totp_secret, totp_pending_secret, recovery_codes FROM users WHERE email = '${target.email}'`,
+    )
+    expect(before.totp_pending_secret).toBeNull()
+
+    // Immediate replay is blocked by single-use jti consumption.
+    const replayConsumed = await enrollBeginEndpoint(
+      jsonRequest(cms, { method: 'GET', path: '/api/users/mfa/enroll-begin', headers: { Authorization: `MFA ${enrollmentToken}` } }),
+    )
+    expect(replayConsumed.status).toBe(401)
+    expect(await replayConsumed.json()).toEqual({ error: 'UNAUTHENTICATED' })
+
+    // Even after clearing in-memory consumed jtis (e.g. process restart or another pre-enrollment token),
+    // the DB totpEnabled check still rejects enrollment tokens for already-enrolled accounts.
+    resetConsumedMfaTokensForTests()
+    const replayAfterClear = await enrollBeginEndpoint(
+      jsonRequest(cms, { method: 'GET', path: '/api/users/mfa/enroll-begin', headers: { Authorization: `MFA ${enrollmentToken}` } }),
+    )
+    expect(replayAfterClear.status).toBe(401)
+    expect(await replayAfterClear.json()).toEqual({ error: 'UNAUTHENTICATED' })
+
+    const [after] = await rawRows(
+      `SELECT totp_secret, totp_pending_secret, recovery_codes FROM users WHERE email = '${target.email}'`,
+    )
+    expect(after.totp_pending_secret).toBeNull()
+    expect(after.totp_secret).toBe(before.totp_secret)
+    expect(after.recovery_codes).toBe(before.recovery_codes)
+  })
+
+  it('rejects replaying a used enrollmentToken on POST /api/users/mfa/enroll-verify and keeps existing MFA secrets untouched', async () => {
+    const target = await createUserWithPassword(cms, {
+      email: 'mfa-replay-verify@example.test',
+      password: 'replay-verify-password-1234',
+      role: 'editor',
+    })
+    const loginRes = await loginEndpoint(
+      jsonRequest(cms, { body: { email: target.email, password: 'replay-verify-password-1234' } }),
+    )
+    expect(loginRes.status).toBe(200)
+    const { enrollmentToken } = (await loginRes.json()) as { enrollmentToken: string }
+
+    const beginRes = await enrollBeginEndpoint(
+      jsonRequest(cms, { method: 'GET', path: '/api/users/mfa/enroll-begin', headers: { Authorization: `MFA ${enrollmentToken}` } }),
+    )
+    expect(beginRes.status).toBe(200)
+    const { secret } = (await beginRes.json()) as { secret: string }
+
+    const verifyRes = await enrollVerifyEndpoint(
+      jsonRequest(cms, {
+        path: '/api/users/mfa/enroll-verify',
+        headers: { Authorization: `MFA ${enrollmentToken}` },
+        body: { code: totp(secret, Date.now() - 30_000) },
+      }),
+    )
+    expect(verifyRes.status).toBe(200)
+
+    const [before] = await rawRows(
+      `SELECT totp_secret, totp_pending_secret, recovery_codes FROM users WHERE email = '${target.email}'`,
+    )
+    expect(before.totp_pending_secret).toBeNull()
+
+    // Immediate replay is blocked by single-use jti consumption.
+    const replayConsumed = await enrollVerifyEndpoint(
+      jsonRequest(cms, {
+        path: '/api/users/mfa/enroll-verify',
+        headers: { Authorization: `MFA ${enrollmentToken}` },
+        body: { code: totp(secret, Date.now()) },
+      }),
+    )
+    expect(replayConsumed.status).toBe(401)
+    expect(await replayConsumed.json()).toEqual({ error: 'UNAUTHENTICATED' })
+
+    // Even after clearing in-memory consumed jtis, DB totpEnabled check rejects the enrollment token.
+    resetConsumedMfaTokensForTests()
+    const replayAfterClear = await enrollVerifyEndpoint(
+      jsonRequest(cms, {
+        path: '/api/users/mfa/enroll-verify',
+        headers: { Authorization: `MFA ${enrollmentToken}` },
+        body: { code: totp(secret, Date.now()) },
+      }),
+    )
+    expect(replayAfterClear.status).toBe(401)
+    expect(await replayAfterClear.json()).toEqual({ error: 'UNAUTHENTICATED' })
+
+    const [after] = await rawRows(
+      `SELECT totp_secret, totp_pending_secret, recovery_codes FROM users WHERE email = '${target.email}'`,
+    )
+    expect(after.totp_pending_secret).toBeNull()
+    expect(after.totp_secret).toBe(before.totp_secret)
+    expect(after.recovery_codes).toBe(before.recovery_codes)
+  })
 })
