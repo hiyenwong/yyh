@@ -6,7 +6,7 @@ import {
 import { formatAdminURL } from 'payload/shared'
 import { adminMessage } from '../../i18n/admin'
 import { type Language } from '../../lib/content/languages'
-import { englishOf, englishPublishBody, writeUnpublishedMark } from './english-publish'
+import { englishOf, englishPublishBody, sharedValuesOf, writeUnpublishedMark } from './english-publish'
 import { requestStatus } from './publish-requests'
 import { showOperationNotice } from './operation-notice'
 import { useRetrySubmit } from './useRetrySubmit'
@@ -59,8 +59,10 @@ export function PublishMenu() {
       if (await submit({ action: address({ locale: language, publishSpecificLocale: language }), overrides: { _status: 'published' } })) done()
       return
     }
-    // What the English fields hold now, before anything is saved: the page's own view of the English text.
-    const opened = englishOf(getData())
+    // What the English and shared fields hold now, before anything is saved: the page's own view at click time.
+    const formBeforeSave = getData()
+    const opened = englishOf(formBeforeSave)
+    const sharedAtClick = sharedValuesOf(formBeforeSave)
     // A global is updated with POST, a record of a collection with PATCH; a new record is created with POST.
     const method = globalSlug || !id ? 'POST' : 'PATCH'
     let draftSaved = false
@@ -71,7 +73,7 @@ export function PublishMenu() {
     }
     const outcome = await requestStatus(
       address({ locale: language, publishSpecificLocale: language, 'fallback-locale': 'null' }), 'published',
-      adminMessage(ui, 'It could not be published.', '没有发布成功。'), method, englishPublishBody(opened, getData()),
+      adminMessage(ui, 'It could not be published.', '没有发布成功。'), method, englishPublishBody(opened, getData(), sharedAtClick),
     )
     if (outcome.kind !== 'done') {
       setModified(true)

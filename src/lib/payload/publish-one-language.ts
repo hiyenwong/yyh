@@ -1,6 +1,6 @@
-import type { AfterErrorHook, CollectionAfterChangeHook, CollectionBeforeOperationHook, CollectionSlug, GlobalAfterChangeHook, GlobalBeforeOperationHook, GlobalSlug, PayloadRequest, Where } from 'payload'
+import type { AfterErrorHook, CollectionAfterChangeHook, CollectionBeforeOperationHook, CollectionSlug, Field, GlobalAfterChangeHook, GlobalBeforeOperationHook, GlobalSlug, PayloadRequest, Where } from 'payload'
 import { localizedPaths } from '../../fields/language-pair'
-import { asLanguage, otherLanguage, readPath, sameValue, writePath } from '../content/languages'
+import { asLanguage, otherLanguage, plainValue, readPath, sameValue, writePath } from '../content/languages'
 import {
   adapterDatabasePath, evictSqliteClient, holdWriteLock, isDatabaseOrUnknownError, logHiy78Alert,
   quoteIdent, releaseWriteLock, sqliteBaseName, sqliteTableName, verifyOnDisk, writeTargetKey,
@@ -97,13 +97,17 @@ export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
       const { id: rawId, overrideAccess, publishSpecificLocale } = args as { id?: unknown; overrideAccess?: boolean; publishSpecificLocale?: string }
       const id = isCollection ? recordId(rawId) : null
       // Anything else is left to Payload, which answers it as it always did.
-      if (operation !== 'update' || !publishSpecificLocale || id === undefined) return args
-      // A request that must pass the access check and has no user is refused by Payload afterwards: nothing is read for it.
+      if (operation !== 'update' || id === undefined) return args
+      // Nested paired-language writes already run inside the outer request's write lock; never re-acquire (would deadlock).
+      if (req.context.isPairWrite) return args
+      // A request that must pass the access check and has no user is refused by Payload afterwards: nothing is locked or read for it.
       if (!req.user && overrideAccess !== true) return args
-      // HIY-78: hold the per-record write lock from the public-row read through the corrections and
-      // the pair-language save, so two publishes of the same record cannot interleave their writes.
+      // HIY-78 / HIY-93: hold the per-record write lock across all authenticated updates (draft saves,
+      // full publishes, and single-language publishes) so baseline checks, writes, corrections and
+      // independent on-disk verification share a single serialized boundary.
       const lockTarget = isCollection ? { collection: target.collection, id: id as number } : { global: target.global }
       const release = await holdWriteLock(req, lockTarget)
+      if (!publishSpecificLocale) return args
       try {
         const record = await readRecord(req, target, id)
         req.context.publicBefore = { id, language: publishSpecificLocale, record } satisfies Before
@@ -129,6 +133,7 @@ export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
       const kept = otherLanguage(publishedLocale)
       const fields = ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
       const paths = fixedPaths ?? localizedPaths(fields)
+      const sharedDiskFields = collectSharedDiskFields(fields)
       const id = isCollection ? before.id : null
       const lockTarget = isCollection ? { collection: target.collection, id: id as number } : { global: target.global }
       const targetKey = writeTargetKey(lockTarget)
@@ -143,7 +148,7 @@ export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
         releaseWriteLock(req)
         throw err
       }
-      const correct = async (): Promise<Record<string, unknown>> => {
+      const correct = async (): Promise<{ localized: Record<string, unknown>; shared: Record<string, unknown> }> => {
         // The read is part of the attempt, so a failed read is retried and put back like a failed write.
         const now = await readRecord(req, target, id)
         // The database replaces the languages of a text it is given, so each text goes in with both of its languages.
@@ -152,15 +157,18 @@ export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
         await writeRecord(req, target, id, data, kept)
         await fixLatestPublishedVersion(req, target, id, data, kept)
         await sweepStaleLatest(req, target, id)
-        return Object.fromEntries(paths.map((path) => [path, readPath(now, `${path}.${publishedLocale}`) ?? null]))
+        return {
+          localized: Object.fromEntries(paths.map((path) => [path, readPath(now, `${path}.${publishedLocale}`) ?? null])),
+          shared: Object.fromEntries(sharedDiskFields.map((field) => [field.path, plainValue(readPath(now, field.path))])),
+        }
       }
       // Correct, then read the decisive rows back on an independent connection (HIY-78).
       // Before any retry, evict the potentially poisoned SQLite client so the retry runs on a brand-new connection.
       let failure: unknown
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          const expectedPublished = await correct()
-          await verifyPublishOnDisk(req, target, id, before, publishedLocale, kept, paths, expectedPublished, preDraft, targetKey)
+          const expected = await correct()
+          await verifyPublishOnDisk(req, target, id, before, publishedLocale, kept, paths, expected.localized, sharedDiskFields, expected.shared, preDraft, targetKey)
           failure = undefined
           break
         } catch (err) {
@@ -195,6 +203,7 @@ export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
       return doc
     },
     releaseLock: async (args) => {
+      if (args.req.context.isPairWrite) return args.doc
       releaseWriteLock(args.req)
       return args.doc
     },
@@ -233,6 +242,42 @@ async function latestDraftSnapshot(req: PayloadRequest, target: Target, id: numb
   return { id: Number(row.id), values: Object.fromEntries(paths.map((path) => [path, readPath(version, `${path}.${kept}`) ?? null])) }
 }
 
+type SharedDiskField =
+  | { kind: 'column'; path: string; column: string }
+  | { kind: 'rels'; path: string; relationColumn: string }
+
+function collectSharedDiskFields(fields: Field[], prefix = ''): SharedDiskField[] {
+  return fields.flatMap((field): SharedDiskField[] => {
+    if (field.type === 'tabs') {
+      return field.tabs.flatMap((tab) =>
+        collectSharedDiskFields(tab.fields, 'name' in tab && tab.name ? `${prefix}${tab.name}.` : prefix))
+    }
+    if (field.type === 'row' || field.type === 'collapsible') {
+      return collectSharedDiskFields(field.fields, prefix)
+    }
+    if (field.type === 'group' && 'name' in field && field.name) {
+      return collectSharedDiskFields(field.fields, `${prefix}${field.name}.`)
+    }
+    const named = field as {
+      name?: string; localized?: boolean; virtual?: unknown; hasMany?: boolean; relationTo?: string | string[]
+      admin?: { hidden?: boolean; readOnly?: boolean }
+    }
+    if (!named.name || field.type === 'ui' || named.localized || named.virtual || named.admin?.hidden || named.admin?.readOnly || named.name.startsWith('_') || ['id', 'createdAt', 'updatedAt'].includes(named.name)) {
+      return []
+    }
+    const path = `${prefix}${named.name}`
+    const colBase = sqliteBaseName(path.replaceAll('.', '_'))
+    if (field.type === 'relationship' || field.type === 'upload') {
+      if (named.hasMany) {
+        if (typeof named.relationTo !== 'string') return []
+        return [{ kind: 'rels', path, relationColumn: `${sqliteBaseName(named.relationTo)}_id` }]
+      }
+      return [{ kind: 'column', path, column: `${colBase}_id` }]
+    }
+    return [{ kind: 'column', path, column: colBase }]
+  })
+}
+
 // HIY-78: after the flow reports success, read the decisive rows back on a brand-new independent
 // read-only connection. A missing or changed value means a write was silently lost — report it
 // instead of answering success. This narrows the partial-failure window; it is not an atomic boundary.
@@ -245,6 +290,8 @@ async function verifyPublishOnDisk(
   kept: string,
   paths: string[],
   expectedPublished: Record<string, unknown>,
+  sharedFields: SharedDiskField[],
+  expectedShared: Record<string, unknown>,
   preDraft: { id: number; values: Record<string, unknown> } | null,
   targetKey: string,
 ): Promise<void> {
@@ -280,6 +327,47 @@ async function verifyPublishOnDisk(
         [kept],
       )
       return sameValue(row?.value ?? null, keptPublicValue(before, path)) ? null : `latest published version ${path} (${kept}) on disk is ${JSON.stringify(row?.value ?? null)}`
+    })
+  }
+  const columnShared = sharedFields.filter((field): field is Extract<SharedDiskField, { kind: 'column' }> => field.kind === 'column')
+  const relsShared = sharedFields.filter((field): field is Extract<SharedDiskField, { kind: 'rels' }> => field.kind === 'rels')
+  if (columnShared.length) {
+    checks.push(async (db) => {
+      const columns = new Set((await db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(base)})`)).map((c) => c.name))
+      const failures: string[] = []
+      for (const field of columnShared) {
+        if (!columns.has(field.column)) {
+          failures.push(`expected shared column ${base}.${field.column} missing on disk`)
+          continue
+        }
+        const row = await db.get<{ value: unknown }>(`SELECT ${quoteIdent(field.column)} AS value FROM ${quoteIdent(base)} WHERE id = ${parentId}`)
+        if (!sameValue(row?.value ?? null, expectedShared[field.path] ?? null)) {
+          failures.push(`public shared ${field.path} on disk is ${JSON.stringify(row?.value ?? null)}`)
+        }
+      }
+      return failures.length ? failures.join('; ') : null
+    })
+  }
+  if (relsShared.length) {
+    const relsTable = sqliteTableName(adapter, `${sqliteBaseName(slug)}_rels`)
+    checks.push(async (db) => {
+      const columns = new Set((await db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(relsTable)})`)).map((c) => c.name))
+      const failures: string[] = []
+      for (const field of relsShared) {
+        if (!columns.has(field.relationColumn)) {
+          failures.push(`expected shared relation column ${relsTable}.${field.relationColumn} missing on disk`)
+          continue
+        }
+        const rows = await db.all<{ value: unknown }>(
+          `SELECT ${quoteIdent(field.relationColumn)} AS value FROM ${quoteIdent(relsTable)} WHERE parent_id = ${parentId} AND path = ? ORDER BY "order" ASC, id ASC`,
+          [field.path],
+        )
+        const ids = rows.map((row) => row.value).filter((value) => value !== null && value !== undefined)
+        if (!sameValue(ids, expectedShared[field.path] ?? null)) {
+          failures.push(`public shared relation ${field.path} on disk is ${JSON.stringify(ids)}`)
+        }
+      }
+      return failures.length ? failures.join('; ') : null
     })
   }
   if (preDraft) {

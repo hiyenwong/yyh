@@ -1411,10 +1411,28 @@ export interface Quote {
    * The quote links to this article once it is published.
    */
   sourceArticle?: (number | null) | Article;
+  _sbase_sourceArticle?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Used when no published article is selected.
    */
   sourceUrl?: string | null;
+  _sbase_sourceUrl?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1968,7 +1986,9 @@ export interface QuotesSelect<T extends boolean = true> {
   _base_author?: T;
   _orig_author?: T;
   sourceArticle?: T;
+  _sbase_sourceArticle?: T;
   sourceUrl?: T;
+  _sbase_sourceUrl?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -2076,7 +2096,25 @@ export interface HomePage {
    * One artwork. It may also appear in the works section. If none is selected, the first published artwork is shown.
    */
   featuredArtwork?: (number | null) | Artwork;
+  _sbase_featuredArtwork?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   briefYear?: string | null;
+  _sbase_briefYear?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Also shown at the top of the timeline page.
    */
@@ -2101,31 +2139,130 @@ export interface HomePage {
     | boolean
     | null;
   figureWorks?: (number | Artwork)[] | null;
+  _sbase_figureWorks?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   abstractWorks?: (number | Artwork)[] | null;
+  _sbase_abstractWorks?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   landscapeWorks?: (number | Artwork)[] | null;
+  _sbase_landscapeWorks?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   otherWorks?: (number | Artwork)[] | null;
+  _sbase_otherWorks?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * One image, shown next to the figure group. It is hidden when that group has no works.
    */
   featuredPortrait?: (number | null) | Media;
+  _sbase_featuredPortrait?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   featuredExhibitions?: (number | Exhibition)[] | null;
+  _sbase_featuredExhibitions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   quotes?: (number | Quote)[] | null;
+  _sbase_quotes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * The studio section is hidden without a logo.
    */
   studioLogo?: (number | null) | Media;
+  _sbase_studioLogo?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Shown as the Email link in the homepage Studio section. Hidden when blank.
    */
   studioEmail?: string | null;
+  _sbase_studioEmail?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Shown in the WeChat popup on the homepage Studio section. WeChat is hidden when both ID and QR code are blank.
    */
   studioWechatId?: string | null;
+  _sbase_studioWechatId?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Optional QR code image shown in the WeChat popup on the homepage.
    */
   studioWechatQr?: (number | null) | Media;
+  _sbase_studioWechatQr?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -2384,22 +2521,35 @@ export interface EmailSetting {
  */
 export interface HomePageSelect<T extends boolean = true> {
   featuredArtwork?: T;
+  _sbase_featuredArtwork?: T;
   briefYear?: T;
+  _sbase_briefYear?: T;
   introduction?: T;
   _other_introduction?: T;
   _base_introduction?: T;
   _orig_introduction?: T;
   figureWorks?: T;
+  _sbase_figureWorks?: T;
   abstractWorks?: T;
+  _sbase_abstractWorks?: T;
   landscapeWorks?: T;
+  _sbase_landscapeWorks?: T;
   otherWorks?: T;
+  _sbase_otherWorks?: T;
   featuredPortrait?: T;
+  _sbase_featuredPortrait?: T;
   featuredExhibitions?: T;
+  _sbase_featuredExhibitions?: T;
   quotes?: T;
+  _sbase_quotes?: T;
   studioLogo?: T;
+  _sbase_studioLogo?: T;
   studioEmail?: T;
+  _sbase_studioEmail?: T;
   studioWechatId?: T;
+  _sbase_studioWechatId?: T;
   studioWechatQr?: T;
+  _sbase_studioWechatQr?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
