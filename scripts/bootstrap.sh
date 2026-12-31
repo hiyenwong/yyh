@@ -168,6 +168,7 @@ run rsync -aH \
   --exclude '.next.prev' \
   --exclude '.git' \
   --exclude 'data' \
+  --include '/.env.example' \
   --exclude '.env' \
   --exclude '.env.*' \
   --exclude 'releases' \
@@ -198,7 +199,7 @@ else
     ! -name 'repo' \
     ! -name 'bootstrap-backup' \
     ! -name '.env' \
-    ! -name '.env.*' \
+    ! \( -name '.env.*' ! -name '.env.example' \) \
     -exec rm -rf {} +
 fi
 

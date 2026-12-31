@@ -18,11 +18,16 @@ class ReleaseScriptsTest(unittest.TestCase):
         self.target.mkdir()
         (self.target / 'scripts').mkdir()
         (self.target / 'scripts/deploy.sh').write_text('# legacy\n')
+        (self.target / 'scripts/deploy.sh').chmod(0o755)
         (self.target / '.next').mkdir()
         (self.target / '.next/BUILD_ID').write_text('running-build')
         for stale in ('.next.staging', '.next.prev'):
             (self.target / stale).mkdir()
             (self.target / stale / 'stale').write_text('excluded')
+        (self.target / '.env.example').write_text('EXAMPLE=template\n')
+        self.shared_env = {'.env': 'PRIVATE=shared\n', '.env.production': 'PRIVATE=production\n'}
+        for name, content in self.shared_env.items():
+            (self.target / name).write_text(content)
         (self.target / 'data').mkdir()
         (self.target / 'data/state').write_text('shared')
         self.bin = self.base / 'bin'
@@ -34,7 +39,7 @@ class ReleaseScriptsTest(unittest.TestCase):
         self.wrapper('systemctl', 'echo systemctl >> "$CALLS"; exit 99')
         self.wrapper('cp', 'case "$*" in *"/etc/systemd/system/"*) echo host-write >> "$CALLS"; exit 99;; esac\nexec ' + shutil.which('cp') + ' "$@"')
         self.env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ['PATH'], CALLS=str(self.calls))
-        for args in [('init', '-q'), ('add', 'scripts'), ('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture')]:
+        for args in [('init', '-q'), ('add', 'scripts', '.env.example'), ('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture')]:
             subprocess.run(['git', '-C', str(self.target), *args], check=True, capture_output=True)
 
     def wrapper(self, name, body):
@@ -56,6 +61,14 @@ class ReleaseScriptsTest(unittest.TestCase):
             self.assertFalse((self.target / 'repo' / excluded).exists())
         for excluded in ('.next.staging', '.next.prev'):
             self.assertFalse((self.target / 'current' / excluded).exists())
+        self.assertEqual((self.target / 'repo/.env.example').read_text(), 'EXAMPLE=template\n')
+        self.assertFalse((self.target / '.env.example').exists())
+        self.assertFalse((self.target / 'current/.env.example').exists())
+        self.assertEqual(subprocess.check_output(['git', '-C', str(self.target / 'repo'), 'status', '--porcelain', '--untracked-files=no']), b'')
+        for name, content in self.shared_env.items():
+            self.assertEqual((self.target / name).read_text(), content)
+            self.assertFalse((self.target / 'repo' / name).exists())
+            self.assertFalse((self.target / 'current' / name).exists())
         return manifest
 
     def assert_isolated(self):
@@ -69,6 +82,9 @@ class ReleaseScriptsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue((self.target / '.git').exists())
         self.assertFalse((self.target / 'current').exists())
+        self.assertEqual(subprocess.check_output(['git', '-C', str(self.target), 'status', '--porcelain', '--untracked-files=no']), b'')
+        for name, content in self.shared_env.items():
+            self.assertEqual((self.target / name).read_text(), content)
         self.assert_isolated()
 
     def test_sandbox_with_old_or_installed_manifest_stays_isolated(self):
