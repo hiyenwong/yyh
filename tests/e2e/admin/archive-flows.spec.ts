@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 test('publishes exhibition, article, publication and biography records from the CMS', async ({ cms, page, request }) => {
   const image = await cms.upload('editorial-flow.webp', 'Editorial plate')
@@ -100,10 +101,7 @@ test('applies CMS site settings, About content and featured relationships to pub
   const settings = '/api/globals/siteSettings'
   const data = { seo: { title: 'Archive' } }
   expect((await cms.request.post(settings, { headers: cms.headers, data })).status()).toBe(403)
-  const login = await page.request.post('/api/users/login', {
-    data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD },
-  })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'admin')
   const saved = await page.request.post(settings, { headers: cms.headers, data })
   expect(saved.ok(), await saved.text()).toBeTruthy()
   await page.context().clearCookies()

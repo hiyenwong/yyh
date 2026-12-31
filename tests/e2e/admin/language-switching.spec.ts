@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // Until the page has switched to the Chinese form, the English form must not be usable: whatever is typed
 // there would be saved as if it were Chinese. A slow Chinese page request keeps the window open for seconds.
@@ -14,8 +15,7 @@ async function delayChinese(page: Page) {
 }
 
 async function signIn(page: Page) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
 }
 
 test('a quote opened in English cannot be filled or published before the Chinese form has loaded', async ({ cms, page, request }) => {

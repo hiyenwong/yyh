@@ -1,11 +1,11 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // Lists show the Chinese text in the Chinese column and the English text in the English column, whatever
 // content language the admin was last in: the page has no language to switch, and Chinese is the one it is read in.
 async function signIn(page: Page) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
 }
 const cell = (page: Page, row: string, column: RegExp) => page.locator('table tbody tr', { hasText: row })
   .locator('td').nth(0).page().locator('table thead th').allInnerTexts().then(async (heads) => {

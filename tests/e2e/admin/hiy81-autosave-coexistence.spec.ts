@@ -1,14 +1,14 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // HIY-81 comparison case: on a surface where Payload's autosave and the manual save-draft button
 // exist side by side, text typed into the rich text while a save is in flight must behave the
 // same on both paths — it stays in the form, the form stays "modified", and the next save (of
 // either kind) writes it. "Carried on the next save" is the semantic for both.
 
-async function signIn(page: Page) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'sandbox-editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+async function signIn(page: Page, baseURL?: string) {
+  await signInPageWithMfaSession(page, 'sandboxEditor', baseURL)
 }
 
 const saveDraft = (page: Page) => page.getByRole('button', { name: 'Save Draft', exact: true })
@@ -27,9 +27,9 @@ function delaySaves(page: Page, ms: number) {
   return { routing, hold }
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, baseURL }) => {
   page.setDefaultTimeout(10_000)
-  await signIn(page)
+  await signIn(page, baseURL)
   await page.setViewportSize({ width: 1440, height: 1000 })
 })
 

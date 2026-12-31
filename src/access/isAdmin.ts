@@ -1,3 +1,5 @@
-import type { Access } from 'payload'
+import type { PayloadRequest } from 'payload'
 
-export const isAdmin: Access = ({ req }) => req.user?.role === 'admin'
+export function isAdmin({ req }: { req: PayloadRequest }): boolean {
+  return req.user?.role === 'admin'
+}

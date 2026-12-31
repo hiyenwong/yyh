@@ -1,5 +1,6 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // The publish menu of the records with one status for both languages: quotes and the home page.
 type Cms = Parameters<Parameters<typeof test>[2]>[0]['cms']
@@ -53,8 +54,7 @@ const home: Subject = {
 }
 
 async function open(page: Page, baseURL: string | undefined, subject: Subject, id: string, ui: Ui) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor', String(baseURL))
   await page.context().addCookies([{ name: 'payload-lng', value: ui, url: String(baseURL) }])
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(subject.address(id))

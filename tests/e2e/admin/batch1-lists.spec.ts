@@ -1,12 +1,9 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 async function signIn(page: Page) {
-  await page.goto('/admin/login')
-  await page.getByLabel('Email').fill('editor@example.test')
-  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_EDITOR_PASSWORD ?? '')
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
-  await expect(page).toHaveURL(/\/admin\/?$/)
+  await signInPageWithMfaSession(page, 'editor')
 }
 
 const headers = (page: Page) => page.locator('table thead th')

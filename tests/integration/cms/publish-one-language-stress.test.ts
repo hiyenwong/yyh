@@ -7,6 +7,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 
 let cms: Payload
 let token = ''
@@ -16,10 +17,7 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'latest-sweep@example.test', password: 'long-enough-password' }
-  // Admin identity: this regression targets the latest-flag sweep, and an editor
-  // without content assignments is read-only under the HIY-48 access rules.
-  await cms.create({ collection: 'users', data: { ...account, role: 'admin' } })
-  token = (await cms.login({ collection: 'users', data: account })).token ?? ''
+  token = (await createAndLoginMfaUser(cms, { ...account, role: 'admin' })).token
 })
 afterAll(async () => { await cms?.destroy() })
 

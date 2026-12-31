@@ -7,6 +7,7 @@ import { sql, type SQLiteAdapter } from '@payloadcms/db-sqlite'
 import { APIError, type CollectionAfterChangeHook, type CollectionBeforeChangeHook } from 'payload'
 import { DELETE, GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 
 // HIY-73 phase 2B full failure-injection matrix (F01-F14).
 // All test accounts use `role: 'admin'` to stay compatible with PR #21 (HIY-48) once merged.
@@ -25,10 +26,9 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'hiy73-phase2b-admin@example.test', password: 'temporary-local-test-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'admin' } })
-  const login = await cms.login({ collection: 'users', data: account })
-  adminToken = login.token!
-  adminUser = login.user
+  const enrolled = await createAndLoginMfaUser(cms, { ...account, role: 'admin' })
+  adminToken = enrolled.token
+  adminUser = enrolled.user
 })
 
 afterAll(async () => {

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import type { User } from '../../../src/payload-types'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 import { contentKeys, manageableKeys } from '../../../src/access/collection-keys'
 import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
 import sharp from 'sharp'
@@ -10,10 +11,13 @@ import { resolve } from 'node:path'
 
 let cms: Payload
 let empty: User
+let emptyToken: string
 beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
-  empty = await cms.create({ collection: 'users', data: { email: 'unassigned@example.test', password: 'test-local-password', role: 'editor' } })
+  const enrolled = await createAndLoginMfaUser(cms, { email: 'unassigned@example.test', password: 'test-local-password', role: 'editor' })
+  empty = enrolled.user as unknown as User
+  emptyToken = enrolled.token
 })
 afterAll(async () => { await cms?.destroy() })
 
@@ -27,7 +31,7 @@ it('keeps an explicit resource and endpoint inventory so new collections cannot 
   // denied to every account outside APP_ENV=test, and in test mode restricted to admins and
   // the dedicated sandbox account, not part of the managed content keys.
   expect(resources).toEqual([...contentKeys, 'users', 'media', 'taxonomyTerms', 'translationReviews', 'autosaveSandbox'].sort())
-  expect(cms.config.globals.map(({ slug }) => slug).sort()).toEqual(['aboutPage', 'homePage', 'siteSettings'])
+  expect(cms.config.globals.map(({ slug }) => slug).sort()).toEqual(['aboutPage', 'emailSettings', 'homePage', 'siteSettings'])
   for (const key of contentKeys) expect(cms.collections[key].config.access.update).toBeTypeOf('function')
   const endpoints = cms.collections.media.config.endpoints
   expect(endpoints && endpoints.some(({ path }) => path === '/:id/references')).toBe(true)
@@ -44,7 +48,7 @@ for (const key of contentKeys) it(`limits ${key} writes, versions and custom end
   }
   await expect(cms.findVersions({ collection: key, user: empty, overrideAccess: false })).rejects.toMatchObject({ status: 403 })
   expect((await cms.countVersions({ collection: key })).totalDocs).toBe(count.totalDocs)
-  const { token } = await cms.login({ collection: 'users', data: { email: empty.email, password: 'test-local-password' } })
+  const token = emptyToken
   const paths = key === 'quotes' ? [`/${key}/999999/discard-draft`, `/${key}/versions/999999`] : [`/${key}/999999/languages`, `/${key}/999999/translation-reviewed`, `/${key}/versions/999999`]
   for (const path of paths) expect((await api(path.endsWith('/languages') ? 'GET' : 'POST', path, token!)).status).toBe(403)
   expect((await api('PATCH', `/${key}?where[id][equals]=999999`, token!, { _status: 'draft' })).status).toBe(403)
@@ -59,8 +63,7 @@ async function api(method: 'GET' | 'POST' | 'PATCH', path: string, token: string
 
 it('takes effect on the next request and prevents self assignment', async () => {
   const account = { email: 'revoked@example.test', password: 'test-local-password' }
-  const editor = await cms.create({ collection: 'users', data: { ...account, role: 'editor', assignedCollections: ['quotes'] } })
-  const { token } = await cms.login({ collection: 'users', data: account })
+  const { user: editor, token } = await createAndLoginMfaUser(cms, { ...account, role: 'editor', assignedCollections: ['quotes'] })
   expect((await api('POST', '/quotes?draft=true', token!, { text: 'Before revocation' })).status).toBe(201)
   await cms.update({ collection: 'users', id: editor.id, data: { assignedCollections: [] } })
   expect((await api('POST', '/quotes?draft=true', token!, { text: 'After revocation' })).status).toBe(403)
@@ -74,7 +77,7 @@ it('does not reveal a hidden language through filters, counts or paired fields',
   const readable = await cms.findByID({ collection: 'articles', id: article.id, locale: 'zh', user: empty, overrideAccess: false })
   expect(readable.title).toBe('公开中文')
   expect(JSON.stringify(readable)).not.toContain('SECRET')
-  const account = await cms.login({ collection: 'users', data: { email: empty.email, password: 'test-local-password' } })
+  const account = { token: emptyToken }
   for (const locale of ['en', 'all']) {
     const response = await api('GET', `/articles?locale=${locale}&where[title][equals]=SECRET%20English`, account.token!)
     expect(response.status).toBe(200)

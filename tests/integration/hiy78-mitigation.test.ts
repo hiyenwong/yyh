@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Payload, PayloadRequest } from 'payload'
+import { createAndLoginMfaUser } from '../setup/mfa-test-auth'
 import {
   evictSqliteClient,
   holdWriteLock,
@@ -241,8 +242,7 @@ describe('WAL mode (production configuration)', () => {
     await cms.db.migrate()
     const account = { email: 'hiy78-mitigation@example.test', password: 'long-enough-password' }
     // Admin identity: HIY-48 makes editors without assignedCollections read-only.
-    await cms.create({ collection: 'users', data: { ...account, role: 'admin' } })
-    token = (await cms.login({ collection: 'users', data: account })).token ?? ''
+    token = (await createAndLoginMfaUser(cms, { ...account, role: 'admin' })).token
   })
   afterAll(async () => {
     await cms?.destroy()
@@ -493,8 +493,7 @@ describe('WAL mode (production configuration)', () => {
 
       // Unassigned editor (read-only under HIY-48) and unauthenticated caller must both be rejected before locking.
       const unassigned = { email: 'hiy78-unassigned-home@example.test', password: 'long-enough-password' }
-      await cms.create({ collection: 'users', data: { ...unassigned, role: 'editor' } })
-      const unassignedToken = (await cms.login({ collection: 'users', data: unassigned })).token ?? ''
+      const unassignedToken = (await createAndLoginMfaUser(cms, { ...unassigned, role: 'editor' })).token
 
       // Prove guardManagedOperations runs strictly BEFORE oneLanguage.beforeOperation:
       // even while another writer is actively holding the global:homePage lock, unauthorized/unassigned
@@ -545,8 +544,7 @@ describe('WAL mode (production configuration)', () => {
       expect((await api('POST', '/globals/homePage?locale=zh&draft=true', { featuredArtwork: hiddenWork.id })).status).toBe(200)
 
       const homeEditor = { email: 'hiy78-home-only-editor@example.test', password: 'long-enough-password' }
-      await cms.create({ collection: 'users', data: { ...homeEditor, role: 'editor', assignedCollections: ['homePage'] } })
-      const homeEditorToken = (await cms.login({ collection: 'users', data: homeEditor })).token ?? ''
+      const homeEditorToken = (await createAndLoginMfaUser(cms, { ...homeEditor, role: 'editor', assignedCollections: ['homePage'] })).token
 
       const rejectedBeforeValidate = await api(
         'POST',

@@ -109,11 +109,13 @@ export interface Config {
     homePage: HomePage;
     aboutPage: AboutPage;
     siteSettings: SiteSetting;
+    emailSettings: EmailSetting;
   };
   globalsSelect: {
     homePage: HomePageSelect<false> | HomePageSelect<true>;
     aboutPage: AboutPageSelect<false> | AboutPageSelect<true>;
     siteSettings: SiteSettingsSelect<false> | SiteSettingsSelect<true>;
+    emailSettings: EmailSettingsSelect<false> | EmailSettingsSelect<true>;
   };
   locale: 'en' | 'zh';
   widgets: {
@@ -1462,6 +1464,14 @@ export interface User {
       )[]
     | null;
   role: 'admin' | 'editor';
+  newPassword?: string | null;
+  totpEnabled?: boolean | null;
+  mfaEnrolledAt?: string | null;
+  totpSecret?: string | null;
+  totpPendingSecret?: string | null;
+  totpLastStep?: number | null;
+  recoveryCodes?: string | null;
+  sessionEpoch?: number | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1981,6 +1991,14 @@ export interface AutosaveSandboxSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   assignedCollections?: T;
   role?: T;
+  newPassword?: T;
+  totpEnabled?: T;
+  mfaEnrolledAt?: T;
+  totpSecret?: T;
+  totpPendingSecret?: T;
+  totpLastStep?: T;
+  recoveryCodes?: T;
+  sessionEpoch?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -2343,6 +2361,25 @@ export interface SiteSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "emailSettings".
+ */
+export interface EmailSetting {
+  id: number;
+  enabled?: boolean | null;
+  provider?: ('resend' | 'custom') | null;
+  host?: string | null;
+  port?: number | null;
+  security?: ('tls' | 'starttls' | 'none') | null;
+  username?: string | null;
+  passwordEncrypted?: string | null;
+  passwordConfigured?: boolean | null;
+  fromAddress?: string | null;
+  fromName?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "homePage_select".
  */
 export interface HomePageSelect<T extends boolean = true> {
@@ -2424,6 +2461,25 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         _orig_description?: T;
         image?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "emailSettings_select".
+ */
+export interface EmailSettingsSelect<T extends boolean = true> {
+  enabled?: T;
+  provider?: T;
+  host?: T;
+  port?: T;
+  security?: T;
+  username?: T;
+  passwordEncrypted?: T;
+  passwordConfigured?: T;
+  fromAddress?: T;
+  fromName?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

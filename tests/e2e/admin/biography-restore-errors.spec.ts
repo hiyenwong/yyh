@@ -1,11 +1,12 @@
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { createMfaApiContext, signInPageWithMfaSession } from './mfa-helpers'
 
 for (const ui of ['en', 'zh']) for (const mode of ['offline-read', 'refused', 'lost-write', 'other-edit', 'timeout', 'success']) {
   test(`HIY-79 biography restore ${mode} in ${ui}`, async ({ cms, page, baseURL, playwright }) => {
     const id = await cms.publish('biographyEvents', { title: `Published event ${Date.now()}`, dateValue: '1989', datePrecision: 'year' }, '公开事件')
     await cms.update(`/api/biographyEvents/${id}?locale=zh&draft=true`, { title: '事件草稿' })
-    expect((await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })).ok()).toBeTruthy()
+    await signInPageWithMfaSession(page, 'editor', baseURL!)
     await page.context().addCookies([{ name: 'payload-lng', value: ui, url: baseURL! }])
     await page.setViewportSize({ width: 390, height: 900 })
     await page.goto(`/admin/collections/biographyEvents/${id}?locale=zh`)
@@ -27,9 +28,8 @@ for (const ui of ['en', 'zh']) for (const mode of ['offline-read', 'refused', 'l
       if ((mode === 'lost-write' || mode === 'other-edit') && write) {
         await route.fetch()
         if (mode === 'other-edit') {
-          const holder = await playwright.request.newContext({ baseURL })
+          const holder = await createMfaApiContext(playwright, baseURL!, 'admin')
           try {
-            expect((await holder.post('/api/users/login', { data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })).ok()).toBeTruthy()
             const saved = await holder.patch(`/api/biographyEvents/${id}?locale=zh&draft=true&overrideLock=true`, { headers: cms.headers, data: { title: 'Other editor' } })
             expect(saved.ok(), await saved.text()).toBeTruthy()
           } finally { await holder.dispose() }

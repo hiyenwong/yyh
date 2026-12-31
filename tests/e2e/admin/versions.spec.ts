@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 test('restores an older content version and removes deleted records from public pages and queries', async ({ cms, page, request }) => {
   const slug = 'version-control-proof'
@@ -72,7 +73,7 @@ test('bulk publishes selected content while leaving other records in draft', asy
 for (const ui of ['en', 'zh'] as const) {
   test(`the compare page names an English change "en ${ui === 'en' ? 'Title' : '标题'}" with no helper rows (${ui})`, async ({ cms, page, baseURL }) => {
     page.setDefaultTimeout(10_000)
-    await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
+    await signInPageWithMfaSession(page, 'editor', String(baseURL))
     await page.context().addCookies([{ name: 'payload-lng', value: ui, url: String(baseURL) }])
     await page.setViewportSize({ width: 1440, height: 1400 })
     const id = await cms.create('articles', { title: `Compare ${ui} one`, summary: 'Excerpt.', type: 'news' }, '?draft=true&locale=en')
