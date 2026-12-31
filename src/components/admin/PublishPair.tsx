@@ -15,6 +15,7 @@ import { lostNotice, progressNotice, type Action, type Progress } from './publis
 import { requestStatus, type Outcome } from './publish-requests'
 import { statusChanged, useLanguageStatus } from './useLanguageStatus'
 import { useSeenTime } from './useSeenTime'
+import { useRetrySubmit } from './useRetrySubmit'
 
 type Choice = Record<Language, boolean>
 // Clicks this soon after the take-down question appears are ignored.
@@ -46,7 +47,8 @@ export function PublishPair() {
   const {
     collectionSlug, hasPublishPermission, id, incrementVersionCount, setHasPublishedDoc, setUnpublishedVersionCount, uploadStatus,
   } = useDocumentInfo()
-  const { submit } = useForm()
+  const { setModified } = useForm()
+  const submit = useRetrySubmit()
   const isModified = useFormModified()
   const { closeModal, openModal } = useModal()
   const { i18n } = useTranslation()
@@ -186,6 +188,7 @@ export function PublishPair() {
     for (const [index, language] of ordered.entries()) {
       const outcome = await publishOne(language)
       if (outcome.kind !== 'done') {
+        setModified(true)
         hasFailed = true
         const published = done.length ? done.map((name) => languageName(ui, name)).join(' ') : adminMessage(ui, 'none', '无')
         const name = languageName(ui, language)

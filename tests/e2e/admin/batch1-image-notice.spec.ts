@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { join } from 'node:path'
 import { test } from './archive-fixtures'
 
@@ -75,8 +75,11 @@ async function shoot(page: Page, name: string, target: Locator) {
   await page.setViewportSize({ width: 1280, height: 800 })
 }
 
-const deleteImage = (cms: { request: { delete: (url: string, options: object) => Promise<{ status: () => number }> }; headers: object }, image: number) =>
-  cms.request.delete(`/api/media/${image}`, { headers: cms.headers })
+const deleteImage = async (cms: { request: APIRequestContext; headers: Record<string, string> }, image: number) => {
+  // The event remains edited by an editor; deletion now requires a separate admin.
+  expect((await cms.request.post('/api/users/login', { data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })).ok()).toBeTruthy()
+  return cms.request.delete(`/api/media/${image}`, { headers: cms.headers })
+}
 
 for (const ui of ['en', 'zh'] as const) {
   test.describe(`the image of a biography event, in ${ui === 'en' ? 'English' : 'Chinese'}`, () => {

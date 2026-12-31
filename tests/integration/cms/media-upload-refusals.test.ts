@@ -17,7 +17,7 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'upload-refusals@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'editor' } })
+  await cms.create({ collection: 'users', data: { ...account, role: 'admin' } })
   const login = await cms.login({ collection: 'users', data: account })
   user = login.user
   token = login.token ?? ''

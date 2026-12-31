@@ -1421,6 +1421,18 @@ export interface Quote {
  */
 export interface User {
   id: number;
+  assignedCollections?:
+    | (
+        | 'artworks'
+        | 'exhibitions'
+        | 'articles'
+        | 'publications'
+        | 'biographyEvents'
+        | 'quotes'
+        | 'homePage'
+        | 'aboutPage'
+      )[]
+    | null;
   role: 'admin' | 'editor';
   updatedAt: string;
   createdAt: string;
@@ -1928,6 +1940,7 @@ export interface QuotesSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  assignedCollections?: T;
   role?: T;
   updatedAt?: T;
   createdAt?: T;

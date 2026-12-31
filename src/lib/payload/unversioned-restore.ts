@@ -1,4 +1,4 @@
-import type { SanitizedConfig } from 'payload'
+import { getPayload, type SanitizedConfig } from 'payload'
 
 type RestContext = { params: Promise<{ slug?: string[] }> }
 type RestHandler = (request: Request, context: RestContext) => Promise<Response>
@@ -15,7 +15,12 @@ export function rejectUnversionedRestore(handler: RestHandler, config: Promise<S
     if (segment === 'versions' && id !== undefined && rest.length === 0) {
       const resolved = await config
       const target = (isGlobal ? resolved.globals : resolved.collections).find(({ slug }) => slug === name)
-      if (target && !target.versions) return Response.json({ errors: [{ message: 'Not Found' }] }, { status: 404 })
+      if (target && !target.versions) {
+        const cms = await getPayload({ config: resolved })
+        const { user } = await cms.auth({ headers: request.headers })
+        if (user?.role !== 'admin') return Response.json({ errors: [{ message: 'Forbidden' }] }, { status: 403 })
+        return Response.json({ errors: [{ message: 'Not Found' }] }, { status: 404 })
+      }
     }
     return handler(request, context)
   }

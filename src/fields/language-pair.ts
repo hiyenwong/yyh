@@ -8,6 +8,7 @@ import { adminMessage } from '../i18n/admin'
 import { asLanguage, isBlank as isBlankText, otherLanguage, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
 import { normalizeSlug } from '../lib/content/slug'
 import { nestedRequest } from './publishing'
+import { mayReadDrafts } from '../access/drafts'
 
 // The edit page shows Chinese and English side by side. Payload's form holds one language, so the
 // form carries the Chinese text in the field itself and the English text in a copy of it that is
@@ -45,8 +46,11 @@ export function pairedNames(fields: Field[]): string[] {
 // What a hook knows of the record it belongs to: a collection with the ID, or a global.
 type Subject = { collection?: { slug: string } | null; global?: { slug: string } | null }
 
-function readLanguage(req: PayloadRequest, subject: Subject, id: unknown, language: Language, isAllLanguages = false): Promise<Doc> {
-  const options = { locale: isAllLanguages ? 'all' as const : language, fallbackLocale: false as const, draft: true, depth: 0, overrideAccess: true, req: nestedPairRequest(req, { isPairRead: true }) }
+async function readLanguage(req: PayloadRequest, subject: Subject, id: unknown, language: Language, isAllLanguages = false, respectReadAccess = false): Promise<Doc> {
+  // Internal save checks keep their trusted draft read. Only the virtual field
+  // displayed to a reader follows that reader's permission and publication state.
+  const privileged = !respectReadAccess || await mayReadDrafts(req, subject)
+  const options = { locale: isAllLanguages ? 'all' as const : language, fallbackLocale: false as const, draft: privileged, depth: 0, overrideAccess: privileged, req: nestedPairRequest(req, { isPairRead: true }) }
   const found = subject.collection
     ? req.payload.findByID({ ...options, collection: subject.collection.slug as CollectionSlug, id: id as number })
     : req.payload.findGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })
@@ -57,13 +61,13 @@ function readLanguage(req: PayloadRequest, subject: Subject, id: unknown, langua
   })
 }
 
-const loadOther = (name: string): FieldHook => async ({ collection, data, global, path, req }) => {
+const loadOther = (name: string): FieldHook => async ({ collection, data, global, path, req, overrideAccess }) => {
   const isCollection = Boolean(collection)
   if (!req.user || req.locale === 'all' || req.context.isPairRead || (isCollection && data?.id === undefined)) return null
   const language = otherLanguage(asLanguage(req.locale))
   const key = `${collection?.slug ?? global?.slug}:${data?.id ?? ''}:${language}`
   const cache = (req.context.pairCache ??= {}) as Record<string, Promise<Doc>>
-  cache[key] ??= readLanguage(req, { collection, global }, data?.id, language)
+  cache[key] ??= readLanguage(req, { collection, global }, data?.id, language, false, !overrideAccess)
   // A copy inside a group, such as the search engine title, reads the same place in the other language.
   return readPath(await cache[key], [...path.slice(0, -1), name].join('.')) ?? null
 }

@@ -1,20 +1,21 @@
 import type { GlobalConfig } from 'payload'
 import { adminLabel } from '../i18n/admin'
 import { isAdmin } from '../access/isAdmin'
-import { isAuthenticated } from '../access/isAuthenticated'
+import { guardManagedOperations, manageAccess } from '../access/collections'
 import { seoField } from '../fields/seo'
 import { checkPairedLanguage, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage } from '../fields/language-pair'
 
 const immediate = {
-  admin: { components: { elements: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } } },
+  admin: { components: { elements: { beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } } },
   hooks: { beforeOperation: [rememberPair], beforeChange: [refusePairedPublication('immediate'), checkPairedLanguage('immediate')], afterChange: [savePairedLanguage('immediate')] },
 } satisfies Partial<GlobalConfig>
 
 export const AboutPage: GlobalConfig = {
   slug: 'aboutPage',
   label: adminLabel('About Page', '简介设置'),
-  access: { read: () => true, update: isAuthenticated },
+  access: { read: () => true, update: manageAccess('aboutPage') },
   ...immediate,
+  hooks: { ...immediate.hooks, beforeOperation: [guardManagedOperations('aboutPage'), rememberPair] },
   fields: languagePairs([
     { name: 'title', label: adminLabel('Title', '标题'), type: 'text', localized: true },
     { name: 'portrait', label: adminLabel('Portrait', '肖像'), type: 'upload', relationTo: 'media' },
@@ -37,6 +38,7 @@ export const SiteSettings: GlobalConfig = {
   label: adminLabel('Site Settings', '站点设置'),
   access: { read: () => true, update: isAdmin },
   ...immediate,
+  hooks: { ...immediate.hooks, beforeOperation: [guardManagedOperations('siteSettings'), rememberPair] },
   fields: languagePairs([
     {
       name: 'socialLinks',

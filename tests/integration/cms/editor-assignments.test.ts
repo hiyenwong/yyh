@@ -1,0 +1,115 @@
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import type { Payload } from 'payload'
+import type { User } from '../../../src/payload-types'
+import { getPayloadClient } from '../../../src/lib/payload/server'
+import { contentKeys, manageableKeys } from '../../../src/access/collection-keys'
+import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
+import sharp from 'sharp'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
+let cms: Payload
+let empty: User
+beforeAll(async () => {
+  cms = await getPayloadClient()
+  await cms.db.migrate()
+  empty = await cms.create({ collection: 'users', data: { email: 'unassigned@example.test', password: 'test-local-password', role: 'editor' } })
+})
+afterAll(async () => { await cms?.destroy() })
+
+it('leaves an existing or unassigned editor without write permission', async () => {
+  await expect(cms.create({ collection: 'quotes', data: { text: 'Forbidden write' }, overrideAccess: false, user: empty })).rejects.toMatchObject({ status: 403 })
+})
+
+it('keeps an explicit resource and endpoint inventory so new collections cannot inherit a permissive default', () => {
+  const resources = cms.config.collections.filter(({ slug }) => !slug.startsWith('payload-')).map(({ slug }) => slug).sort()
+  expect(resources).toEqual([...contentKeys, 'users', 'media', 'taxonomyTerms', 'translationReviews'].sort())
+  expect(cms.config.globals.map(({ slug }) => slug).sort()).toEqual(['aboutPage', 'homePage', 'siteSettings'])
+  for (const key of contentKeys) expect(cms.collections[key].config.access.update).toBeTypeOf('function')
+  const endpoints = cms.collections.media.config.endpoints
+  expect(endpoints && endpoints.some(({ path }) => path === '/:id/references')).toBe(true)
+})
+
+for (const key of contentKeys) it(`limits ${key} writes, versions and custom endpoints to its assigned editor`, async () => {
+  const editor = await cms.create({ collection: 'users', data: { email: `${key}@example.test`, password: 'test-local-password', role: 'editor', assignedCollections: [key] } })
+  const created = await cms.create({ collection: key, draft: true, data: { title: `Assigned ${key}`, text: `Assigned ${key}` } as never, overrideAccess: false, user: editor })
+  await cms.update({ collection: key, id: created.id, draft: true, data: { title: 'Changed', text: 'Changed' } as never, overrideAccess: false, user: editor })
+  const count = await cms.countVersions({ collection: key })
+  for (const id of [created.id, 999999]) {
+    await expect(cms.update({ collection: key, id, draft: true, data: { title: 'Forbidden', text: 'Forbidden' } as never, overrideAccess: false, user: empty })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.delete({ collection: key, id, overrideAccess: false, user: empty })).rejects.toMatchObject({ status: 403 })
+  }
+  await expect(cms.findVersions({ collection: key, user: empty, overrideAccess: false })).rejects.toMatchObject({ status: 403 })
+  expect((await cms.countVersions({ collection: key })).totalDocs).toBe(count.totalDocs)
+  const { token } = await cms.login({ collection: 'users', data: { email: empty.email, password: 'test-local-password' } })
+  const paths = key === 'quotes' ? [`/${key}/999999/discard-draft`, `/${key}/versions/999999`] : [`/${key}/999999/languages`, `/${key}/999999/translation-reviewed`, `/${key}/versions/999999`]
+  for (const path of paths) expect((await api(path.endsWith('/languages') ? 'GET' : 'POST', path, token!)).status).toBe(403)
+  expect((await api('PATCH', `/${key}?where[id][equals]=999999`, token!, { _status: 'draft' })).status).toBe(403)
+  await cms.delete({ collection: key, id: created.id, overrideAccess: false, user: editor })
+})
+
+const origin = new URL(process.env.SITE_URL ?? 'http://localhost:3000').origin
+async function api(method: 'GET' | 'POST' | 'PATCH', path: string, token: string, body?: unknown) {
+  const url = new URL(`/api${path}`, origin)
+  return { GET, POST, PATCH }[method](new Request(url, { method, headers: { 'Content-Type': 'application/json', Origin: origin, Authorization: `JWT ${token}` }, ...(body !== undefined && { body: JSON.stringify(body) }) }), { params: Promise.resolve({ slug: url.pathname.split('/').slice(2) }) })
+}
+
+it('takes effect on the next request and prevents self assignment', async () => {
+  const account = { email: 'revoked@example.test', password: 'test-local-password' }
+  const editor = await cms.create({ collection: 'users', data: { ...account, role: 'editor', assignedCollections: ['quotes'] } })
+  const { token } = await cms.login({ collection: 'users', data: account })
+  expect((await api('POST', '/quotes?draft=true', token!, { text: 'Before revocation' })).status).toBe(201)
+  await cms.update({ collection: 'users', id: editor.id, data: { assignedCollections: [] } })
+  expect((await api('POST', '/quotes?draft=true', token!, { text: 'After revocation' })).status).toBe(403)
+  expect((await api('PATCH', `/users/${editor.id}`, token!, { role: 'admin', assignedCollections: [...manageableKeys] })).status).toBe(403)
+  expect((await cms.findByID({ collection: 'users', id: editor.id })).assignedCollections).toEqual([])
+})
+
+it('does not reveal a hidden language through filters, counts or paired fields', async () => {
+  const article = await cms.create({ collection: 'articles', draft: true, locale: 'zh', data: { title: '公开中文', summary: '摘要', _other_title: 'SECRET English', _other_summary: 'SECRET excerpt' } as never })
+  await cms.update({ collection: 'articles', id: article.id, locale: 'zh', data: { _status: 'published' } })
+  const readable = await cms.findByID({ collection: 'articles', id: article.id, locale: 'zh', user: empty, overrideAccess: false })
+  expect(readable.title).toBe('公开中文')
+  expect(JSON.stringify(readable)).not.toContain('SECRET')
+  const account = await cms.login({ collection: 'users', data: { email: empty.email, password: 'test-local-password' } })
+  for (const locale of ['en', 'all']) {
+    const response = await api('GET', `/articles?locale=${locale}&where[title][equals]=SECRET%20English`, account.token!)
+    expect(response.status).toBe(200)
+    expect((await response.json()).totalDocs).toBe(0)
+  }
+})
+
+it('delegates the two pages separately and keeps site settings administrator-only', async () => {
+  for (const key of ['homePage', 'aboutPage'] as const) {
+    const editor = await cms.create({ collection: 'users', data: { email: `${key}@example.test`, password: 'test-local-password', role: 'editor', assignedCollections: [key] } })
+    await expect(cms.updateGlobal({ slug: key, draft: true, data: {}, overrideAccess: false, user: editor })).resolves.toBeTruthy()
+    for (const other of ['homePage', 'aboutPage', 'siteSettings'] as const) if (other !== key) await expect(cms.updateGlobal({ slug: other, data: {}, overrideAccess: false, user: editor })).rejects.toMatchObject({ status: 403 })
+  }
+})
+
+it('lets artwork editors edit taxonomy terms but only administrators delete them', async () => {
+  const editor = await cms.create({ collection: 'users', data: { email: 'terms@example.test', password: 'test-local-password', role: 'editor', assignedCollections: ['artworks'] } })
+  const term = await cms.create({ collection: 'taxonomyTerms', data: { kind: 'genre', slug: 'assignment-term', name: 'Term' }, user: editor, overrideAccess: false })
+  await expect(cms.update({ collection: 'taxonomyTerms', id: term.id, data: { name: 'Changed' }, user: editor, overrideAccess: false })).resolves.toBeTruthy()
+  await expect(cms.delete({ collection: 'taxonomyTerms', id: term.id, user: editor, overrideAccess: false })).rejects.toMatchObject({ status: 403 })
+  await expect(cms.create({ collection: 'taxonomyTerms', data: { kind: 'genre', slug: 'forbidden-term', name: 'Forbidden' }, user: empty, overrideAccess: false })).rejects.toMatchObject({ status: 403 })
+})
+
+it('allows new images and text, but refuses replacement, cropping, focal changes and delete without altering files', async () => {
+  const bytes = await sharp({ create: { width: 80, height: 60, channels: 3, background: '#776655' } }).png().toBuffer()
+  const file = { data: bytes, mimetype: 'image/png', name: 'assigned.png', size: bytes.length }
+  for (const key of ['artworks', 'homePage', 'aboutPage'] as const) {
+    const editor = await cms.create({ collection: 'users', data: { email: `media-${key}@example.test`, password: 'test-local-password', role: 'editor', assignedCollections: [key] } })
+    const image = await cms.create({ collection: 'media', data: { alt: 'New plate' }, file, user: editor, overrideAccess: false })
+    const form = await cms.findByID({ collection: 'media', id: image.id, locale: 'zh', depth: 0 })
+    await expect(cms.update({ collection: 'media', id: image.id, locale: 'zh', data: { ...form, alt: 'Full form text' }, user: editor, overrideAccess: false })).resolves.toBeTruthy()
+    await expect(cms.update({ collection: 'media', id: image.id, data: { alt: 'Changed plate', _other_alt: 'English plate' } as never, user: editor, overrideAccess: false })).resolves.toBeTruthy()
+    const filename = resolve(process.env.MEDIA_DIR!, image.filename!)
+    const before = await readFile(filename)
+    for (const edit of [{ data: {}, file }, { data: { focalX: 20 } }, { data: { uploadEdits: { crop: { x: 0, y: 0, width: 20, height: 20 } } } }]) await expect(cms.update({ collection: 'media', id: image.id, ...edit, user: editor, overrideAccess: false } as never)).rejects.toMatchObject({ status: 403 })
+    await expect(cms.delete({ collection: 'media', id: image.id, user: editor, overrideAccess: false })).rejects.toMatchObject({ status: 403 })
+    expect(await readFile(filename)).toEqual(before)
+    expect((await cms.findByID({ collection: 'media', id: image.id })).alt).toBe('Changed plate')
+  }
+  await expect(cms.create({ collection: 'media', data: { alt: 'Forbidden' }, file, user: empty, overrideAccess: false })).rejects.toMatchObject({ status: 403 })
+})

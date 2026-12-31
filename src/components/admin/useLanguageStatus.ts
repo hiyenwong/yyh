@@ -1,6 +1,7 @@
 'use client'
 
-import { useConfig, useDocumentInfo } from '@payloadcms/ui'
+import { useAuth, useConfig, useDocumentInfo } from '@payloadcms/ui'
+import { canManage } from '../../access/collection-keys'
 import { formatAdminURL } from 'payload/shared'
 import { useCallback, useEffect, useState } from 'react'
 import type { LanguageStatus } from '../../lib/content/languages'
@@ -11,15 +12,17 @@ export const statusChanged = 'yyh:language-status-changed'
 export function useLanguageStatus() {
   const { config: { routes, serverURL } } = useConfig()
   const { collectionSlug, id, lastUpdateTime, versionCount, hasPublishedDoc } = useDocumentInfo()
+  const { user } = useAuth()
+  const enabled = canManage(user, collectionSlug ?? '')
   const [state, setState] = useState<{ status?: LanguageStatus; hasFailed: boolean }>({ hasFailed: false })
   const base = id ? formatAdminURL({ apiRoute: routes.api, path: `/${collectionSlug}/${id}`, serverURL }) : undefined
 
   const read = useCallback(async (signal?: AbortSignal): Promise<LanguageStatus | undefined> => {
-    if (!base) return undefined
+    if (!base || !enabled) return undefined
     const response = await fetch(`${base}/languages`, { credentials: 'include', signal })
     if (!response.ok) throw new Error(`Language status returned ${response.status}`)
     return response.json()
-  }, [base])
+  }, [base, enabled])
 
   useEffect(() => {
     const request = new AbortController()
@@ -44,5 +47,5 @@ export function useLanguageStatus() {
     return () => window.removeEventListener(statusChanged, reload)
   }, [read])
 
-  return { ...state, base, load }
+  return { ...(enabled ? state : { hasFailed: false }), base, load }
 }

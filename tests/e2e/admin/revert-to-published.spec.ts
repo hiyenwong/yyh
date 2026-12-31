@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { test } from './archive-fixtures'
 
 // Where the screenshots of the status bar go (set it to compare two builds).
@@ -134,7 +135,7 @@ test('going back is refused while another editor has the quote open, and the pag
 // The other five kinds of content keep Payload's own button. This replays its two requests.
 const bilingual = [
   { slug: 'artworks', create: (image: number) => ({ dateValue: '1981', datePrecision: 'year', images: [image] }) },
-  { slug: 'exhibitions', create: (image: number) => ({ startDate: '2020-01-01T00:00:00.000Z', poster: image }) },
+  { slug: 'exhibitions', create: (image: number) => ({ startDate: '2020-01-01T00:00:00.000Z', poster: image, body: plainTextBody(['Preface.']) }) },
   { slug: 'articles', create: () => ({ type: 'news', summary: 'S' }) },
   { slug: 'publications', create: (image: number) => ({ cover: image }) },
   { slug: 'biographyEvents', create: () => ({ dateValue: '1989-01', datePrecision: 'month' }) },
@@ -146,7 +147,7 @@ for (const { slug, create } of bilingual) {
       const image = await cms.upload(`${slug}.webp`, slug)
       const visitor = await playwrightRequest.newContext({ baseURL })
       const id = await cms.create(slug, { title: 'Public English', slug: `revert-${slug}-${draftIn}-${clickedIn}`.toLowerCase(), ...create(image) }, '?draft=true&locale=en')
-      await cms.update(`/api/${slug}/${id}?draft=true&locale=zh`, { title: '公开中文', ...(slug === 'articles' && { summary: '摘' }) })
+      await cms.update(`/api/${slug}/${id}?draft=true&locale=zh`, { title: '公开中文', ...(slug === 'articles' && { summary: '摘' }), ...(slug === 'exhibitions' && { body: plainTextBody(['前言。']) }) })
       await cms.update(`/api/${slug}/${id}?locale=en&publishAllLocales=true`, { _status: 'published' })
       const read = async (locale: string) => (await (await visitor.get(`/api/${slug}/${id}?locale=${locale}&depth=0`)).json()).title
       await cms.update(`/api/${slug}/${id}?draft=true&locale=${draftIn}`, { title: `Unfinished ${draftIn}` })

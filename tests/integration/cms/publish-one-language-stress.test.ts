@@ -16,7 +16,9 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'latest-sweep@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'editor' } })
+  // Admin identity: this regression targets the latest-flag sweep, and an editor
+  // without content assignments is read-only under the HIY-48 access rules.
+  await cms.create({ collection: 'users', data: { ...account, role: 'admin' } })
   token = (await cms.login({ collection: 'users', data: account })).token ?? ''
 })
 afterAll(async () => { await cms?.destroy() })

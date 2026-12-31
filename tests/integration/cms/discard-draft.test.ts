@@ -1,3 +1,4 @@
+import { manageableKeys } from '../../../src/access/collection-keys'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Payload } from 'payload'
 import sharp from 'sharp'
@@ -16,7 +17,7 @@ beforeAll(async () => {
   const data = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#777' } }).png().toBuffer()
   image = (await cms.create({ collection: 'media', locale: 'en', data: { alt: 'Plate', credit: 'Studio', copyright: 'Studio' }, file: { data, mimetype: 'image/png', name: 'plate.png', size: data.length } })).id
   const account = { email: 'discard@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'editor' } })
+  await cms.create({ collection: 'users', data: { ...account, role: 'editor', assignedCollections: [...manageableKeys] } })
   token = (await cms.login({ collection: 'users', data: account })).token ?? ''
 })
 afterAll(async () => { await cms?.destroy() })
@@ -259,7 +260,7 @@ describe('a quote another editor has open', () => {
   let me: number
   beforeAll(async () => {
     me = (await cms.find({ collection: 'users', where: { email: { equals: 'discard@example.test' } }, limit: 1 })).docs[0].id
-    other = (await cms.create({ collection: 'users', data: { email: 'holder@example.test', password: 'long-enough-password', role: 'editor' } })).id
+    other = (await cms.create({ collection: 'users', data: { email: 'holder@example.test', password: 'long-enough-password', role: 'editor', assignedCollections: [...manageableKeys] } })).id
   })
   async function lock(id: number, user: number, idleSeconds = 0): Promise<number> {
     const created = await cms.create({

@@ -100,7 +100,7 @@ describe('the language status the form reads', () => {
   it('records why it could not be read', async () => {
     const error = vi.fn()
     const handler = languageEndpoints('biographyEvents', [])[0].handler
-    const req = { user: { id: 1 }, routeParams: { id: '1' }, payload: { logger: { error }, collections: {} }, t: (key: string) => key } as never
+    const req = { user: { id: 1, role: 'admin' }, routeParams: { id: '1' }, payload: { logger: { error }, collections: {} }, t: (key: string) => key } as never
     await expect(handler(req)).rejects.toThrow()
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ msg: expect.stringContaining('biographyEvents/1') }))
   })

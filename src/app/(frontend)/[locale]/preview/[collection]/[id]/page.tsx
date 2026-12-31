@@ -8,6 +8,7 @@ import styles from '../../../../../../components/archive/archive.module.css'
 import { assertLocale } from '../../../../../../i18n/locale'
 import { isPreviewCollection, previewScope, verifyPreview } from '../../../../../../lib/content/preview'
 import { getPayloadClient } from '../../../../../../lib/payload/server'
+import { canManage } from '../../../../../../access/collections'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ const loadPreview = cache(async (rawLocale: string, collection: string, rawId: s
   }
   const cms = await getPayloadClient()
   const { user } = await cms.auth({ headers: await headers() })
-  if (!user || !verifyPreview(secret, previewScope(locale, collection, id, user.id), token)) return null
+  if (!user || !verifyPreview(secret, previewScope(locale, collection, id, user.id), token) || !canManage(user, collection)) return null
   const doc = await cms.findByID({ collection, id, locale, fallbackLocale: false, depth: 1, draft: true, overrideAccess: false, user, disableErrors: true })
   if (!doc) return null
   return { locale, cms, doc }

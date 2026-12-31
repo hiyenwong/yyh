@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { GeneratePreviewURL, PayloadRequest } from 'payload'
 import type { Locale } from '../../i18n/locale'
 import { siteBasePath } from './metadata'
+import { canManage } from '../../access/collections'
 
 export const previewCollections = ['artworks', 'exhibitions', 'articles', 'publications', 'biographyEvents'] as const
 export type PreviewCollection = (typeof previewCollections)[number]
@@ -37,7 +38,7 @@ export function verifyPreview(secret: string, scope: string, token: string, now 
 export function previewLink(collection: PreviewCollection): GeneratePreviewURL {
   return (doc, { locale, req }) => {
     const secret = process.env.PREVIEW_SECRET
-    if (!secret || !req.user || typeof doc.id !== 'number') return null
+    if (!secret || !req.user || !canManage(req.user, collection) || typeof doc.id !== 'number') return null
     // The page is edited in Chinese, so the link is Chinese. It carries the English token as "other".
     const token = (language: Locale) => signPreview(secret, previewScope(language, collection, doc.id as number, req.user!.id))
     const shown = locale === 'en' ? 'en' : 'zh'
@@ -66,6 +67,6 @@ export function verifyHomePreview(secret: string, locale: Locale, userId: number
 // without asking again: the token of the language shown is "token", the other one is "other".
 export function homePreviewLink(_locale: string | undefined, req: PayloadRequest): string | null {
   const secret = process.env.PREVIEW_SECRET
-  if (!secret || !req.user) return null
+  if (!secret || !req.user || !canManage(req.user, 'homePage')) return null
   return `${siteBasePath()}/zh/preview/home?token=${signHomePreview(secret, 'zh', req.user.id)}&other=${signHomePreview(secret, 'en', req.user.id)}`
 }

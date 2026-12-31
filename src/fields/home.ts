@@ -4,6 +4,7 @@ import { nestedRequest } from './publishing'
 import { belongsToGroup, homeGenres, homeLimits, homeWorkFields, homeWorkGroups, type HomeListField, type HomeWorkGroup } from '../lib/content/home'
 import { asLanguage, otherLanguage, publishedInAny, publishedLanguages, readPath, type Language } from '../lib/content/languages'
 import { selectedIds } from '../lib/content/home-selection'
+import { canManage } from '../access/collections'
 
 export const homeWorkLabels = {
   figure: adminLabel('Figures', '人物'),
@@ -33,7 +34,8 @@ async function findSelected(req: PayloadRequest, collection: SelectedCollection,
   const language = asLanguage(req.i18n.language)
   return new Map(docs.map((doc) => [doc.id, {
     id: doc.id,
-    name: nameOf(doc, language) || nameOf(doc, otherLanguage(language)) || `#${doc.id}`,
+    name: [language, otherLanguage(language)].filter((locale) => canManage(req.user, collection) || publishedLanguages(doc._status).includes(locale))
+      .map((locale) => nameOf(doc, locale)).find(Boolean) || `#${doc.id}`,
     isPublished: publishedLanguages(doc._status).length > 0,
     genres: 'genre' in doc ? (doc.genre ?? []).flatMap((term) => typeof term === 'number' ? [] : [term.slug]) : [],
   }]))
@@ -73,14 +75,14 @@ function repeated(ids: number[]): number[] {
 
 // These replace Payload's own relationship check, which names a rejected record only by its ID.
 export function validateHomeList(field: 'featuredExhibitions' | 'quotes', collection: SelectedCollection): RelationshipFieldManyValidation {
-  return async (value, { event, req }) => {
+  return async (value, { data, event, req }) => {
     const ids = selectedIds(value)
     if (isMalformed(value, ids)) return req.t('validation:invalidSelection')
     const limitMessage = tooMany(req, field, ids.length)
     if (limitMessage) return limitMessage
     if (event === 'onChange' || !ids.length) return true
     const { message, records } = await unavailable(req, collection, ids)
-    if (message) return message
+    if (message && readPath(data, '_status') === 'published') return message
     const twice = repeated(ids)
     return !twice.length || adminMessage(req.i18n.language,
       `Selected more than once: ${names(req, twice, records)}.`, `${names(req, twice, records)}重复选择了，请保留一项。`)
@@ -95,7 +97,7 @@ export function validateHomeWorks(group: HomeWorkGroup): RelationshipFieldManyVa
     if (limitMessage) return limitMessage
     if (event === 'onChange' || !ids.length) return true
     const { message, records } = await unavailable(req, 'artworks', ids)
-    if (message) return message
+    if (message && readPath(data, '_status') === 'published') return message
     const language = req.i18n.language
     const twice = repeated(ids)
     if (twice.length) return adminMessage(language, `Selected more than once: ${names(req, twice, records)}.`, `${names(req, twice, records)}重复选择了，请保留一件。`)
@@ -106,18 +108,18 @@ export function validateHomeWorks(group: HomeWorkGroup): RelationshipFieldManyVa
         `${names(req, shared, records)} is already in ${homeWorkLabels[other].en}. A work appears once in this section.`,
         `${names(req, shared, records)}已在“${homeWorkLabels[other].zh}”中选择，同一件作品在作品区只能出现一次。`)
     }
-    const misplaced = ids.filter((id) => !belongsToGroup(records.get(id)?.genres ?? [], group))
+    const misplaced = ids.filter((id) => (canManage(req.user, 'artworks') || records.get(id)?.isPublished) && !belongsToGroup(records.get(id)?.genres ?? [], group))
     return !misplaced.length || adminMessage(language,
       `${names(req, misplaced, records)} does not belong to ${homeWorkLabels[group].en}. Check its genre.`,
       `${names(req, misplaced, records)}的题材不属于“${homeWorkLabels[group].zh}”，请检查作品的题材分类。`)
   }
 }
 
-export const validateFeaturedArtwork: RelationshipFieldSingleValidation = async (value, { event, req }) => {
+export const validateFeaturedArtwork: RelationshipFieldSingleValidation = async (value, { data, event, req }) => {
   const ids = selectedIds(value)
   if (isMalformed(value, ids)) return req.t('validation:invalidSelection')
   if (event === 'onChange' || !ids.length) return true
-  return (await unavailable(req, 'artworks', ids)).message ?? true
+  return readPath(data, '_status') === 'published' ? (await unavailable(req, 'artworks', ids)).message ?? true : true
 }
 
 export function worksInGroup(group: HomeWorkGroup) {

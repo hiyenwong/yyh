@@ -1,5 +1,6 @@
 import type { CollectionBeforeChangeHook, CollectionConfig, CollectionSlug, PayloadRequest, TextFieldSingleValidation } from 'payload'
-import { isAuthenticated } from '../access/isAuthenticated'
+import { guardManagedOperations, manageAccess } from '../access/collections'
+import { readPublishedForReaders } from '../access/drafts'
 import { limitVisitorQueries } from '../access/visitorQueries'
 import { checkPairedLanguage, languagePairs, pairName, rememberPair, refusePairedPublication, savePairedLanguage } from '../fields/language-pair'
 import { failField, findSavedLocales, readPublished } from '../fields/publishing'
@@ -67,18 +68,18 @@ export const Quotes: CollectionConfig = {
   admin: {
     useAsTitle: 'text', listSearchableFields: ['text', 'text.en'], defaultColumns: ['text', '_other_text', 'author', 'sourceArticle', '_status'],
     components: {
-      beforeList: ['/components/admin/ListLanguage#ListLanguage'],
-      edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair'], PublishButton: '/components/admin/PublishMenu#PublishMenu', Status: '/components/admin/RevertToPublished#RevertToPublished' },
+      beforeList: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/ListLanguage#ListLanguage'],
+      edit: { beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair'], PublishButton: '/components/admin/PublishMenu#PublishMenu', Status: '/components/admin/RevertToPublished#RevertToPublished' },
     },
   },
   versions: { drafts: true, maxPerDoc: 50 },
   access: {
-    read: readPublished, readVersions: isAuthenticated,
-    create: isAuthenticated, update: isAuthenticated, delete: isAuthenticated,
+    read: readPublished('quotes'), readVersions: manageAccess('quotes'),
+    create: manageAccess('quotes'), update: manageAccess('quotes'), delete: manageAccess('quotes'),
   },
   endpoints: [bulkUnpublish('quotes'), discardCollectionDraft('quotes'), restoreCollectionVersionAsDraft('quotes')],
   hooks: {
-    beforeOperation: [limitVisitorQueries, blockNativeRestore, rememberPair, oneLanguage.beforeOperation],
+    beforeOperation: [guardManagedOperations('quotes'), readPublishedForReaders, limitVisitorQueries, blockNativeRestore, rememberPair, oneLanguage.beforeOperation],
     beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), requireQuoteText],
     // The public record is put right first, so a later failure cannot leave the other language's draft public.
     afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status')],

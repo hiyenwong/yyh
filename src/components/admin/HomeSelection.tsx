@@ -1,6 +1,6 @@
 'use client'
 
-import { useConfig, useDocumentEvents, useFormFields, useTranslation } from '@payloadcms/ui'
+import { useAuth, useConfig, useDocumentEvents, useField, useFormFields, useTranslation } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
 import { useEffect, useState } from 'react'
 import { adminMessage } from '../../i18n/admin'
@@ -46,17 +46,28 @@ function notes({ name, published }: SelectionItem): { en: string; zh: string }[]
 }
 
 export function HomeSelection({ path, collection, limit }: Props) {
+  const { user } = useAuth()
+  const { initialValue, setValue } = useField({ path })
   const { i18n } = useTranslation()
   const language = i18n.language === 'zh' ? 'zh' : 'en'
   const ids = selectedIds(useFormFields(([fields]) => fields[path]?.value))
   const error = useFormFields(([fields]) => fields[path]?.valid === false ? fields[path].errorMessage : undefined)
   const key = ids.join(',')
   const selection = useSelection(collection, key)
+  const originalIds = selectedIds(initialValue)
+  const originalKey = originalIds.join(',')
+  const originalSelection = useSelection(collection, originalKey)
   const items = selection?.items ?? new Map<number, SelectionItem>()
   const isLoaded = !key || (selection?.key === key && !selection.failed)
+  const locked = user?.role !== 'admin' && originalSelection?.key === originalKey && !originalSelection.failed
+    ? originalIds.map((id, index) => ({ id, index })).filter(({ id }) => !originalSelection.items.has(id)) : []
   const shown = (locale: 'en' | 'zh') => isLoaded ? countShown(ids, items, locale, limit) : '…'
 
   return <div className={styles.selection} data-over={ids.length > limit || undefined}>
+    {user?.role !== 'admin' && <p>{adminMessage(language, 'You can move locked items, but removing one prevents saving. Ask an admin for changes.', '带锁的条目可以调整位置，但移除后无法保存。如需处理，请联系管理员。')}</p>}
+    {locked.filter(({ id }) => !ids.includes(id)).map(({ id, index }) => <p key={id} role="alert">#{id} · {adminMessage(language, 'No access (not published)', '无权查看（未发布）')} <button type="button" onClick={() => {
+      const restored = [...ids]; restored.splice(Math.min(index, restored.length), 0, id); setValue(path === 'featuredArtwork' ? id : restored)
+    }}>{adminMessage(language, `Put #${id} back`, `放回 #${id}`)}</button></p>)}
     <p className={styles.count} role="status">
       <strong>{adminMessage(language, `${ids.length} of ${limit} selected`, `已选 ${ids.length} / ${limit}`)}</strong>
       {ids.length > limit && <em>{adminMessage(language, `Remove ${ids.length - limit}`, `请移除 ${ids.length - limit} 项`)}</em>}
@@ -78,7 +89,7 @@ export function HomeSelection({ path, collection, limit }: Props) {
             // eslint-disable-next-line @next/next/no-img-element -- already a small derivative
             ? <img src={item.thumbnail} alt="" width={48} height={48} loading="lazy" />
             : <span className={styles.blank} aria-hidden="true" />)}
-          <span className={styles.title}>{item ? item.name[language] ?? item.name[language === 'zh' ? 'en' : 'zh'] ?? `#${id}` : `#${id}`}</span>
+          <span className={styles.title}>{item ? item.name[language] ?? item.name[language === 'zh' ? 'en' : 'zh'] ?? `#${id}` : `🔒 #${id} · ${adminMessage(language, 'No access (not published)', '无权查看（未发布）')}`}</span>
           <span className={styles.meta}>{item?.meta.join(' · ')}</span>
           {item && notes(item).map((note) => <span key={note.en} className={styles.warning}>{adminMessage(language, note.en, note.zh)}</span>)}
         </li>

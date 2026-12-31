@@ -1,0 +1,14 @@
+.assignments { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; margin-bottom: 32px; }
+.assignments fieldset { border: 0; padding: 0; min-width: 0; }
+.assignments legend { font-size: 20px; font-weight: 600; }
+.choice { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 12px; border-bottom: 1px solid var(--theme-elevation-200); cursor: pointer; }
+.choice input { width: 20px; height: 20px; border: 1px solid #808080; flex: 0 0 auto; }
+.choice span { flex: 1; }
+.choice small { display: block; color: var(--theme-elevation-650); }
+.summary, .notice { background: var(--theme-elevation-50); border: 1px solid var(--theme-elevation-200); border-radius: 3px; padding: 20px; align-self: start; }
+.notice { margin: 16px 0; }
+.notice button { min-height: 44px; }
+.notice h3 { margin-top: 0; }
+.notice:focus { outline: 2px solid var(--theme-elevation-800); }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 1024px) { .assignments { grid-template-columns: 1fr; gap: 16px; } }

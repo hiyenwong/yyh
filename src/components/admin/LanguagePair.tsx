@@ -14,7 +14,7 @@ export function LanguagePair() {
   const router = useRouter()
   const pathname = usePathname()
   const search = useSearchParams()
-  const { collectionSlug, globalSlug, id, savedDocumentData, setUnpublishedVersionCount, unpublishedVersionCount } = useDocumentInfo()
+  const { collectionSlug, globalSlug, id, savedDocumentData, setUnpublishedVersionCount, unpublishedVersionCount, hasSavePermission } = useDocumentInfo()
   const { i18n } = useTranslation()
   const [notice, setNotice] = useState<OperationNotice>()
   const target = `${collectionSlug ?? globalSlug}/${id ?? 'new'}`
@@ -29,8 +29,8 @@ export function LanguagePair() {
   const hasUnpublished = Boolean((savedDocumentData as Record<string, unknown> | undefined)?._pairUnpublished)
   useEffect(() => {
     // The publish button resets the count to 0 once the save is answered, so this also runs after that.
-    if (hasUnpublished && unpublishedVersionCount < 1) setUnpublishedVersionCount(1)
-  }, [hasUnpublished, unpublishedVersionCount, setUnpublishedVersionCount])
+    if (hasSavePermission && hasUnpublished && unpublishedVersionCount < 1) setUnpublishedVersionCount(1)
+  }, [hasSavePermission, hasUnpublished, unpublishedVersionCount, setUnpublishedVersionCount])
   useEffect(() => {
     if (locale === 'zh') return
     // Payload listens on document even when the form is hidden. Stop save before it reaches that listener.
