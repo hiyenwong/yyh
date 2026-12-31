@@ -1,7 +1,7 @@
-import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { join } from 'node:path'
 import { test } from './archive-fixtures'
-import { signInPageWithMfaSession } from './mfa-helpers'
+import { createMfaApiContext, signInPageWithMfaSession } from './mfa-helpers'
 
 // What the form of a biography event says about the image still linked to it, and whether the image can then be deleted.
 // With YYH_SCREENSHOTS set to a directory, each state is also photographed at 1280 and 320 pixels wide.
@@ -72,10 +72,19 @@ async function shoot(page: Page, name: string, target: Locator) {
   await page.setViewportSize({ width: 1280, height: 800 })
 }
 
-const deleteImage = async (cms: { request: APIRequestContext; headers: Record<string, string> }, image: number) => {
+const deleteImage = async (
+  playwright: Parameters<typeof createMfaApiContext>[0],
+  baseURL: string,
+  headers: Record<string, string>,
+  image: number,
+) => {
   // The event remains edited by an editor; deletion now requires a separate admin.
-  expect((await cms.request.post('/api/users/login', { data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })).ok()).toBeTruthy()
-  return cms.request.delete(`/api/media/${image}`, { headers: cms.headers })
+  const adminReq = await createMfaApiContext(playwright, baseURL, 'admin')
+  try {
+    return await adminReq.delete(`/api/media/${image}`, { headers })
+  } finally {
+    await adminReq.dispose()
+  }
 }
 
 for (const ui of ['en', 'zh'] as const) {
@@ -86,11 +95,11 @@ for (const ui of ['en', 'zh'] as const) {
     })
     test.afterEach(async ({ page }) => { await useInterface(page, 'en') })
 
-    test('an event that was never published: removing and saving frees the image at once', async ({ cms, page }) => {
+    test('an event that was never published: removing and saving frees the image at once', async ({ cms, page, playwright, baseURL }) => {
       test.setTimeout(120_000)
       const image = await cms.upload(`notice-draft-${ui}.webp`, 'Notice draft')
       const event = await cms.create('biographyEvents', { title: `Notice Draft ${ui}`, dateValue: '1991', datePrecision: 'year', image }, '?draft=true&locale=en')
-      expect((await deleteImage(cms, image)).status()).toBe(409)
+      expect((await deleteImage(playwright, baseURL!, cms.headers, image)).status()).toBe(409)
       await page.goto(`/admin/collections/biographyEvents/${event}`)
       await expect(field(page)).toContainText(text[ui].draftBefore(image))
       await shoot(page, `never-published-before-${ui}`, field(page))
@@ -108,11 +117,11 @@ for (const ui of ['en', 'zh'] as const) {
       await page.reload()
       await expect(page.getByRole('textbox', { name: /^Title|^标题/ }).first()).toBeVisible()
       await expect(field(page)).toHaveCount(0)
-      expect((await deleteImage(cms, image)).status()).toBe(200)
+      expect((await deleteImage(playwright, baseURL!, cms.headers, image)).status()).toBe(200)
     })
 
     // Opening the publish window saves the draft first. When that save fails, nothing was saved, and the notice must not say it was.
-    test('an event whose draft cannot be saved: the removal is not shown as saved', async ({ cms, page }) => {
+    test('an event whose draft cannot be saved: the removal is not shown as saved', async ({ cms, page, playwright, baseURL }) => {
       test.setTimeout(120_000)
       const image = await cms.upload(`notice-rejected-${ui}.webp`, 'Notice rejected')
       const event = await cms.create('biographyEvents', { title: `Notice Rejected ${ui}`, dateValue: '1996', datePrecision: 'year', image }, '?draft=true&locale=en')
@@ -129,11 +138,11 @@ for (const ui of ['en', 'zh'] as const) {
       await rejected
       await page.waitForTimeout(1500)
       await expect(removed(page)).toHaveText(text[ui].draftAfter)
-      expect((await deleteImage(cms, image)).status()).toBe(409)
+      expect((await deleteImage(playwright, baseURL!, cms.headers, image)).status()).toBe(409)
     })
 
     // An event that cannot be published yet still has its draft saved by the window, and the removal is then saved for real.
-    test('an event that cannot be published yet: the publish window saves the removal, and the notice says so', async ({ cms, page }) => {
+    test('an event that cannot be published yet: the publish window saves the removal, and the notice says so', async ({ cms, page, playwright, baseURL }) => {
       test.setTimeout(120_000)
       const image = await cms.upload(`notice-unpublishable-${ui}.webp`, 'Notice unpublishable')
       // No date: the draft can be saved, but the event cannot be published.
@@ -144,7 +153,7 @@ for (const ui of ['en', 'zh'] as const) {
       await page.getByRole('button', { name: text[ui].publishWindow, exact: true }).click()
       await expect(page.getByRole('dialog').getByRole('checkbox', { name: text[ui].englishChoice })).toBeDisabled()
       await expect(removed(page)).toHaveText(text[ui].saved)
-      expect((await deleteImage(cms, image)).status()).toBe(200)
+      expect((await deleteImage(playwright, baseURL!, cms.headers, image)).status()).toBe(200)
     })
 
     test('an event whose removal is saved: editing the title does not take the saved notice back', async ({ cms, page }) => {
@@ -162,7 +171,7 @@ for (const ui of ['en', 'zh'] as const) {
       await expect(removed(page)).toHaveText(text[ui].saved)
     })
 
-    test('a public event: the removal waits for publication, before and after a reload, and ends with it', async ({ cms, page }) => {
+    test('a public event: the removal waits for publication, before and after a reload, and ends with it', async ({ cms, page, playwright, baseURL }) => {
       test.setTimeout(150_000)
       const image = await cms.upload(`notice-public-${ui}.webp`, 'Notice public')
       const event = await cms.publish('biographyEvents', { title: `Notice Public ${ui}`, dateValue: '1992', datePrecision: 'year', image }, `公开通知 ${ui}`)
@@ -183,15 +192,15 @@ for (const ui of ['en', 'zh'] as const) {
       await expect(removed(page)).toHaveText(text[ui].publicAfter)
       await expect(removed(page)).not.toBeFocused()
       await shoot(page, `public-after-reload-${ui}`, removed(page))
-      expect((await deleteImage(cms, image)).status()).toBe(409)
+      expect((await deleteImage(playwright, baseURL!, cms.headers, image)).status()).toBe(409)
 
       // Publishing ends the wait, without a reload.
       await (await chooseEnglish(page, ui)).click()
       await expect(field(page)).toHaveCount(0)
-      expect((await deleteImage(cms, image)).status()).toBe(200)
+      expect((await deleteImage(playwright, baseURL!, cms.headers, image)).status()).toBe(200)
     })
 
-    test('an event that was withdrawn: removing and saving frees the image', async ({ cms, page }) => {
+    test('an event that was withdrawn: removing and saving frees the image', async ({ cms, page, playwright, baseURL }) => {
       test.setTimeout(120_000)
       const image = await cms.upload(`notice-withdrawn-${ui}.webp`, 'Notice withdrawn')
       const event = await cms.publish('biographyEvents', { title: `Notice Withdrawn ${ui}`, dateValue: '1993', datePrecision: 'year', image }, `撤下通知 ${ui}`)
@@ -203,7 +212,7 @@ for (const ui of ['en', 'zh'] as const) {
       await expect(removed(page)).toHaveText(text[ui].draftAfter)
       await save(page, ui)
       await expect(removed(page)).toHaveText(text[ui].saved)
-      expect((await deleteImage(cms, image)).status()).toBe(200)
+      expect((await deleteImage(playwright, baseURL!, cms.headers, image)).status()).toBe(200)
     })
 
     test('an event public in one language only counts as public', async ({ cms, page }) => {
