@@ -10,7 +10,7 @@
 |---|---|
 | 1. 缓解范围边界 | 仅修改应用层代码（`src/lib/payload/serialized-write.ts` 及多步写入接入点）；**未改动任何依赖**（`package.json`、`pnpm-lock.yaml` 零改动）、**未使用 `pnpm patch`**、**未改动 `src/payload.config.ts` 的 WAL 配置**（保持 `wal: true, busyTimeout: 5_000`）、**未触碰任何历史迁移**（`src/migrations/*` 零改动）。 |
 | 2. 重试连接驱逐（强制） | 在 `src/lib/payload/serialized-write.ts` 实现 `evictSqliteClient(payload, reason, target)`：通过清空 `adapter.client`、调用适配器原生 `adapter.connect({ hotReload: true })` 建立全新 `@libsql/client` 实例与新 `drizzle` 绑定（同时恢复 `PRAGMA busy_timeout = 5000`），并显式 `close()` 旧连接。所有重试（`publish-one-language.ts`）、错误回填（`putBack`）、`afterErrorHook`、以及 `language-pair.ts` / `discard-draft.ts` / `bulk-unpublish.ts` / `home-versions.ts` 的数据库错误路径均在再次写入前驱逐旧连接。测试实证新旧 `client` 引用严格不等、旧 `client.closed === true`、`PRAGMA busy_timeout === 5000`。 |
-| 3. 必备验收用例 | `tests/integration/hiy78-mitigation.test.ts` 在全新独立临时 SQLite 库上同时覆盖 **WAL 模式（`wal: true`）** 与 **`delete` 模式（`wal: false`）**、**双语并发发布**、**同记录同语种并发重发（concurrent resend）**、**真实 `SQLITE_BUSY` 毒化连接驱逐换新**、**持续失败回填与新连接复用**、以及**独立新建连接 + 独立 OS 子进程 `node:sqlite` 真实落盘核验**（18/18 全部通过）。 |
+| 3. 必备验收用例 | `tests/integration/hiy78-mitigation.test.ts` 在全新独立临时 SQLite 库上同时覆盖 **WAL 模式（`wal: true`）** 与 **`delete` 模式（`wal: false`）**、**双语并发发布**、**同记录同语种并发重发（concurrent resend）**、**真实 `SQLITE_BUSY` 毒化连接驱逐换新**、**持续失败回填与新连接复用**、**post-#21 `HomePage` 权限门禁零锁泄漏与 `beforeValidate`/字段校验立即释锁回归**、以及**独立新建连接 + 独立 OS 子进程 `node:sqlite` 真实落盘核验**（20/20 全部通过）。 |
 | 4. 残余风险与监控告警 | 本文第 5 节完整列出残余风险；代码中通过 `logHiy78Alert()` 输出 8 类固定枚举的结构化可检索告警（`component: "hiy78-mitigation"`、`hiy78Event: "HIY78_*"`、`[HIY-78]` 日志前缀），详见第 6 节。 |
 | 5. 三份上游 issue 草稿 | 已落盘 `docs/hiy78-upstream-issues.md`，涵盖 `@libsql/client@0.14.0`、`@payloadcms/drizzle@3.94.2`、`@payloadcms/db-sqlite@3.94.2` 三处缺陷与可独立运行的最小复现脚本；**未向外部公开 GitHub 仓库提交**。 |
 | 6. HIY-93 维持现状 | **未实现 HIY-93 409 检查**；第 7 节如实披露当前无事务窗口与读回兜底关系，待本缓解验收通过后再重启 HIY-93。 |
@@ -23,10 +23,11 @@
 ### 2.1 真异步互斥串行化（`src/lib/payload/serialized-write.ts`）
 - 使用 `AsyncLocalStorage<Set<string>>` 追踪同一异步调用链已持有的锁键，取代不安全的全局深度计数，确保**并发请求在持锁者 `await` 数据库 I/O 期间严格按 FIFO 队列等待**，同时同一调用链内的嵌套写入直接内联重入而不死锁。
 - 跨 hook 场景（`beforeOperation → afterChange / afterError`）通过 `holdWriteLock` / `releaseWriteLock` 绑定到 `req.context`，并在 `withSerializedWrite(key, run, req)` 中识别同请求持锁（避免 `publishOneLanguage` 内嵌 `savePairedLanguage` 死锁）。
-- 针对 Payload Global（如 `HomePage`）缺少 `afterError` hook 的限制：
-  1. 用 `releaseLockOnError` 包装 `HomePage` 与 `Quotes` 的全部 `beforeChange` hook，校验/409/业务拒绝错误发生时**立即释放锁**（不等待看门狗）；
-  2. `publish-one-language.ts` 在 `afterChange` 抛错前以及 `language-pair.ts` 在 `catch` 块中均主动调用 `releaseWriteLock(req)`；
-  3. 保留 90 秒看门狗作为极端内部异常兜底，超时强制释放并输出 `HIY78_LOCK_WATCHDOG_RELEASE` 告警。
+- 针对 Payload Global（如 `HomePage`）缺少 `afterError` hook 的限制（兼容 post-#21 HIY-48 权限模型）：
+  1. `HomePage` 与 `Quotes` 的 `beforeOperation` 钩子链均确保 `guardManagedOperations` **严居 `oneLanguage.beforeOperation` 之前**，未授权/未分配编辑在获取写锁前即被 403 拒绝，实现零锁获取与零锁泄漏；
+  2. 将 `HomePage` 的 `beforeValidate`（`protectLockedHomeItems`）及 `HomePage`、`Quotes` 的全部 `beforeChange` hook 均用 `releaseLockOnError` 包装，并用 `releaseLockOnValidationFailure` 包装 `HomePage` 的字段级 `validate` 校验函数（关系、上传、邮箱），确保任何权限锁定 409、业务拒绝 400/409 或字段校验失败均**立即释放写锁**，绝不等待 90s 看门狗；
+  3. `publish-one-language.ts` 在 `afterChange` 抛错前以及 `language-pair.ts` 在 `catch` 块中均主动调用 `releaseWriteLock(req)`；
+  4. 保留 90 秒看门狗作为极端内部异常兜底，超时强制释放并输出 `HIY78_LOCK_WATCHDOG_RELEASE` 告警。
 
 ### 2.2 强制连接驱逐与换新（`evictSqliteClient`）
 通过源码核查 `@libsql/client@0.14.0/lib-esm/sqlite3.js` 与 `@payloadcms/db-sqlite@3.94.2/dist/connect.js` 确认：
@@ -52,7 +53,7 @@
 
 ## 3. 连接驱逐实证与双模式验收数据
 
-专项测试文件：`tests/integration/hiy78-mitigation.test.ts`（18 个用例全部通过）。
+专项测试文件：`tests/integration/hiy78-mitigation.test.ts`（20 个用例全部通过）。
 
 ### 3.1 驱逐机制对比实证（WAL 与 `delete` 双模式）
 
@@ -70,18 +71,18 @@
 | 双语并发单语发布（`en` + `zh` 同时） | 10 轮全过（叠加其他记录并发草稿写） | 5 轮全过 | 独立 `@libsql/client` + 独立子进程 `node:sqlite` |
 | **同记录同语种并发重发（concurrent resend）** | Quotes 5 轮 + HomePage 并发重发全过 | Quotes 5 轮 + HomePage 并发重发全过 | 独立 `@libsql/client` 核验双语公开行与唯一 `latest=1` |
 | 持续写入失败 + 回填 + 新连接复用 | `saveVersion` 触发器失败（`afterErrorHook` 驱逐+回填）与 `afterChange` 重试耗尽（`HIY78_WRITE_RETRY_EXHAUSTED`）均如实报错、原公开行恢复、换新后再次发布成功 | `afterChange` 重试耗尽如实抛错、驱逐换新、原公开行恢复、再次发布成功 | 独立 `@libsql/client` 核验 |
-| HomePage 拒绝立即释锁 | 拒绝撤回（400）后立即发布成功（无 90s 阻塞） | 并发与重发均通过 | 独立 `@libsql/client` 核验 |
+| HomePage 权限门禁与拒绝立即释锁 | 未分配编辑/匿名在 `guardManagedOperations` 403 被拒且不触碰写锁；`beforeValidate`（`protectLockedHomeItems` 409）、字段校验（400）及拒绝撤回（400）后均立即释锁且后续发布即刻成功（无 90s 阻塞） | 并发与重发均通过 | 独立 `@libsql/client` 核验 |
 
 ---
 
 ## 4. 完整门禁与回归结果
 
-实测于分支 `hiyenwong/hiy-78-app-mutex`（最终代码定稿后完整重跑）：
+实测于分支 `hiyenwong/hiy-78-app-mutex`（基于 post-#21 `main` `35cdf52` rebase 并补齐 HomePage 防护后完整重跑）：
 - `pnpm lint`：通过（0 errors, 0 warnings）
 - `pnpm typecheck`：通过（0 errors）
 - `pnpm build`：通过（Next.js 16.5.1 Turbopack，全部 21 个路由编译与静态页面生成通过）
-- `env -u PUBLIC_LOCALES pnpm test:coverage`：通过 —— **61/61 测试文件通过，588 passed | 7 skipped（共 595 用例）**；覆盖率 **Statements 93.49% / Branches 86.27% / Functions 94.46% / Lines 96.14%**（全项高于 80% 门槛；其中 `src/lib/payload/serialized-write.ts` 为 Statements 93.24% / Functions 96.42% / Lines 97.76%）
-- 专项测试 `tests/integration/hiy78-mitigation.test.ts`：**18/18 全部通过**（覆盖互斥与告警 4 例、WAL 模式 7 例、`delete` 模式 7 例）
+- `env -u PUBLIC_LOCALES pnpm test:coverage`：通过 —— **66/66 测试文件通过，610 passed | 7 skipped（共 617 用例）**；覆盖率 **Statements 93.24% / Branches 86.43% / Functions 94.33% / Lines 96.09%**（全项高于 80% 门槛；其中 `src/lib/payload/serialized-write.ts` 为 Statements 92.35% / Functions 96.66% / Lines 97.18%）
+- 专项测试 `tests/integration/hiy78-mitigation.test.ts`：**20/20 全部通过**（覆盖互斥与告警 4 例、WAL 模式 9 例含 HomePage 权限顺序与 `beforeValidate`/字段校验释锁 2 例、`delete` 模式 7 例）
 
 ---
 

@@ -205,8 +205,8 @@ export function releaseWriteLock(req: PayloadRequest): void {
   }
 }
 
-// Wraps a hook (such as a Global beforeChange hook, which has no afterError counterpart) so that
-// throwing immediately releases any held write lock instead of waiting for the watchdog.
+// Wraps a hook (such as a Global beforeValidate/beforeChange hook, which has no afterError counterpart)
+// so that throwing immediately releases any held write lock instead of waiting for the watchdog.
 export function releaseLockOnError<THook extends (...args: never[]) => unknown>(hook: THook): THook {
   return (async (...args: unknown[]) => {
     try {
@@ -217,6 +217,23 @@ export function releaseLockOnError<THook extends (...args: never[]) => unknown>(
       throw err
     }
   }) as unknown as THook
+}
+
+// Wraps a Global field validate function so returning a validation error or throwing during a save
+// immediately releases any held write lock instead of waiting for the 90s watchdog.
+export function releaseLockOnValidationFailure<TValidate extends (...args: never[]) => unknown>(validate: TValidate): TValidate {
+  return (async (value: unknown, options: { event?: string; req?: PayloadRequest }) => {
+    try {
+      const result = await (validate as unknown as (v: unknown, o: unknown) => unknown)(value, options)
+      if (result !== true && options?.event !== 'onChange' && options?.req) {
+        releaseWriteLock(options.req)
+      }
+      return result
+    } catch (err) {
+      if (options?.req) releaseWriteLock(options.req)
+      throw err
+    }
+  }) as unknown as TValidate
 }
 
 const evictionsInFlight = new WeakMap<object, Promise<EvictionResult>>()

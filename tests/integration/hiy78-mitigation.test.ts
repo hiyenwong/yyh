@@ -240,7 +240,8 @@ describe('WAL mode (production configuration)', () => {
     cms = await getPayloadClient()
     await cms.db.migrate()
     const account = { email: 'hiy78-mitigation@example.test', password: 'long-enough-password' }
-    await cms.create({ collection: 'users', data: { ...account, role: 'editor' } })
+    // Admin identity: HIY-48 makes editors without assignedCollections read-only.
+    await cms.create({ collection: 'users', data: { ...account, role: 'admin' } })
     token = (await cms.login({ collection: 'users', data: account })).token ?? ''
   })
   afterAll(async () => {
@@ -249,12 +250,14 @@ describe('WAL mode (production configuration)', () => {
 
   const apiHandlers: Record<string, unknown> = {}
   type Method = 'GET' | 'POST' | 'PATCH'
-  async function api(method: Method, path: string, body?: unknown) {
+  async function api(method: Method, path: string, body?: unknown, authToken: string | null = token) {
     const url = new URL(`/api${path}`, origin)
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', Origin: origin }
+    if (authToken) headers.Authorization = `JWT ${authToken}`
     const request = new Request(url, {
       method,
       body: body === undefined ? undefined : JSON.stringify(body),
-      headers: { 'Content-Type': 'application/json', Origin: origin, Authorization: `JWT ${token}` },
+      headers,
     })
     const response = await (apiHandlers[method] as (r: Request, c: unknown) => Promise<Response>)(request, {
       params: Promise.resolve({ slug: url.pathname.split('/').slice(2) }),
@@ -480,6 +483,121 @@ describe('WAL mode (production configuration)', () => {
     expect(localeValue(disk.publicLocales, 'en')).toBe('Home en 5')
     expect(localeValue(disk.publicLocales, 'zh')).toBe('首页并发重发')
     expect(disk.versions.filter((v) => Number(v.latest) === 1)).toHaveLength(1)
+  })
+
+  it('rejects unauthorized/unassigned HomePage publish in guardManagedOperations before acquiring the write lock (zero lock leak)', async () => {
+    const errorSpy = vi.spyOn(cms.logger, 'error')
+    try {
+      expect((await api('POST', '/globals/homePage?locale=en', { introduction: 'Guard base en', _status: 'published' })).status).toBe(200)
+      expect((await api('POST', '/globals/homePage?locale=zh', { introduction: '权限基线中文', _status: 'published' })).status).toBe(200)
+
+      // Unassigned editor (read-only under HIY-48) and unauthenticated caller must both be rejected before locking.
+      const unassigned = { email: 'hiy78-unassigned-home@example.test', password: 'long-enough-password' }
+      await cms.create({ collection: 'users', data: { ...unassigned, role: 'editor' } })
+      const unassignedToken = (await cms.login({ collection: 'users', data: unassigned })).token ?? ''
+
+      // Prove guardManagedOperations runs strictly BEFORE oneLanguage.beforeOperation:
+      // even while another writer is actively holding the global:homePage lock, unauthorized/unassigned
+      // requests must fail immediately with 403 without ever waiting on or touching the write lock.
+      let releaseHolder!: () => void
+      let holderEntered!: () => void
+      const holderReady = new Promise<void>((r) => { holderEntered = r })
+      const holderDone = withSerializedWrite(writeTargetKey({ global: 'homePage' }), async () => {
+        holderEntered()
+        await new Promise<void>((r) => { releaseHolder = r })
+      })
+      await holderReady
+      try {
+        const deniedEditor = await api('POST', '/globals/homePage?locale=zh&publishSpecificLocale=zh', { introduction: '未分配编辑非法发布', _status: 'published' }, unassignedToken)
+        expect(deniedEditor.status).toBe(403)
+        const deniedAnon = await api('POST', '/globals/homePage?locale=zh&publishSpecificLocale=zh', { introduction: '匿名非法发布', _status: 'published' }, null)
+        expect(deniedAnon.status).toBe(403)
+      } finally {
+        releaseHolder()
+        await holderDone
+      }
+
+      // Immediate follow-up valid write must succeed right away (no lock leaked, no 90s watchdog).
+      const started = Date.now()
+      const valid = await api('POST', '/globals/homePage?locale=zh&publishSpecificLocale=zh', { introduction: '权限拒绝后立即合法发布', _status: 'published' })
+      expect(valid.status, JSON.stringify(valid.json)).toBe(200)
+      expect(Date.now() - started).toBeLessThan(5_000)
+
+      const disk = await homeOnDisk(walPath)
+      expect(localeValue(disk.publicLocales, 'en')).toBe('Guard base en')
+      expect(localeValue(disk.publicLocales, 'zh')).toBe('权限拒绝后立即合法发布')
+      const errorPayloads = errorSpy.mock.calls.map(([first]) => first as Record<string, unknown>)
+      expect(errorPayloads.some((p) => p?.hiy78Event === 'HIY78_LOCK_WATCHDOG_RELEASE')).toBe(false)
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
+
+  it('releases the HomePage write lock immediately when beforeValidate throws or field validation fails (no 90s watchdog stall)', async () => {
+    const errorSpy = vi.spyOn(cms.logger, 'error')
+    try {
+      expect((await api('POST', '/globals/homePage?locale=en', { featuredArtwork: null, introduction: 'Validate base en', _status: 'published' })).status).toBe(200)
+      expect((await api('POST', '/globals/homePage?locale=zh', { featuredArtwork: null, introduction: '校验基线中文', _status: 'published' })).status).toBe(200)
+
+      // Part A: HomePage beforeValidate (protectLockedHomeItems wrapped with releaseLockOnError) throws 409
+      // after oneLanguage.beforeOperation has acquired the write lock.
+      const hiddenWork = await cms.create({ collection: 'artworks', draft: true, locale: 'zh', data: { title: 'HIY-78 locked draft work' } })
+      expect((await api('POST', '/globals/homePage?locale=zh&draft=true', { featuredArtwork: hiddenWork.id })).status).toBe(200)
+
+      const homeEditor = { email: 'hiy78-home-only-editor@example.test', password: 'long-enough-password' }
+      await cms.create({ collection: 'users', data: { ...homeEditor, role: 'editor', assignedCollections: ['homePage'] } })
+      const homeEditorToken = (await cms.login({ collection: 'users', data: homeEditor })).token ?? ''
+
+      const rejectedBeforeValidate = await api(
+        'POST',
+        '/globals/homePage?locale=zh&publishSpecificLocale=zh',
+        { featuredArtwork: null, introduction: '丢弃锁定作品触发beforeValidate', _status: 'published' },
+        homeEditorToken,
+      )
+      expect(rejectedBeforeValidate.status).toBe(409)
+
+      const afterBeforeValidateStarted = Date.now()
+      const recoveredAfterBeforeValidate = await api(
+        'POST',
+        '/globals/homePage?locale=zh&publishSpecificLocale=zh',
+        { featuredArtwork: null, introduction: 'beforeValidate抛错后立即发布', _status: 'published' },
+      )
+      expect(recoveredAfterBeforeValidate.status, JSON.stringify(recoveredAfterBeforeValidate.json)).toBe(200)
+      expect(Date.now() - afterBeforeValidateStarted).toBeLessThan(5_000)
+
+      // Part B: HomePage field-level validation failures (relationship & email) during publishSpecificLocale
+      // must also release the lock immediately via releaseLockOnValidationFailure.
+      const rejectedFieldRel = await api(
+        'POST',
+        '/globals/homePage?locale=zh&publishSpecificLocale=zh',
+        { featuredArtwork: hiddenWork.id, _status: 'published' },
+      )
+      expect(rejectedFieldRel.status).toBe(400)
+
+      const rejectedFieldEmail = await api(
+        'POST',
+        '/globals/homePage?locale=zh&publishSpecificLocale=zh',
+        { studioEmail: 'not-an-email', _status: 'published' },
+      )
+      expect(rejectedFieldEmail.status).toBe(400)
+
+      const afterFieldValStarted = Date.now()
+      const recoveredAfterFieldVal = await api(
+        'POST',
+        '/globals/homePage?locale=zh&publishSpecificLocale=zh',
+        { featuredArtwork: null, studioEmail: 'studio@example.test', introduction: '字段校验失败后立即发布', _status: 'published' },
+      )
+      expect(recoveredAfterFieldVal.status, JSON.stringify(recoveredAfterFieldVal.json)).toBe(200)
+      expect(Date.now() - afterFieldValStarted).toBeLessThan(5_000)
+
+      const disk = await homeOnDisk(walPath)
+      expect(localeValue(disk.publicLocales, 'en')).toBe('Validate base en')
+      expect(localeValue(disk.publicLocales, 'zh')).toBe('字段校验失败后立即发布')
+      const errorPayloads = errorSpy.mock.calls.map(([first]) => first as Record<string, unknown>)
+      expect(errorPayloads.some((p) => p?.hiy78Event === 'HIY78_LOCK_WATCHDOG_RELEASE')).toBe(false)
+    } finally {
+      errorSpy.mockRestore()
+    }
   })
 })
 
