@@ -4,6 +4,7 @@ import { FormSubmit, useConfig, useDocumentInfo, useEditDepth, useForm, useFormM
 import { formatAdminURL } from 'payload/shared'
 import { useCallback, useRef } from 'react'
 import { submitKeepingInFlightChanges } from './keepingInFlightChanges'
+import { dispatchBeforeSave, dispatchSaveOutcome } from './published-at-events'
 
 const baseClass = 'save-draft'
 
@@ -35,8 +36,22 @@ export function SaveDraftKeepingChanges() {
     if (globalSlug) {
       action = formatAdminURL({ apiRoute: api, path: `/globals/${globalSlug}${search}` })
     }
-    await submitKeepingInFlightChanges(form, { action, method, overrides: { _status: 'draft' }, skipValidation: true })
-    setUnpublishedVersionCount((count) => count + 1)
+    dispatchBeforeSave(form.formRef.current)
+    let result
+    try {
+      result = await submitKeepingInFlightChanges(form, { action, method, overrides: { _status: 'draft' }, skipValidation: true })
+    } catch (error) {
+      form.setModified(true)
+      dispatchSaveOutcome(form.formRef.current, false)
+      throw error
+    }
+    if (result?.res?.ok) {
+      setUnpublishedVersionCount((count) => count + 1)
+      dispatchSaveOutcome(form.formRef.current, true)
+    } else {
+      form.setModified(true)
+      dispatchSaveOutcome(form.formRef.current, false)
+    }
   }, [form, disabled, collectionSlug, globalSlug, api, locale, id, setUnpublishedVersionCount])
 
   useHotkey({ cmdCtrlKey: true, editDepth, keyCodes: ['s'] }, (e) => {

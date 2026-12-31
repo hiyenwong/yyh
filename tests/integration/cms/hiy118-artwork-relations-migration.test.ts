@@ -38,13 +38,12 @@ describe('HIY-118 SQLite migration reversibility and snapshot integrity', () => 
   })
 
   it('links snapshot prevId to HIY-63 article_body_merge baseline and limits delta strictly to artworks_rels and _artworks_v_rels', () => {
-    expect(migrations).toHaveLength(19)
-    expect(migrations.slice(-3).map(({ name }) => name)).toEqual([
+    expect(position).toBeGreaterThanOrEqual(2)
+    expect(migrations.slice(position - 2, position + 1).map(({ name }) => name)).toEqual([
       '20261230_130803_hiy9_mfa_email',
       '20261231_040457_article_body_merge',
       '20261231_043841_hiy118_artwork_relations',
     ])
-    expect(position).toBe(migrations.length - 1)
     expect(migrationName > '20261231_040457_article_body_merge').toBe(true)
 
     const base = JSON.parse(readFileSync(resolve('src/migrations/20261231_040457_article_body_merge.json'), 'utf8')) as {
@@ -109,12 +108,9 @@ describe('HIY-118 SQLite migration reversibility and snapshot integrity', () => 
       locale: 'en',
       data: { slug: 'mig-ex', title: 'Migration Ex' },
     })
-    const pub = await cms.create({
-      collection: 'publications',
-      draft: true,
-      locale: 'en',
-      data: { slug: 'mig-pub', title: 'Migration Pub' },
-    })
+    await run(`INSERT INTO publications (id, slug, base_locale) VALUES (1, 'mig-pub', 'en')`)
+    await run(`INSERT INTO publications_locales (title, _locale, _parent_id, _status) VALUES ('Migration Pub', 'en', 1, 'draft')`)
+    const pub = { id: 1 }
 
     // Apply HIY-118 migration (up).
     await cms.db.migrate()

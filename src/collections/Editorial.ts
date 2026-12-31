@@ -3,6 +3,7 @@ import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
 import type { CollectionBeforeChangeHook, Field } from 'payload'
 import { checkDate, dateFields } from '../fields/date'
+import { checkPublishedAt, publishedAtFields } from '../fields/published-at'
 import { exhibitionPeriodColumn, exhibitionPublicationColumn, exhibitionStatusColumn, exhibitionVenueColumn } from '../fields/list-columns'
 import { publishingLanguages } from '../fields/languages'
 import { editorialFields, failField, findSavedLocales, nestedRequest } from '../fields/publishing'
@@ -115,13 +116,13 @@ export const Articles = bilingualCollection({
   // 摘要已并入正文（A16）：后台不再编辑摘要列，数据保留作备份；发布只要求正文。
   retire: ['summary'],
   hooks: {
-    beforeChange: [maintainArticleSearchText],
+    beforeChange: [maintainArticleSearchText, checkPublishedAt],
     beforeDelete: [protectReferences([{ collection: 'quotes', fields: ['sourceArticle'] }])],
   },
   fields: [
     { name: 'type', label: adminLabel('Type', '文章类型'), type: 'select', options: [adminOption('literature', 'Literature', '文献'), adminOption('news', 'News', '新闻')], defaultValue: 'literature', required: true },
     localizedText('author', 'Author', '作者'), localizedText('source', 'Source', '来源'),
-    { name: 'publishedAt', label: adminLabel('Published At', '发布日期'), type: 'date', index: true },
+    ...publishedAtFields,
     media('image', 'Image', '图片'), relatedArtworks('relatedArtworks'),
     { name: 'relatedExhibitions', label: adminLabel('Related Exhibitions', '相关展览'), type: 'relationship', relationTo: 'exhibitions', hasMany: true }, seoField,
     { name: 'searchText', label: adminLabel('Search Text', '搜索文字'), type: 'text', admin: { ...retiredAdmin, custom: { system: true } }, access: { read: ({ req }) => canManage(req.user, 'articles') } },
@@ -136,6 +137,7 @@ export const Publications = bilingualCollection({
   hooks: {
     beforeValidate: [({ data }) => typeof data?.isbn === 'string'
       ? { ...data, isbn: data.isbn.replace(/[\s-]+/g, '').toUpperCase() || null } : data],
+    beforeChange: [checkPublishedAt],
     beforeDelete: [protectReferences([
       { collection: 'artworks', fields: ['relatedPublications'] },
     ])],
@@ -143,7 +145,7 @@ export const Publications = bilingualCollection({
   fields: [
     // Two books cannot share an ISBN, so a duplicate starts without one.
     { name: 'isbn', label: adminLabel('ISBN', 'ISBN'), type: 'text', unique: true, hooks: { beforeDuplicate: [() => null] } },
-    { name: 'publishedAt', label: adminLabel('Published At', '发布日期'), type: 'date', index: true },
+    ...publishedAtFields,
     localizedText('authors', 'Authors', '作者'), localizedText('publisher', 'Publisher', '出版社'),
     localizedText('publicationPlace', 'Publication place', '出版地点'),
     media('cover', 'Cover', '封面'), media('gallery', 'Gallery', '图片集', true), media('backCover', 'Back Cover', '封底'),

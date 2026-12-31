@@ -39,6 +39,8 @@ import { ExhibitionVenueCell as ExhibitionVenueCell_07f513c68167caf320c51b8dc6c4
 import { ExhibitionPeriodCell as ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { ExhibitionStatusCell as ExhibitionStatusCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { ExhibitionPublicationCell as ExhibitionPublicationCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
+import { PublishedAtCell as PublishedAtCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
+import { PublishedAtField as PublishedAtField_b9c83caab4b285d24704bf39fd331205 } from '../../../components/admin/PublishedAtField'
 import { RetiredImage as RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819 } from '../../../components/admin/RetiredImage'
 import { BiographyRestore as BiographyRestore_028ba206254045f5a6931a3fb703c0b4 } from '../../../components/admin/BiographyRestore'
 import { MediaReferences as MediaReferences_9b767517b1b7a377a9d61f0e1f070d15 } from '../../../components/admin/MediaReferences'
@@ -107,6 +109,8 @@ export const importMap = {
   "/components/admin/ListCells#ExhibitionPeriodCell": ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/ListCells#ExhibitionStatusCell": ExhibitionStatusCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/ListCells#ExhibitionPublicationCell": ExhibitionPublicationCell_07f513c68167caf320c51b8dc6c45309,
+  "/components/admin/ListCells#PublishedAtCell": PublishedAtCell_07f513c68167caf320c51b8dc6c45309,
+  "/components/admin/PublishedAtField#PublishedAtField": PublishedAtField_b9c83caab4b285d24704bf39fd331205,
   "/components/admin/RetiredImage#RetiredImage": RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819,
   "/components/admin/BiographyRestore#BiographyRestore": BiographyRestore_028ba206254045f5a6931a3fb703c0b4,
   "/components/admin/MediaReferences#MediaReferences": MediaReferences_9b767517b1b7a377a9d61f0e1f070d15,

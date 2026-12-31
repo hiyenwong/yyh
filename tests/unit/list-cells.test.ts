@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/components/admin/CellLink', () => ({ CellLink: ({ children }: { children: unknown }) => children }))
 
-const { ExhibitionPeriodCell, ExhibitionVenueCell } = await import('../../src/components/admin/ListCells')
+const { ExhibitionPeriodCell, ExhibitionVenueCell, PublishedAtCell } = await import('../../src/components/admin/ListCells')
 
 // The text a cell renders, from a rendered element tree.
 const text = (node: unknown): string => {
@@ -44,5 +44,17 @@ describe('the venue of an exhibition in the list', () => {
     expect(text(ExhibitionVenueCell(cell({ venue: 'Museum' })))).toBe('Museum')
     expect(text(ExhibitionVenueCell(cell({ city: 'Shanghai' })))).toBe('Shanghai')
     expect(text(ExhibitionVenueCell(cell({})))).toBe('—')
+  })
+})
+
+describe('the publishedAt column of articles and publications (State 19)', () => {
+  it('formats by UTC precision and displays localized empty labels', () => {
+    const cell = (rowData: Record<string, unknown>, language: 'en' | 'zh' = 'en') =>
+      ({ rowData, link: false, i18n: { language } }) as never
+    expect(text(PublishedAtCell(cell({ publishedAt: '2004-01-01T00:00:00.000Z', publishedAtPrecision: 'year' }, 'en')))).toBe('2004')
+    expect(text(PublishedAtCell(cell({ publishedAt: '2004-06-01T00:00:00.000Z', publishedAtPrecision: 'month' }, 'zh')))).toBe('2004-06')
+    expect(text(PublishedAtCell(cell({ publishedAt: '2004-06-18T12:00:00.000Z', publishedAtPrecision: null }, 'en')))).toBe('2004-06-18')
+    expect(text(PublishedAtCell(cell({ publishedAt: null, publishedAtPrecision: null }, 'en')))).toBe('Not set')
+    expect(text(PublishedAtCell(cell({ publishedAt: null, publishedAtPrecision: null }, 'zh')))).toBe('未填写')
   })
 })

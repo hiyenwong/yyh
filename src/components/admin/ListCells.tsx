@@ -1,6 +1,7 @@
 import type { DefaultServerCellComponentProps } from 'payload'
 import { formatAdminURL } from 'payload/shared'
 import type { ReactNode } from 'react'
+import { formatPublishedAt } from '../../lib/content/dates'
 import { formatDimensions } from '../../lib/content/dimensions'
 import { exhibitionPeriod, exhibitionState, exhibitionStateLabels, studioToday } from '../../lib/content/exhibition-status'
 import { CellLink } from './CellLink'
@@ -31,6 +32,17 @@ export function ExhibitionVenueCell(props: DefaultServerCellComponentProps) {
   const venue = typeof row.venue === 'string' ? row.venue : ''
   const city = typeof row.city === 'string' ? row.city : ''
   return <Cell props={props}>{venue && city ? `${venue}（${city}）` : venue || city || empty}</Cell>
+}
+
+export function PublishedAtCell(props: DefaultServerCellComponentProps) {
+  const row = record(props.rowData)
+  const rawDate = typeof row.publishedAt === 'string'
+    ? row.publishedAt
+    : typeof props.cellData === 'string' ? props.cellData : null
+  const precision = typeof row.publishedAtPrecision === 'string' ? row.publishedAtPrecision : null
+  const formatted = formatPublishedAt(rawDate, precision)
+  const zh = props.i18n.language === 'zh'
+  return <Cell props={props}>{formatted ?? (zh ? '未填写' : 'Not set')}</Cell>
 }
 
 export async function ExhibitionPeriodCell(props: DefaultServerCellComponentProps) {
