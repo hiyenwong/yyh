@@ -13,8 +13,10 @@ import { HomePage } from './globals/home'
 import { AboutPage, SiteSettings } from './globals/site'
 import { Artworks } from './collections/Artworks'
 import { Quotes } from './collections/Quotes'
+import { AutosaveSandbox } from './collections/AutosaveSandbox'
 import { TranslationReviews } from './collections/TranslationReviews'
 import { Users } from './collections/Users'
+import { EmailSettings } from './globals/EmailSettings'
 import { getEnv } from './lib/env'
 import { localizeLockError } from './lib/payload/lock-message'
 
@@ -46,8 +48,15 @@ export default buildConfig({
     components: {
       actions: ['/components/admin/ViewWebsite#ViewWebsite', '/components/admin/AdminLanguage#AdminLanguage', '/components/admin/NarrowBar#NarrowBar'],
       beforeDashboard: ['/components/admin/AssignmentDashboard#AssignmentDashboard'],
-      afterDashboard: ['/components/admin/SiteVersion#SiteVersion'],
+      afterDashboard: ['/components/admin/SiteVersion#SiteVersion', '/components/admin/EmailSettingsLink#EmailSettingsLink'],
+      afterNavLinks: ['/components/admin/EmailSettingsNavLink#EmailSettingsNavLink'],
       beforeLogin: ['/components/admin/AdminLanguage#AdminLanguage'],
+      views: {
+        login: { Component: '/components/admin/mfa/MfaLogin#MfaLogin' },
+        forgot: { Component: '/components/admin/mfa/MfaForgot#MfaForgot' },
+        mfaSetup: { Component: '/components/admin/mfa/MfaSetup#MfaSetup', path: '/mfa-setup' },
+        emailSettings: { Component: '/components/admin/email/EmailSettingsView#EmailSettingsView', path: '/email-settings' },
+      },
     },
     importMap: { baseDir: resolve('src') },
   },
@@ -61,8 +70,8 @@ export default buildConfig({
   experimental: { localizeStatus: true },
   editor: lexicalEditor(),
   // The array order is the order of the dashboard cards and the sidebar (admin feedback A01).
-  collections: [Artworks, TaxonomyTerms, Exhibitions, Articles, Publications, BiographyEvents, mediaCollection(env.MEDIA_DIR), Quotes, Users, TranslationReviews],
-  globals: [HomePage, AboutPage, SiteSettings],
+  collections: [Artworks, TaxonomyTerms, Exhibitions, Articles, Publications, BiographyEvents, mediaCollection(env.MEDIA_DIR), Quotes, AutosaveSandbox, Users, TranslationReviews],
+  globals: [HomePage, AboutPage, SiteSettings, EmailSettings],
   sharp,
   // The form sends each text four times, so a long bilingual body is far above the default size of one field (1 MiB).
   upload: { limits: { fileSize: maxUploadBytes, fieldSize: 8 * 1024 * 1024 }, abortOnLimit: true },

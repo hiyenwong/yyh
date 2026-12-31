@@ -1,10 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 import sharp from 'sharp'
 import { test } from './archive-fixtures'
+import { createMfaApiContext, signInPageWithMfaSession } from './mfa-helpers'
 
 async function signIn(page: Page) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
 }
 
 // Names the elements that stick out, when there are any. The closed menu sits off screen on purpose.
@@ -192,27 +192,31 @@ test('keeps the Chinese of the About page that someone else saved, when an old p
 })
 
 // On the running server: a refused save with a new file leaves the old file in place for visitors.
-test('keeps the old image file readable when a save with a new file is refused', async ({ cms, page, request }) => {
+test('keeps the old image file readable when a save with a new file is refused', async ({ cms, page, request, playwright, baseURL }) => {
   page.setDefaultTimeout(10_000)
   // File replacement is admin-only; this continues to test PR #16's early refusal.
-  expect((await cms.request.post('/api/users/login', { data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })).ok()).toBeTruthy()
-  const buffer = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#7a6d58' } }).png().toBuffer()
-  const fresh = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#a33' } }).png().toBuffer()
-  const uploaded = await cms.request.post('/api/media?locale=zh', {
-    headers: cms.headers,
-    multipart: { file: { name: 'refused-swap.png', mimeType: 'image/png', buffer }, _payload: JSON.stringify({ alt: '原中文', credit: 'S', copyright: 'S', _other_alt: 'Orig en' }) },
-  })
-  expect(uploaded.ok(), await uploaded.text()).toBeTruthy()
-  const { id, filename } = (await uploaded.json()).doc as { id: number; filename: string }
-  await cms.update(`/api/media/${id}?locale=zh`, { alt: '别人改的' })
-  const swap = await cms.request.patch(`/api/media/${id}?locale=zh`, {
-    headers: cms.headers,
-    multipart: { file: { name: 'refused-swap-new.png', mimeType: 'image/png', buffer: fresh }, _payload: JSON.stringify({ alt: '我也改', _orig_alt: '原中文', _other_alt: 'Orig en', _base_alt: 'Orig en' }) },
-  })
-  expect(swap.status()).toBe(409)
-  expect((await request.get(`/api/media/file/${filename}`)).status()).toBe(200)
-  const after = await (await request.get(`/api/media/${id}?locale=zh`)).json()
-  expect([after.filename, after.alt]).toEqual([filename, '别人改的'])
+  const adminReq = await createMfaApiContext(playwright, baseURL!, 'admin')
+  try {
+    const buffer = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#7a6d58' } }).png().toBuffer()
+    const fresh = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#a33' } }).png().toBuffer()
+    const uploaded = await adminReq.post('/api/media?locale=zh', {
+      headers: cms.headers,
+      multipart: { file: { name: 'refused-swap.png', mimeType: 'image/png', buffer }, _payload: JSON.stringify({ alt: '原中文', credit: 'S', copyright: 'S', _other_alt: 'Orig en' }) },
+    })
+    expect(uploaded.ok(), await uploaded.text()).toBeTruthy()
+    const { id, filename } = (await uploaded.json()).doc as { id: number; filename: string }
+    await cms.update(`/api/media/${id}?locale=zh`, { alt: '别人改的' })
+    const swap = await adminReq.patch(`/api/media/${id}?locale=zh`, {
+      headers: cms.headers,
+      multipart: { file: { name: 'refused-swap-new.png', mimeType: 'image/png', buffer: fresh }, _payload: JSON.stringify({ alt: '我也改', _orig_alt: '原中文', _other_alt: 'Orig en', _base_alt: 'Orig en' }) },
+    })
+    expect(swap.status()).toBe(409)
+    expect((await request.get(`/api/media/file/${filename}`)).status()).toBe(200)
+    const after = await (await request.get(`/api/media/${id}?locale=zh`)).json()
+    expect([after.filename, after.alt]).toEqual([filename, '别人改的'])
+  } finally {
+    await adminReq.dispose()
+  }
 })
 
 test('does not publish a quote draft that someone else saved and this page never showed', async ({ cms, page, request }) => {

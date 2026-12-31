@@ -1,0 +1,77 @@
+[
+  {
+    "id": "TtTTvIjJVTqtfAGcc8LU2E",
+    "text": "",
+    "style": "position: absolute; z-index: 1; width: 1920px; height: 180px; transform: translate(-960px, -90px) rotate(0deg); opacity: 1; background: rgb(221, 221, 213); box-shadow: none; border-radius: 0px;"
+  },
+  {
+    "id": "TtTTvIjJVTqtfAGFzGHNr5",
+    "text": "",
+    "style": "position: absolute; z-index: 5; width: 890px; height: 114px; transform: translate(10px, -45.99px) rotate(0deg); opacity: 1; background: rgb(235, 235, 235); box-shadow: none; border-radius: 20px;"
+  },
+  {
+    "id": "TtTTv1aKVTqtfAGZzhb9wR",
+    "text": "Clear Filter",
+    "style": "position: absolute; z-index: 6; width: 88px; height: 18px; transform: translate(768px, -31.99px) rotate(0deg); opacity: 1; box-shadow: none;"
+  },
+  {
+    "id": "TtTTvIjJVTqtfAGyX0vbBD",
+    "text": "",
+    "style": "position: absolute; z-index: 1; width: 68px; height: 40px; transform: translate(-44px, -20px) rotate(0deg); opacity: 1; background: rgb(0, 0, 0); box-shadow: none; border-radius: 10px;"
+  },
+  {
+    "id": "VS3uCrGhVTqtfAG8oPVIpF",
+    "text": "1970s",
+    "style": "position: absolute; z-index: 2; width: 48px; height: 24px; transform: translate(-34px, -12px) rotate(0deg); opacity: 1; box-shadow: none;"
+  },
+  {
+    "id": "TtTTvIjJVTqtfAGKIjOzL2",
+    "text": "",
+    "style": "position: absolute; z-index: 1; width: 68px; height: 40px; transform: translate(-54px, -20px) rotate(0deg); opacity: 1; background: transparent; box-shadow: none; border-color: rgb(187, 187, 187); border-style: solid; border-width: 1px; border-radius: 10px;"
+  },
+  {
+    "id": "VS3uWznRVTqtfAGkfOwKUh",
+    "text": "1980s",
+    "style": "position: absolute; z-index: 2; width: 48px; height: 24px; transform: translate(-44px, -12px) rotate(0deg); opacity: 1; box-shadow: none;"
+  },
+  {
+    "id": "TtTTvIjJVTqtfAGVzL3QKq",
+    "text": "",
+    "style": "position: absolute; z-index: 1; width: 68px; height: 40px; transform: translate(-64px, -20px) rotate(0deg); opacity: 1; background: transparent; box-shadow: none; border-color: rgb(187, 187, 187); border-style: solid; border-width: 1px; border-radius: 10px;"
+  },
+  {
+    "id": "TtTTvIjJVTqtfAGY2O6YJp",
+    "text": "",
+    "style": "position: absolute; z-index: 1; width: 68px; height: 40px; transform: translate(-74px, -20px) rotate(0deg); opacity: 1; background: transparent; box-shadow: none; border-color: rgb(187, 187, 187); border-style: solid; border-width: 1px; border-radius: 10px;"
+  },
+  {
+    "id": "TtTTvIjJVTqtfAGQaUq9DR",
+    "text": "",
+    "style": "position: absolute; z-index: 1; width: 68px; height: 40px; transform: translate(-84px, -20px) rotate(0deg); opacity: 1; background: transparent; box-shadow: none; border-color: rgb(187, 187, 187); border-style: solid; border-width: 1px; border-radius: 10px;"
+  },
+  {
+    "id": "TtTTvIjJVTqtfAG2GUkEzf",
+    "text": "",
+    "style": "position: absolute; z-index: 1; width: 121px; height: 40px; transform: translate(-60.5px, -20px) rotate(0deg); opacity: 1; background: transparent; box-shadow: none; border-color: rgb(187, 187, 187); border-style: solid; border-width: 1px; border-radius: 10px;"
+  },
+  {
+    "id": "VS3uWznRVTqtfAGpwwqP0g",
+    "text": "Before 1970",
+    "style": "position: absolute; z-index: 2; width: 101px; height: 24px; transform: translate(-50.5px, -12px) rotate(0deg); opacity: 1; box-shadow: none;"
+  },
+  {
+    "id": "TtTTvIjJVTqtfAGV73mkGa",
+    "text": "",
+    "style": "position: absolute; z-index: 1; width: 135px; height: 40px; transform: translate(-127.5px, -20px) rotate(0deg); opacity: 1; background: transparent; box-shadow: none; border-color: rgb(187, 187, 187); border-style: solid; border-width: 1px; border-radius: 10px;"
+  },
+  {
+    "id": "VS3uWznRVTqtfAGklfmtsI",
+    "text": "2020 - Recent",
+    "style": "position: absolute; z-index: 2; width: 115px; height: 24px; transform: translate(-117.5px, -12px) rotate(0deg); opacity: 1; box-shadow: none;"
+  },
+  {
+    "id": "TtTTv1aKVTqtfAG5O4t71T",
+    "text": "search by",
+    "style": "position: absolute; z-index: 9; width: 418px; height: 42px; transform: translate(29px, -35.99px) rotate(0deg); opacity: 1; box-shadow: none;"
+  }
+]

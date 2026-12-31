@@ -1,5 +1,5 @@
 import type { Field, GlobalConfig } from 'payload'
-import { email as validateEmail, upload as validateUpload } from 'payload/shared'
+import { email as validateEmail, text as validateText, textarea as validateTextarea, upload as validateUpload } from 'payload/shared'
 import { guardManagedOperations, manageAccess } from '../access/collections'
 import { protectLockedHomeItems } from './home-locks'
 import { homeWorkLabels, publishedEntries, publishedQuotes, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
@@ -53,12 +53,16 @@ export const HomePage: GlobalConfig = {
       releaseLockOnError(keepHomePublished),
     ],
     // Globals have no afterError hook: guardManagedOperations rejects before acquiring the write lock,
-    // beforeValidate/beforeChange/field validators release immediately on error, and afterChange/watchdog backstop the rest.
-    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status'), oneLanguage.releaseLock],
+    // beforeValidate/beforeChange/field validators/savePairedLanguage release immediately on error, and afterChange/watchdog backstop the rest.
+    afterChange: [oneLanguage.afterChange, releaseLockOnError(savePairedLanguage('shared-status')), oneLanguage.releaseLock],
   },
   endpoints: [restoreHomeAsDraft, discardGlobalDraft('homePage')],
   admin: {
-    components: { elements: { PublishButton: '/components/admin/PublishMenu#PublishMenu', UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair', '/components/admin/NarrowPreview#NarrowPreview'], Status: '/components/admin/RevertToPublished#RevertToPublished' } },
+    components: { elements: {
+      // The default button wipes rich-text edits made while the save flies (HIY-81); this one merges like autosave.
+      SaveDraftButton: '/components/admin/SaveDraftKeepingChanges#SaveDraftKeepingChanges',
+      PublishButton: '/components/admin/PublishMenu#PublishMenu', UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish', beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair', '/components/admin/NarrowPreview#NarrowPreview'], Status: '/components/admin/RevertToPublished#RevertToPublished',
+    } },
     preview: (_, { locale, req }) => homePreviewLink(locale, req),
     livePreview: {
       url: ({ locale, req }) => homePreviewLink(locale.code, req),
@@ -85,9 +89,10 @@ export const HomePage: GlobalConfig = {
               '选 1 件，也可以同时出现在作品区。不选时，自动显示第一件已发布的作品。',
             ) },
           },
-          { name: 'briefYear', label: adminLabel('Brief year', '简介年份'), type: 'text' },
+          { name: 'briefYear', label: adminLabel('Brief year', '简介年份'), type: 'text', validate: releaseLockOnValidationFailure(validateText) },
           {
             name: 'introduction', label: adminLabel('Introduction', '简介'), type: 'textarea', localized: true,
+            validate: releaseLockOnValidationFailure(validateTextarea),
             admin: { description: adminLabel('Also shown at the top of the timeline page.', '这段简介也会显示在年表页顶部。') },
           },
         ],
@@ -152,10 +157,20 @@ export const HomePage: GlobalConfig = {
           {
             name: 'studioEmail', label: adminLabel('Studio Email', '工作室邮箱'), type: 'email',
             validate: releaseLockOnValidationFailure(validateEmail),
-            admin: { description: adminLabel('Also used for the contact link on the About page.', '也用于简介页的“联系工作室”链接。') },
+            admin: { description: adminLabel('Shown as the Email link in the homepage Studio section. Hidden when blank.', '用于首页工作室区的 Email 链接，留空时隐藏。') },
+          },
+          {
+            name: 'studioWechatId', label: adminLabel('Studio WeChat ID', '工作室微信号'), type: 'text',
+            validate: releaseLockOnValidationFailure(validateText),
+            admin: { description: adminLabel('Shown in the WeChat popup on the homepage Studio section. WeChat is hidden when both ID and QR code are blank.', '用于首页工作室区 WeChat 弹层展示。微信号和二维码均留空时隐藏 WeChat 入口。') },
+          },
+          {
+            name: 'studioWechatQr', label: adminLabel('Studio WeChat QR Code', '工作室微信二维码'), type: 'upload', relationTo: 'media',
+            validate: releaseLockOnValidationFailure(validateUpload),
+            admin: { description: adminLabel('Optional QR code image shown in the WeChat popup on the homepage.', '可选，用于首页 WeChat 弹层展示二维码图片。') },
           },
         ],
       },
     ],
-  }]),
+  }], { trackShared: true }),
 }

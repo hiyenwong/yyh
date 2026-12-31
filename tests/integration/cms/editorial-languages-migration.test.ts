@@ -64,6 +64,9 @@ it('keeps published records public, lists text that disappears, and can be undon
   await cms.update({ collection: 'publications', id: 1, locale: 'en', data: { _status: 'draft' } })
   expect(await rows('PRAGMA foreign_key_check')).toEqual([])
 
+  // migrateDown 按“最后一批”整批回退：把后于本迁移的 article_body_merge 挪进第一批，
+  // 让最后一批与无它时完全一致（它的 down 在有数据时本就会拒绝）。
+  await run(`UPDATE payload_migrations SET batch = (SELECT MIN(batch) FROM payload_migrations) WHERE name LIKE '%article_body_merge'`)
   await preservePrefaceMigration(cms)
   await cms.db.migrateDown()
   expect(log()).toContain('publications published in one language only, now drafts: publications-public')

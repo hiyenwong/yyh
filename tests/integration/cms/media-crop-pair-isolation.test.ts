@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { GET, PATCH } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 
 let cms: Awaited<ReturnType<typeof getPayloadClient>>
 let token = ''
@@ -12,8 +13,7 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'hiy73-m2-admin@example.test', password: 'temporary-local-test-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'admin' } })
-  token = (await cms.login({ collection: 'users', data: account })).token ?? ''
+  token = (await createAndLoginMfaUser(cms, { ...account, role: 'admin' })).token
 })
 afterAll(async () => { await cms?.destroy() })
 

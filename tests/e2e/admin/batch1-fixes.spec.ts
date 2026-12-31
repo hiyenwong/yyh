@@ -1,14 +1,11 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 // The first test that picks columns signs in as the administrator, whose list preferences the other specs do not use.
 async function signIn(page: Page, role: 'admin' | 'editor' = 'editor') {
-  await page.goto('/admin/login')
-  await page.getByLabel('Email').fill(`${role}@example.test`)
-  await page.getByLabel('Password', { exact: true }).fill((role === 'admin' ? process.env.E2E_ADMIN_PASSWORD : process.env.E2E_EDITOR_PASSWORD) ?? '')
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
-  await expect(page).toHaveURL(/\/admin\/?$/)
+  await signInPageWithMfaSession(page, role)
 }
 
 const row = (page: Page, title: string) => page.locator('table tbody tr', { hasText: title })

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { roleUserId, signInPageWithMfaSession } from './mfa-helpers'
 import { previewScope, signPreview } from '../../../src/lib/content/preview'
 
 // HIY-91: only English is public, but the admin still opens Chinese drafts. Run with: pnpm test:e2e:admin:single
@@ -7,11 +8,8 @@ test.skip(bilingual, 'single-language group')
 
 test('@single-language the Chinese draft preview is not redirected while the public site is English only', async ({ page, baseURL }) => {
   const headers = { Origin: baseURL ?? 'http://127.0.0.1:3101' }
-  const login = await page.request.post('/api/users/login', {
-    data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
-  })
-  expect(login.ok()).toBeTruthy()
-  const { user } = await login.json()
+  await signInPageWithMfaSession(page, 'editor', baseURL ?? 'http://127.0.0.1:3101')
+  const user = { id: roleUserId('editor') }
   const draft = await page.request.post('/api/artworks?draft=true&locale=zh', {
     headers, data: { title: '单语预览测试', summary: '中文草稿摘要' },
   })

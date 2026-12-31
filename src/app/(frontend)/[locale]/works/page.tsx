@@ -16,6 +16,7 @@ import {
   sizes,
   values,
   workYears,
+  worksControlState,
   type SearchParams,
 } from '../../../../lib/content/queries'
 
@@ -60,7 +61,7 @@ export default async function Works({ params, searchParams }: {
     page: page > 1 ? String(page) : undefined,
   }
   const effectiveRoute = route + queryString(normalizedState)
-  const viewerQuery = queryString(state, { page: page > 1 ? String(page) : undefined })
+  const viewerQuery = queryString(state, { page: page > 1 ? String(page) : undefined, goToPage: undefined })
 
   const genres = formatWorkGenres(archive.terms.genre, locale)
   const mediums = archive.terms.medium
@@ -69,23 +70,18 @@ export default async function Works({ params, searchParams }: {
 
   return (
     <section data-archive-page="works" data-works-route={effectiveRoute} className={styles.catalogue}>
+      <noscript><style>{`@media (min-width:1050px) and (max-width:1200px) {
+        .${styles.catalogueMasthead} { position:relative; margin-top:0; padding-top:0; display:block; }
+        .${styles.catalogueSort} { padding:.5rem 0 .6rem; }
+      }`}</style></noscript>
       <RestoreWorksScroll effectiveRoute={effectiveRoute} />
       <h1 className="sr-only">{zh ? '作品' : 'Works'}</h1>
       <WorksCatalogueShell
         action={route}
         formAction={formAction(route)}
         zh={zh}
-        initial={{
-          genre: selectedGenres,
-          medium: selectedMediums,
-          support: selectedSupports,
-          size: selectedSizes,
-          from: range.from?.toString(),
-          to: range.to?.toString(),
-          sort,
-          perPage,
-          page,
-        }}
+        initial={worksControlState(state, totalPages)}
+        requested={worksControlState(state)}
         genres={genres}
         mediums={mediums}
         supports={supports}

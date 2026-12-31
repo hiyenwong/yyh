@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canonicalWorksRoute, clampPage, entryTypes, formatWorkGenres, isPlainLeftClick, listWorks, pageSize, paginationItems,
-  paramsFromUrl, parseSort, positivePage, queryString, resolvedYearRange, resolveGoToPage,
-  resolveOptimisticBase, searchEntries, searchText, selectedDecade, selectedYearDropdown,
-  syncOptimisticState, timelineEntries, timelineReturnQuery, timelineTypes, validSearchText,
-  values, workYears, yearMatches, yearParam,
+  canonicalWorksRoute, clampPage, entrySearchCategory, entryTypes, formatWorkGenres,
+  hasInvalidSearchCategory, isPlainLeftClick, listWorks, pageSize, paginationItems,
+  paramsFromUrl, parseSearchCategories, parseSort, positivePage, queryString,
+  resolvedYearRange, resolveGoToPage, resolveOptimisticBase, safeSearchBack, searchCategories,
+  searchEntries, searchText, selectedDecade, selectedYearDropdown, syncOptimisticState,
+  timelineEntries, timelineReturnQuery, timelineTypes, validSearchText, values, workYears,
+  worksControlState, yearMatches, yearParam,
 } from '../../src/lib/content/queries'
+import { formatPublicationDate } from '../../src/lib/content/dates'
 import { entryHref, type ArchiveEntry } from '../../src/lib/content/types'
 import { pageMetadata, typeLabel } from '../../src/lib/content/metadata'
 import { bilingual } from './mode'
@@ -177,17 +180,91 @@ it('applies OR within a facet, AND across facets and supports every sort', () =>
   expect(slugs(listWorks(archive, { genre: ['figure', 'abstract'], medium: 'oil', support: 'paper', size: 'm' }, 'en'))).toEqual(['blue'])
   expect(slugs(listWorks(archive, { size: 'unknown' }, 'en'))).toEqual(['unknown'])
   expect(slugs(listWorks(archive, {}, 'en'))).toEqual(['circle', 'blue', 'arabesque', 'unknown'])
-  expect(slugs(listWorks(archive, { sort: 'date-asc' }, 'en'))).toEqual(['unknown', 'arabesque', 'blue', 'circle'])
+  expect(slugs(listWorks(archive, { sort: 'date-asc' }, 'en'))).toEqual(['arabesque', 'blue', 'circle', 'unknown'])
   expect(slugs(listWorks(archive, { sort: 'title-asc' }, 'en'))).toEqual(['blue', 'circle', 'unknown', 'arabesque'])
-  expect(slugs(listWorks(archive, { sort: 'size-asc' }, 'en'))).toEqual(['unknown', 'arabesque', 'blue', 'circle'])
+  expect(slugs(listWorks(archive, { sort: 'size-asc' }, 'en'))).toEqual(['arabesque', 'blue', 'circle', 'unknown'])
   expect(slugs(listWorks(archive, { sort: 'size-desc' }, 'en'))).toEqual(['circle', 'arabesque', 'blue', 'unknown'])
 })
 
-it('searches title, summary and author and omits biography', () => {
+it('keeps empty dates and areas last in both directions, zero valid, and existing deterministic ties', () => {
+  const zero = { ...works[0], slug: 'zero', area: 0, date: '1980' }
+  const empty = { ...works[3], slug: 'empty' }
+  const entries = [works[3], ...works.slice(0, 3), zero, empty]
+  expect(slugs(listWorks(entries, { sort: 'size-asc' }, 'en'))).toEqual(['zero', 'arabesque', 'blue', 'circle', 'empty', 'unknown'])
+  expect(slugs(listWorks(entries, { sort: 'size-desc' }, 'en'))).toEqual(['circle', 'arabesque', 'blue', 'zero', 'empty', 'unknown'])
+  expect(slugs(listWorks(entries, { sort: 'date-asc' }, 'en'))).toEqual(['zero', 'arabesque', 'blue', 'circle', 'empty', 'unknown'])
+  expect(slugs(listWorks(entries, { sort: 'date-desc' }, 'en'))).toEqual(['circle', 'blue', 'arabesque', 'zero', 'empty', 'unknown'])
+  for (const sort of ['date-asc', 'date-desc', 'size-asc', 'size-desc']) {
+    const sorted = listWorks(entries, { sort }, 'en')
+    expect(slugs([...sorted.slice(0, 3), ...sorted.slice(3)])).toEqual(slugs(listWorks([...entries].reverse(), { sort }, 'en')))
+  }
+})
+
+it('uses destination URL state during external navigation and keeps newer intent over stale snapshots', () => {
+  const empty = worksControlState({})
+  expect(empty.genre).toEqual([])
+  expect(worksControlState({ genre: 'abstract,abstract', perPage: '40', sort: 'title-asc', year: '1989' })).toMatchObject({
+    genre: ['abstract'], perPage: 40, sort: 'title-asc', from: '1989', to: '1989', page: 1,
+  })
+  const pending = { ...empty, genre: ['abstract'] }
+  const state = { key: JSON.stringify(empty), epoch: 2, pending }
+  const stale = syncOptimisticState(state, 'older-response', JSON.stringify(pending))
+  expect(stale.pending).toBe(pending)
+  expect(stale.epoch).toBe(2)
+  expect(syncOptimisticState(stale, JSON.stringify(pending), JSON.stringify(pending))).toMatchObject({ epoch: 3, pending: null })
+  expect(syncOptimisticState(state, JSON.stringify(empty), JSON.stringify(pending), JSON.stringify(pending)))
+    .toMatchObject({ key: JSON.stringify(empty), epoch: 3, pending: null })
+})
+
+it('validates native Go submissions with the same clamp/restore semantics as the client', () => {
+  expect(clampPage({ page: '1', goToPage: '2' }, 2)).toBe(2)
+  expect(clampPage({ page: '2', goToPage: '0' }, 5)).toBe(2)
+  expect(clampPage({ page: '2', goToPage: '' }, 5)).toBe(2)
+  expect(clampPage({ page: '2', goToPage: 'invalid' }, 5)).toBe(2)
+  expect(clampPage({ page: '1', goToPage: '99999999999999999999999999' }, 3)).toBe(3)
+})
+
+it('searches title, summary and author, orders in MoDao 5-category order, filters by In categories, and omits biography', () => {
   expect(validSearchText('余友')).toBe(true)
   expect(validSearchText('余')).toBe(false)
   expect(validSearchText('余'.repeat(81))).toBe(false)
-  expect(slugs(searchEntries(archive, 'BLUE', 'en'))).toEqual(['blue', 'circle', 'survey', 'review'])
+  const publication: ArchiveEntry = { type: 'publication', slug: 'book', title: 'Blue Book', date: '2016-06-01', images: [] }
+  const news: ArchiveEntry = { type: 'article', slug: 'dispatch', category: 'news', title: 'Blue News', date: '2025', images: [] }
+  const mixed = [news, publication, article, exhibition, biography, ...works]
+  expect(slugs(searchEntries(mixed, 'BLUE', 'en'))).toEqual(['blue', 'circle', 'survey', 'review', 'book', 'dispatch'])
+  expect(slugs(searchEntries(mixed, 'BLUE', 'en', ['publication', 'work']))).toEqual(['blue', 'circle', 'book'])
+  expect(slugs(searchEntries(mixed, 'BLUE', 'en', ['news']))).toEqual(['dispatch'])
+  expect(slugs(searchEntries(mixed, 'BLUE', 'en', ['literature']))).toEqual(['review'])
+  expect(parseSearchCategories({ in: ['NEWS,work', 'bad', 'work'] })).toEqual(['work', 'news'])
+  expect(parseSearchCategories({ in: ['exhibition', 'publication'] })).toEqual(['exhibition', 'publication'])
+  expect(hasInvalidSearchCategory({ in: ['work', 'NEWS'] })).toBe(false)
+  expect(hasInvalidSearchCategory({ in: ['work,biography'] })).toBe(true)
+  expect(hasInvalidSearchCategory({})).toBe(false)
+  expect(searchCategories).toEqual(['work', 'exhibition', 'literature', 'publication', 'news'])
+  expect(entrySearchCategory(works[0])).toBe('work')
+  expect(entrySearchCategory(exhibition)).toBe('exhibition')
+  expect(entrySearchCategory(article)).toBe('literature')
+  expect(entrySearchCategory(publication)).toBe('publication')
+  expect(entrySearchCategory(news)).toBe('news')
+  expect(entrySearchCategory(biography)).toBeNull()
+})
+
+it('validates safe search back return paths and formats publication dates', () => {
+  expect(safeSearchBack(undefined, 'en')).toBe('/en')
+  expect(safeSearchBack('/en/works?genre=abstract', 'en')).toBe('/en/works?genre=abstract')
+  expect(safeSearchBack('/yyh/en/works?genre=abstract', 'en', '/yyh')).toBe('/en/works?genre=abstract')
+  expect(safeSearchBack('/en/search?q=foo', 'en')).toBe('/en')
+  expect(safeSearchBack('https://evil.example/en/works', 'en')).toBe('/en')
+  expect(safeSearchBack('//evil.example/en/works', 'en')).toBe('/en')
+  expect(safeSearchBack('/zh/works', 'en')).toBe('/en')
+  expect(safeSearchBack('/en/works\\bad', 'en')).toBe('/en')
+  expect(safeSearchBack('/en/' + 'a'.repeat(250), 'en')).toBe('/en')
+  expect(formatPublicationDate('2016-06-01', 'en')).toBe('June 2016')
+  expect(formatPublicationDate('2016-06-01', 'zh')).toBe('2016年6月')
+  expect(formatPublicationDate('2016-06', 'en')).toBe('June 2016')
+  expect(formatPublicationDate('2016', 'en')).toBe('2016')
+  expect(formatPublicationDate('2016', 'zh')).toBe('2016年')
+  expect(formatPublicationDate('', 'en')).toBe('')
 })
 
 it('aggregates the selected timeline types and produces locale-specific canonical paths', () => {

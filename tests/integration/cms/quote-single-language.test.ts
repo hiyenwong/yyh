@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createLocalReq, type Payload } from 'payload'
 import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 
 let cms: Payload
 let token = ''
@@ -12,8 +13,7 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'one-language@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'editor', assignedCollections: [...manageableKeys] } })
-  token = (await cms.login({ collection: 'users', data: account })).token ?? ''
+  token = (await createAndLoginMfaUser(cms, { ...account, role: 'editor', assignedCollections: [...manageableKeys] })).token
 })
 afterAll(async () => { await cms?.destroy() })
 

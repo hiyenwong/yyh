@@ -2,18 +2,23 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import type { User } from '../../../src/payload-types'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 import { contentKeys, manageableKeys } from '../../../src/access/collection-keys'
 import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
 import sharp from 'sharp'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 let cms: Payload
 let empty: User
+let emptyToken: string
 beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
-  empty = await cms.create({ collection: 'users', data: { email: 'unassigned@example.test', password: 'test-local-password', role: 'editor' } })
+  const enrolled = await createAndLoginMfaUser(cms, { email: 'unassigned@example.test', password: 'test-local-password', role: 'editor' })
+  empty = enrolled.user as unknown as User
+  emptyToken = enrolled.token
 })
 afterAll(async () => { await cms?.destroy() })
 
@@ -23,8 +28,11 @@ it('leaves an existing or unassigned editor without write permission', async () 
 
 it('keeps an explicit resource and endpoint inventory so new collections cannot inherit a permissive default', () => {
   const resources = cms.config.collections.filter(({ slug }) => !slug.startsWith('payload-')).map(({ slug }) => slug).sort()
-  expect(resources).toEqual([...contentKeys, 'users', 'media', 'taxonomyTerms', 'translationReviews'].sort())
-  expect(cms.config.globals.map(({ slug }) => slug).sort()).toEqual(['aboutPage', 'homePage', 'siteSettings'])
+  // autosaveSandbox is the e2e-only surface for the HIY-81 autosave/save coexistence checks:
+  // denied to every account outside APP_ENV=test, and in test mode restricted to admins and
+  // the dedicated sandbox account, not part of the managed content keys.
+  expect(resources).toEqual([...contentKeys, 'users', 'media', 'taxonomyTerms', 'translationReviews', 'autosaveSandbox'].sort())
+  expect(cms.config.globals.map(({ slug }) => slug).sort()).toEqual(['aboutPage', 'emailSettings', 'homePage', 'siteSettings'])
   for (const key of contentKeys) expect(cms.collections[key].config.access.update).toBeTypeOf('function')
   const endpoints = cms.collections.media.config.endpoints
   expect(endpoints && endpoints.some(({ path }) => path === '/:id/references')).toBe(true)
@@ -41,7 +49,7 @@ for (const key of contentKeys) it(`limits ${key} writes, versions and custom end
   }
   await expect(cms.findVersions({ collection: key, user: empty, overrideAccess: false })).rejects.toMatchObject({ status: 403 })
   expect((await cms.countVersions({ collection: key })).totalDocs).toBe(count.totalDocs)
-  const { token } = await cms.login({ collection: 'users', data: { email: empty.email, password: 'test-local-password' } })
+  const token = emptyToken
   const paths = key === 'quotes' ? [`/${key}/999999/discard-draft`, `/${key}/versions/999999`] : [`/${key}/999999/languages`, `/${key}/999999/translation-reviewed`, `/${key}/versions/999999`]
   for (const path of paths) expect((await api(path.endsWith('/languages') ? 'GET' : 'POST', path, token!)).status).toBe(403)
   expect((await api('PATCH', `/${key}?where[id][equals]=999999`, token!, { _status: 'draft' })).status).toBe(403)
@@ -56,8 +64,7 @@ async function api(method: 'GET' | 'POST' | 'PATCH', path: string, token: string
 
 it('takes effect on the next request and prevents self assignment', async () => {
   const account = { email: 'revoked@example.test', password: 'test-local-password' }
-  const editor = await cms.create({ collection: 'users', data: { ...account, role: 'editor', assignedCollections: ['quotes'] } })
-  const { token } = await cms.login({ collection: 'users', data: account })
+  const { user: editor, token } = await createAndLoginMfaUser(cms, { ...account, role: 'editor', assignedCollections: ['quotes'] })
   expect((await api('POST', '/quotes?draft=true', token!, { text: 'Before revocation' })).status).toBe(201)
   await cms.update({ collection: 'users', id: editor.id, data: { assignedCollections: [] } })
   expect((await api('POST', '/quotes?draft=true', token!, { text: 'After revocation' })).status).toBe(403)
@@ -66,12 +73,12 @@ it('takes effect on the next request and prevents self assignment', async () => 
 })
 
 it('does not reveal a hidden language through filters, counts or paired fields', async () => {
-  const article = await cms.create({ collection: 'articles', draft: true, locale: 'zh', data: { title: '公开中文', summary: '摘要', _other_title: 'SECRET English', _other_summary: 'SECRET excerpt' } as never })
+  const article = await cms.create({ collection: 'articles', draft: true, locale: 'zh', data: { title: '公开中文', body: plainTextBody(['正文']), _other_title: 'SECRET English', _other_body: plainTextBody(['SECRET body']) } as never })
   await cms.update({ collection: 'articles', id: article.id, locale: 'zh', data: { _status: 'published' } })
   const readable = await cms.findByID({ collection: 'articles', id: article.id, locale: 'zh', user: empty, overrideAccess: false })
   expect(readable.title).toBe('公开中文')
   expect(JSON.stringify(readable)).not.toContain('SECRET')
-  const account = await cms.login({ collection: 'users', data: { email: empty.email, password: 'test-local-password' } })
+  const account = { token: emptyToken }
   for (const locale of ['en', 'all']) {
     const response = await api('GET', `/articles?locale=${locale}&where[title][equals]=SECRET%20English`, account.token!)
     expect(response.status).toBe(200)
@@ -112,4 +119,38 @@ it('allows new images and text, but refuses replacement, cropping, focal changes
     expect((await cms.findByID({ collection: 'media', id: image.id })).alt).toBe('Changed plate')
   }
   await expect(cms.create({ collection: 'media', data: { alt: 'Forbidden' }, file, user: empty, overrideAccess: false })).rejects.toMatchObject({ status: 403 })
+})
+
+it('refuses autosaveSandbox access for regular accounts in test and for everyone in production with zero side effects', async () => {
+  const admin = await cms.create({ collection: 'users', data: { email: 'sandbox-admin@example.test', password: 'test-local-password', role: 'admin' } })
+  const articlesEditor = await cms.create({ collection: 'users', data: { email: 'sandbox-articles@example.test', password: 'test-local-password', role: 'editor', assignedCollections: ['articles'] } })
+  const seeded = await cms.create({ collection: 'autosaveSandbox', draft: true, data: { title: 'Seeded Sandbox' }, overrideAccess: true })
+  const beforeCount = (await cms.find({ collection: 'autosaveSandbox', draft: true, overrideAccess: true })).totalDocs
+
+  const assertAllDenied = async (user?: User) => {
+    await expect(cms.find({ collection: 'autosaveSandbox', draft: true, overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.findByID({ collection: 'autosaveSandbox', id: seeded.id, draft: true, overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.findVersions({ collection: 'autosaveSandbox', overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.create({ collection: 'autosaveSandbox', draft: true, data: { title: 'Forbidden Create' }, overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.update({ collection: 'autosaveSandbox', id: seeded.id, draft: true, data: { title: 'Tampered' }, overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    await expect(cms.delete({ collection: 'autosaveSandbox', id: seeded.id, overrideAccess: false, user })).rejects.toMatchObject({ status: 403 })
+    expect((await cms.find({ collection: 'autosaveSandbox', draft: true, overrideAccess: true })).totalDocs).toBe(beforeCount)
+    expect((await cms.findByID({ collection: 'autosaveSandbox', id: seeded.id, draft: true, overrideAccess: true })).title).toBe('Seeded Sandbox')
+  }
+
+  const originalEnv = process.env.APP_ENV
+  try {
+    // APP_ENV=test: anonymous, unassigned editor, and single-collection editor are all refused.
+    process.env.APP_ENV = 'test'
+    for (const actor of [undefined, empty, articlesEditor]) await assertAllDenied(actor)
+    // Sanity check: admin is allowed in APP_ENV=test.
+    await expect(cms.findByID({ collection: 'autosaveSandbox', id: seeded.id, draft: true, overrideAccess: false, user: admin })).resolves.toMatchObject({ title: 'Seeded Sandbox' })
+
+    // APP_ENV=production: anonymous, unassigned editor, single-collection editor, and admin are all refused.
+    process.env.APP_ENV = 'production'
+    for (const actor of [undefined, empty, articlesEditor, admin]) await assertAllDenied(actor)
+  } finally {
+    if (originalEnv === undefined) delete process.env.APP_ENV
+    else process.env.APP_ENV = originalEnv
+  }
 })

@@ -1,6 +1,7 @@
 import { expect, test as base, type APIRequestContext, type APIResponse } from '@playwright/test'
 import sharp from 'sharp'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
+import { ensureMfaSessionToken, sessionStorageState } from './mfa-helpers'
 
 async function savedId(response: APIResponse): Promise<number> {
   const body = await response.text()
@@ -20,8 +21,13 @@ export const test = base.extend<{ cms: {
 } }>({
   cms: async ({ playwright, baseURL }, provide) => {
     if (!baseURL) throw new Error('Missing test server URL')
+    const token = await ensureMfaSessionToken(baseURL, 'editor')
     const headers = { Origin: baseURL }
-    const request = await playwright.request.newContext({ baseURL, extraHTTPHeaders: headers })
+    const request = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: headers,
+      storageState: sessionStorageState(baseURL, token),
+    })
     const create = async (collection: string, data: Record<string, unknown>, query = '') =>
       savedId(await request.post(`/api/${collection}${query}`, { headers, data }))
     const update = async (path: string, data: Record<string, unknown>) => {
@@ -29,10 +35,6 @@ export const test = base.extend<{ cms: {
       expect(response.ok(), await response.text()).toBeTruthy()
     }
     try {
-      const login = await request.post('/api/users/login', {
-        data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
-      })
-      expect(login.ok()).toBeTruthy()
       await provide({
         request, headers, create, update,
         async upload(name, alt) {
@@ -46,12 +48,12 @@ export const test = base.extend<{ cms: {
           }))
         },
         async publish(collection, data, titleZh, extraZh = {}) {
-          // An article needs text in each language before it can be published.
+          // An article needs a body in each language before it can be published (A16).
           const isArticle = collection === 'articles'
           const isExhibition = collection === 'exhibitions'
-          const id = await create(collection, { ...(isArticle && { summary: 'Excerpt.' }), ...(isExhibition && { body: plainTextBody(['Preface.']) }), ...data }, '?draft=true&locale=en')
+          const id = await create(collection, { ...(isArticle && { body: textBody('Body.') }), ...(isExhibition && { body: plainTextBody(['Preface.']) }), ...data }, '?draft=true&locale=en')
           const path = `/api/${collection}/${id}`
-          await update(`${path}?draft=true&locale=zh`, { title: titleZh, ...(isArticle && { summary: '摘录。' }), ...(isExhibition && { body: plainTextBody(['展览前言。']) }), ...extraZh })
+          await update(`${path}?draft=true&locale=zh`, { title: titleZh, ...(isArticle && { body: textBody('正文。') }), ...(isExhibition && { body: plainTextBody(['展览前言。']) }), ...extraZh })
           await update(`${path}?locale=en&publishAllLocales=true`, { _status: 'published' })
           return id
         },
@@ -59,5 +61,16 @@ export const test = base.extend<{ cms: {
     } finally {
       await request.dispose()
     }
+  },
+})
+
+// A one-paragraph rich text body for API fixtures.
+export const textBody = (text: string) => ({
+  root: {
+    type: 'root', version: 1, direction: null, format: '', indent: 0,
+    children: [{
+      type: 'paragraph', version: 1, direction: null, format: '', indent: 0,
+      children: [{ type: 'text', version: 1, text, detail: 0, format: 0, mode: 'normal', style: '' }],
+    }],
   },
 })

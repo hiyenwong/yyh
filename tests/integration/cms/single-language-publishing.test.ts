@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Payload } from 'payload'
 import { GET, PATCH, POST } from '../../../src/app/(payload)/api/[...slug]/route'
 import { getPayloadClient } from '../../../src/lib/payload/server'
+import { createAndLoginMfaUser } from '../../setup/mfa-test-auth'
 
 // A record that has text in only one language, published from the page of the other language, over HTTP.
 // The page sends nothing for a text it did not show, and it sends back what the last answer said.
@@ -14,8 +15,7 @@ beforeAll(async () => {
   cms = await getPayloadClient()
   await cms.db.migrate()
   const account = { email: 'single-language@example.test', password: 'long-enough-password' }
-  await cms.create({ collection: 'users', data: { ...account, role: 'editor', assignedCollections: [...manageableKeys] } })
-  token = (await cms.login({ collection: 'users', data: account })).token ?? ''
+  token = (await createAndLoginMfaUser(cms, { ...account, role: 'editor', assignedCollections: [...manageableKeys] })).token
 })
 afterAll(async () => { await cms?.destroy() })
 

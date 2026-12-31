@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
 
 test('HIY-62 date-only list states follow drafts in both interface languages', async ({ cms, page }) => {
@@ -16,11 +17,7 @@ test('HIY-62 date-only list states follow drafts in both interface languages', a
     const id = await cms.create('exhibitions', { title: `HIY62 ${name}`, startDate, endDate, venue: 'Museum', city: 'Shanghai' }, '?draft=true&locale=en')
     await cms.update(`/api/exhibitions/${id}?draft=true&locale=zh`, { title: `HIY62 ${name} 中文`, venue: 'Museum', city: 'Shanghai' })
   }
-  await page.goto('/admin/login')
-  await page.getByLabel('Email').fill('editor@example.test')
-  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_EDITOR_PASSWORD ?? '')
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
-  await expect(page).toHaveURL(/\/admin\/?$/)
+  await signInPageWithMfaSession(page, 'editor')
   // Explicit columns isolate this check from another spec's saved column preferences.
   const columns = encodeURIComponent(JSON.stringify(['poster', 'title', '_other_title', 'exhibitionVenue', 'period', 'exhibitionStatus']))
   await page.goto(`/admin/collections/exhibitions?locale=zh&limit=100&columns=${columns}`)
@@ -53,11 +50,7 @@ test('HIY-62 groups existing information fields and saves a single preface while
   expect(refused.status()).toBe(400)
   expect(await refused.json()).toMatchObject({ errors: [{ data: { errors: [{ path: 'body' }] } }] })
   await cms.update(`/api/exhibitions/${id}?draft=true&locale=zh`, { body: plainTextBody(['中文展览前言']) })
-  await page.goto('/admin/login')
-  await page.getByLabel('Email').fill('editor@example.test')
-  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_EDITOR_PASSWORD ?? '')
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
-  await expect(page).toHaveURL(/\/admin\/?$/)
+  await signInPageWithMfaSession(page, 'editor')
   await page.goto(`/admin/collections/exhibitions/${id}?locale=zh`)
   await page.getByRole('combobox', { name: /Interface language|界面语言/ }).selectOption('en')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')

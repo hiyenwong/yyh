@@ -1,12 +1,12 @@
 import sharp from 'sharp'
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // A page of the edit form keeps working after a save: the second save is not taken for a save of someone else.
 const outOfDate = /updated by another user|其他用户更新|someone else|被别人改过/
 async function signIn(page: Page) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
 }
 const saveDraft = (page: Page) => page.getByRole('button', { name: 'Save Draft', exact: true })
 const english = async (page: Page, id: number, name = 'title') => (await (await page.request.get(`/api/articles/${id}?locale=all&draft=true&depth=0`)).json())[name]?.en

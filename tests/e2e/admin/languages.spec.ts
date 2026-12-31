@@ -1,12 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
-import { test } from './archive-fixtures'
+import { test, textBody } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 async function signIn(page: Page) {
-  const login = await page.request.post('/api/users/login', {
-    data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
-  })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
 }
 
 const statusBar = (page: Page) => page.getByRole('group', { name: /Language status|语言状态/ })
@@ -132,7 +130,7 @@ test('publishes the other types of content one language at a time', async ({ cms
   const poster = await cms.upload('one-language-poster.webp', 'One language poster')
   const contents = [
     { collection: 'exhibitions', missing: '海报', data: { poster, startDate: '2081-01-01', body: plainTextBody(['展览前言。']) } },
-    { collection: 'articles', missing: '正文或摘要', data: { summary: '只有摘要的节选', publishedAt: '2081-01-01' } },
+    { collection: 'articles', missing: '正文', data: { body: textBody('只有正文。'), publishedAt: '2081-01-01' } },
     { collection: 'publications', missing: '', data: { publishedAt: '2081-01-01' } },
     { collection: 'biographyEvents', missing: '日期', data: { dateValue: '2081', datePrecision: 'year' } },
   ]
@@ -176,7 +174,7 @@ test('shows the language status of each record in its own place when a drawer op
   await page.setViewportSize({ width: 1440, height: 1000 })
   const image = await cms.upload('drawer-status.webp', 'Drawer status')
   const work = await cms.create('artworks', { title: 'Drawer work', slug: 'drawer-work', images: [image] }, '?draft=true&locale=en')
-  const article = await cms.create('articles', { title: 'Drawer article', summary: 'Excerpt', type: 'literature', relatedArtworks: [work], publishedAt: '2081-01-01' }, '?draft=true&locale=en')
+  const article = await cms.create('articles', { title: 'Drawer article', body: textBody('Excerpt body'), type: 'literature', relatedArtworks: [work], publishedAt: '2081-01-01' }, '?draft=true&locale=en')
   await page.goto(`/admin/collections/articles/${article}?locale=zh`)
   await page.waitForLoadState('networkidle')
   await expect(statusBar(page)).toHaveCount(1)

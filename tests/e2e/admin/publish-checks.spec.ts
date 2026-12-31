@@ -1,5 +1,6 @@
 import { expect, request, type Page } from '@playwright/test'
-import { test } from './archive-fixtures'
+import { test, textBody } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // The publish dialog of a record edited in both languages: it must not publish what the editor has not seen,
 // and it must say so when the connection fails. The texts are asserted in both admin languages.
@@ -11,8 +12,7 @@ const lostWhilePublishing = /The connection was lost, so it is not certain wheth
 const lostWhileTakingDown = /The connection was lost, so it is not certain whether this was taken down\. Reload the page to check the status\.|网络中断，不能确定是否已下线。请刷新页面查看状态。/
 
 async function signIn(page: Page) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  await signInPageWithMfaSession(page, 'editor')
 }
 const publishButton = (page: Page) => page.getByRole('button', { name: /^(Publish…|发布…)$/ })
 const open = async (page: Page, id: number) => {
@@ -38,14 +38,14 @@ test.beforeEach(async ({ page }) => {
 })
 
 const both = (cms: { publish: (collection: string, data: Record<string, unknown>, titleZh: string) => Promise<number> }, title: string) =>
-  cms.publish('articles', { title, summary: 'Excerpt.', publishedAt: '2081-01-01' }, `${title}中文`)
+  cms.publish('articles', { title, publishedAt: '2081-01-01' }, `${title}中文`)
 
 test.describe('a draft saved by someone else after the page was opened', () => {
   test('is not saved over, and is not published, from a page with unsaved text', async ({ cms, page }) => {
     const id = await both(cms, 'Check Unsaved')
     await open(page, id)
     await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '别人写的标题' })
-    await page.locator('#field-_other_summary').fill('My own English summary')
+    await page.locator('#field-_other_source').fill('My own English source')
     await publishButton(page).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText(changedNotice)
@@ -56,7 +56,7 @@ test.describe('a draft saved by someone else after the page was opened', () => {
     // Nothing was saved: the draft of the other editor is still the newest, and the public text is as before.
     const draft = await (await page.request.get(`/api/articles/${id}?locale=all&draft=true&depth=0`)).json()
     expect(draft.title.zh).toBe('别人写的标题')
-    expect(draft.summary.en).toBe('Excerpt.')
+    expect(draft.source.en ?? null).toBeNull()
     expect(await publicTitle(page, id, 'zh')).toBe('Check Unsaved中文')
   })
 
@@ -111,9 +111,9 @@ test.describe('a draft saved by someone else after the page was opened', () => {
     await page.locator('#field-_other_title').fill('Check Own Saved')
     await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
     await expect(page.getByText(/Draft saved successfully|草稿保存成功/)).toBeVisible()
-    await page.locator('#field-_other_summary').fill('Saved English summary')
+    await page.locator('#field-_other_source').fill('Saved English source')
     await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
-    await expect.poll(async () => (await (await page.request.get(`/api/articles/${id}?locale=all&draft=true&depth=0`)).json()).summary.en).toBe('Saved English summary')
+    await expect.poll(async () => (await (await page.request.get(`/api/articles/${id}?locale=all&draft=true&depth=0`)).json()).source.en).toBe('Saved English source')
     // Publishes both languages in one go, which is two publications.
     await publishButton(page).click()
     const dialog = page.getByRole('dialog')
@@ -144,8 +144,8 @@ test.describe('a connection that is lost while publishing or taking down', () =>
 
   test('says which language was published and which may not be, and reads the status again', async ({ cms, page }) => {
     // Chinese is the original, so it is published first.
-    const id = await cms.create('articles', { title: '断网两种', summary: '摘录。', publishedAt: '2081-01-01' }, '?draft=true&locale=zh')
-    await cms.update(`/api/articles/${id}?draft=true&locale=en`, { title: 'Offline Both', summary: 'Excerpt.' })
+    const id = await cms.create('articles', { title: '断网两种', body: textBody('正文。'), publishedAt: '2081-01-01' }, '?draft=true&locale=zh')
+    await cms.update(`/api/articles/${id}?draft=true&locale=en`, { title: 'Offline Both', body: textBody('Body.') })
     await open(page, id)
     await page.route(aborts('en', 'publish'), (route) => route.abort('connectionfailed'))
     await publishButton(page).click()
@@ -252,14 +252,14 @@ test('the notice about a newer draft keeps unsaved text safe from a press of Ent
   const id = await both(cms, 'Check Focus')
   await open(page, id)
   await cms.update(`/api/articles/${id}?draft=true&locale=zh`, { title: '别人写的标题' })
-  await page.locator('#field-_other_summary').fill('My own English summary')
+  await page.locator('#field-_other_source').fill('My own English source')
   await publishButton(page).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText(changedNotice)
   await expect(dialog.getByRole('button', { name: /^(Cancel|取消)$/ })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.locator('#field-_other_summary')).toHaveValue('My own English summary')
+  await expect(page.locator('#field-_other_source')).toHaveValue('My own English source')
 })
 
 // A draft saved by someone else while this page's own request is under way was not seen by this page.

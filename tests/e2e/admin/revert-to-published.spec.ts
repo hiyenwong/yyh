@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs'
 import { expect, request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test'
 import { plainTextBody } from '../../../scripts/lib/import-local-design'
-import { test } from './archive-fixtures'
+import { test, textBody } from './archive-fixtures'
+import { ensureMfaSessionToken } from './mfa-helpers'
 
 // Where the screenshots of the status bar go (set it to compare two builds).
 const shots = process.env.REVERT_SHOTS
@@ -111,8 +112,8 @@ test('going back is refused while another editor has the quote open, and the pag
   await openAsEditor(page, cms, `/admin/collections/quotes/${id}?locale=en`, 'en')
   // Editor A opens the quote, which takes the lock.
   const holder = await browser.newContext({ baseURL })
-  const login = await holder.request.post('/api/users/login', { headers: { Origin: baseURL ?? '' }, data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+  const adminToken = await ensureMfaSessionToken(baseURL ?? 'http://127.0.0.1:3101', 'admin')
+  await holder.addCookies([{ name: 'payload-token', value: adminToken, url: baseURL ?? 'http://127.0.0.1:3101', httpOnly: true, sameSite: 'Lax' }])
   const holderPage = await holder.newPage()
   await holderPage.goto(`/admin/collections/quotes/${id}?locale=zh`)
   await expect(holderPage.locator('#action-revert-to-published')).toBeVisible()
@@ -136,7 +137,7 @@ test('going back is refused while another editor has the quote open, and the pag
 const bilingual = [
   { slug: 'artworks', create: (image: number) => ({ dateValue: '1981', datePrecision: 'year', images: [image] }) },
   { slug: 'exhibitions', create: (image: number) => ({ startDate: '2020-01-01T00:00:00.000Z', poster: image, body: plainTextBody(['Preface.']) }) },
-  { slug: 'articles', create: () => ({ type: 'news', summary: 'S' }) },
+  { slug: 'articles', create: () => ({ type: 'news', body: textBody('S') }) },
   { slug: 'publications', create: (image: number) => ({ cover: image }) },
   { slug: 'biographyEvents', create: () => ({ dateValue: '1989-01', datePrecision: 'month' }) },
 ] as const
@@ -147,7 +148,7 @@ for (const { slug, create } of bilingual) {
       const image = await cms.upload(`${slug}.webp`, slug)
       const visitor = await playwrightRequest.newContext({ baseURL })
       const id = await cms.create(slug, { title: 'Public English', slug: `revert-${slug}-${draftIn}-${clickedIn}`.toLowerCase(), ...create(image) }, '?draft=true&locale=en')
-      await cms.update(`/api/${slug}/${id}?draft=true&locale=zh`, { title: '公开中文', ...(slug === 'articles' && { summary: '摘' }), ...(slug === 'exhibitions' && { body: plainTextBody(['前言。']) }) })
+      await cms.update(`/api/${slug}/${id}?draft=true&locale=zh`, { title: '公开中文', ...(slug === 'articles' && { body: textBody('摘') }), ...(slug === 'exhibitions' && { body: plainTextBody(['前言。']) }) })
       await cms.update(`/api/${slug}/${id}?locale=en&publishAllLocales=true`, { _status: 'published' })
       const read = async (locale: string) => (await (await visitor.get(`/api/${slug}/${id}?locale=${locale}&depth=0`)).json()).title
       await cms.update(`/api/${slug}/${id}?draft=true&locale=${draftIn}`, { title: `Unfinished ${draftIn}` })

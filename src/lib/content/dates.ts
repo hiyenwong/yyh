@@ -74,3 +74,25 @@ export function articleByline(author?: string | null, date?: string | null, loca
   }
   return null
 }
+
+export function formatPublicationDate(raw?: string | null, locale: Locale = 'en'): string {
+  const iso = raw?.slice(0, 10) ?? ''
+  if (!iso) return ''
+  const day = parseIsoDay(iso)
+  if (day) {
+    return locale === 'zh'
+      ? `${day.year}年${day.month}月`
+      : `${englishMonths[day.month - 1]} ${day.year}`
+  }
+  if (/^\d{4}-\d{2}$/.test(iso)) {
+    const year = Number(iso.slice(0, 4))
+    const month = Number(iso.slice(5, 7))
+    if (month >= 1 && month <= 12) {
+      return locale === 'zh' ? `${year}年${month}月` : `${englishMonths[month - 1]} ${year}`
+    }
+  }
+  if (/^\d{4}$/.test(iso)) {
+    return locale === 'zh' ? `${iso}年` : iso
+  }
+  return iso
+}

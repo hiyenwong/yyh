@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
 import type { Field } from 'payload'
-import { isBlank, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath } from '../../src/lib/content/languages'
+import { HomePage } from '../../src/globals/home'
+import { languagePairs } from '../../src/fields/language-pair'
+import { retiredAdmin } from '../../src/fields/retired'
+import { isBlank, plainValue, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath } from '../../src/lib/content/languages'
 import { pageMetadata } from '../../src/lib/content/metadata'
 import { bilingual } from './mode'
 
@@ -14,6 +17,45 @@ const fields: Field[] = [
 it('separates shared fields from the text of each language', () => {
   expect(textPaths(fields)).toEqual(['title', 'seo.title'])
   expect(sharedFields(fields).map(({ path, isReadOnly }) => [path, isReadOnly])).toEqual([['slug', false], ['year', true], ['seo.image', false]])
+})
+
+it('collects all 13 HomePage shared fields across tabs and skips ui and virtual fields (U-01)', () => {
+  expect(textPaths(HomePage.fields)).toEqual(['introduction'])
+  expect(sharedFields(HomePage.fields).map(({ path }) => path)).toEqual([
+    'featuredArtwork', 'briefYear',
+    'figureWorks', 'abstractWorks', 'landscapeWorks', 'otherWorks', 'featuredPortrait',
+    'featuredExhibitions', 'quotes', 'studioLogo', 'studioEmail', 'studioWechatId', 'studioWechatQr',
+  ])
+})
+
+it('normalizes shared values with plainValue and preserves array ordering (U-02)', () => {
+  expect([plainValue(null), plainValue(undefined), plainValue(''), plainValue([])]).toEqual([null, null, null, null])
+  expect(plainValue({ id: 7, filename: 'a.webp' })).toBe(7)
+  expect(plainValue([{ id: 2 }, 5])).toEqual([2, 5])
+  expect(sameValue([{ id: 1 }, { id: 2 }], [1, 2])).toBe(true)
+  expect(sameValue([1, 2], [2, 1])).toBe(false)
+})
+
+it('dynamically tracks non-retired shared fields and skips NoField retired fields when trackShared is enabled', () => {
+  const sample: Field[] = [
+    { name: 'text', type: 'textarea', localized: true },
+    { name: 'sourceUrl', type: 'text' },
+    { name: 'studioWechatId', type: 'text' },
+    { name: 'studioWechatQr', type: 'upload', relationTo: 'media' },
+    { name: 'displayOrder', type: 'number', admin: retiredAdmin },
+    { name: 'sizeBucket', type: 'text', admin: { readOnly: true } },
+    { name: 'hiddenFlag', type: 'text', admin: { hidden: true } },
+    { name: 'uiBanner', type: 'ui', admin: {} },
+  ]
+  const names = languagePairs(sample, { trackShared: true })
+    .flatMap((field) => ('name' in field && field.name ? [field.name] : []))
+  expect(names).toContain('_sbase_sourceUrl')
+  expect(names).toContain('_sbase_studioWechatId')
+  expect(names).toContain('_sbase_studioWechatQr')
+  expect(names).not.toContain('_sbase_displayOrder')
+  expect(names).not.toContain('_sbase_sizeBucket')
+  expect(names).not.toContain('_sbase_hiddenFlag')
+  expect(names).not.toContain('_sbase_uiBanner')
 })
 
 it('reads one status for all languages or one for each', () => {

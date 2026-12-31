@@ -1,0 +1,522 @@
+[
+  {
+    "url": "http://127.0.0.1:3116/en/timeline",
+    "width": 375,
+    "overflow": -15,
+    "panel": {
+      "x": 16,
+      "y": 86.484375,
+      "width": 328,
+      "height": 214,
+      "top": 86.484375,
+      "right": 344,
+      "bottom": 300.484375,
+      "left": 16
+    },
+    "buttons": [
+      {
+        "text": "Before 1970",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1970s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1980s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1990s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2000s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2010s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2020 - Recent",
+        "height": 40,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:3116/en/timeline",
+    "width": 768,
+    "overflow": 0,
+    "panel": {
+      "x": 24,
+      "y": 98.75,
+      "width": 720,
+      "height": 114,
+      "top": 98.75,
+      "right": 744,
+      "bottom": 212.75,
+      "left": 24
+    },
+    "buttons": [
+      {
+        "text": "Before 1970",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1970s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1980s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1990s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2000s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2010s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2020 - Recent",
+        "height": 40,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:3116/en/timeline",
+    "width": 1024,
+    "overflow": 0,
+    "panel": {
+      "x": 32,
+      "y": 119.2578125,
+      "width": 960,
+      "height": 114,
+      "top": 119.2578125,
+      "right": 992,
+      "bottom": 233.2578125,
+      "left": 32
+    },
+    "buttons": [
+      {
+        "text": "Before 1970",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1970s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1980s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1990s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2000s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2010s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2020 - Recent",
+        "height": 40,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:3116/en/timeline",
+    "width": 1440,
+    "overflow": 0,
+    "panel": {
+      "x": 45,
+      "y": 141.8828125,
+      "width": 1350,
+      "height": 114,
+      "top": 141.8828125,
+      "right": 1395,
+      "bottom": 255.8828125,
+      "left": 45
+    },
+    "buttons": [
+      {
+        "text": "Before 1970",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1970s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1980s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1990s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2000s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2010s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2020 - Recent",
+        "height": 40,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:3116/en/timeline",
+    "width": 1920,
+    "overflow": 0,
+    "panel": {
+      "x": 969.6015625,
+      "y": 44,
+      "width": 890.3984375,
+      "height": 114,
+      "top": 44,
+      "right": 1860,
+      "bottom": 158,
+      "left": 969.6015625
+    },
+    "buttons": [
+      {
+        "text": "Before 1970",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1970s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1980s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1990s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2000s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2010s",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2020 - Recent",
+        "height": 40,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:3116/zh/timeline",
+    "width": 375,
+    "overflow": -15,
+    "panel": {
+      "x": 16,
+      "y": 86.484375,
+      "width": 328,
+      "height": 264,
+      "top": 86.484375,
+      "right": 344,
+      "bottom": 350.484375,
+      "left": 16
+    },
+    "buttons": [
+      {
+        "text": "1970 年前",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1970 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1980 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1990 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2000 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2010 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2020 年至今",
+        "height": 40,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:3116/zh/timeline",
+    "width": 768,
+    "overflow": 0,
+    "panel": {
+      "x": 24,
+      "y": 98.75,
+      "width": 720,
+      "height": 164,
+      "top": 98.75,
+      "right": 744,
+      "bottom": 262.75,
+      "left": 24
+    },
+    "buttons": [
+      {
+        "text": "1970 年前",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1970 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1980 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1990 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2000 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2010 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2020 年至今",
+        "height": 40,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:3116/zh/timeline",
+    "width": 1024,
+    "overflow": 0,
+    "panel": {
+      "x": 32,
+      "y": 119.2578125,
+      "width": 960,
+      "height": 114,
+      "top": 119.2578125,
+      "right": 992,
+      "bottom": 233.2578125,
+      "left": 32
+    },
+    "buttons": [
+      {
+        "text": "1970 年前",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1970 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1980 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1990 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2000 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2010 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2020 年至今",
+        "height": 40,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:3116/zh/timeline",
+    "width": 1440,
+    "overflow": 0,
+    "panel": {
+      "x": 45,
+      "y": 141.8828125,
+      "width": 1350,
+      "height": 114,
+      "top": 141.8828125,
+      "right": 1395,
+      "bottom": 255.8828125,
+      "left": 45
+    },
+    "buttons": [
+      {
+        "text": "1970 年前",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1970 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1980 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1990 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2000 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2010 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2020 年至今",
+        "height": 40,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:3116/zh/timeline",
+    "width": 1920,
+    "overflow": 0,
+    "panel": {
+      "x": 969.6015625,
+      "y": 44,
+      "width": 890.3984375,
+      "height": 114,
+      "top": 44,
+      "right": 1860,
+      "bottom": 158,
+      "left": 969.6015625
+    },
+    "buttons": [
+      {
+        "text": "1970 年前",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1970 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1980 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "1990 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2000 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2010 年代",
+        "height": 40,
+        "overflow": 0
+      },
+      {
+        "text": "2020 年至今",
+        "height": 40,
+        "overflow": 0
+      }
+    ]
+  }
+]

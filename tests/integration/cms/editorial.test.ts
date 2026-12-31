@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { Payload } from 'payload'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { getPayloadClient } from '../../../src/lib/payload/server'
 
 let cms: Payload
@@ -33,11 +34,12 @@ it('searches locale-specific public fields in SQLite and excludes unpublished ed
   const { searchArchive } = await import('../../../src/lib/content/search')
   const draft = await cms.create({
     collection: 'articles', draft: true, locale: 'en',
-    data: { title: 'Archive Review', summary: 'Early paintings', author: 'Curator Liang' },
+    // A16 后文章按正文纯文字列搜索（search_text），摘要不再是发布条件也不是搜索字段。
+    data: { title: 'Archive Review', body: plainTextBody(['Early paintings review']), author: 'Curator Liang' },
   })
   await cms.update({
     collection: 'articles', id: draft.id, locale: 'zh', draft: true,
-    data: { title: '档案评论', summary: '早期绘画', author: '梁策展人' },
+    data: { title: '档案评论', body: plainTextBody(['早期绘画评论']), author: '梁策展人' },
   })
   expect((await searchArchive('en', 'curator', 1)).totalDocs).toBe(0)
   await cms.update({
@@ -58,10 +60,11 @@ it('keeps text submitted together with a publish request in the language being e
   })
   await cms.update({ collection: 'articles', id: draft.id, locale: 'en', draft: true, data: { title: 'English title' } })
   await cms.update({
-    collection: 'articles', id: draft.id, locale: 'zh', data: { title: '新标题', summary: '新摘要', _status: 'published' },
+    collection: 'articles', id: draft.id, locale: 'zh',
+    data: { title: '新标题', summary: '新摘要', body: plainTextBody(['新正文']), _status: 'published' },
   })
   expect(await cms.findByID({ collection: 'articles', id: draft.id, locale: 'all', draft: true })).toMatchObject({
-    title: { zh: '新标题', en: 'English title' }, summary: { zh: '新摘要' },
+    title: { zh: '新标题', en: 'English title' }, summary: { zh: '新摘要' }, body: { zh: plainTextBody(['新正文']) },
   })
   await expect(cms.update({
     collection: 'articles', id: draft.id, locale: 'zh', data: { title: '   ', _status: 'published' },

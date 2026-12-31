@@ -1,13 +1,17 @@
+import { canManage } from '../access/collections'
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
 import type { CollectionBeforeChangeHook, Field } from 'payload'
 import { checkDate, dateFields } from '../fields/date'
 import { exhibitionPeriodColumn, exhibitionPublicationColumn, exhibitionStatusColumn, exhibitionVenueColumn } from '../fields/list-columns'
-import { editorialFields, failField } from '../fields/publishing'
+import { publishingLanguages } from '../fields/languages'
+import { editorialFields, failField, findSavedLocales, nestedRequest } from '../fields/publishing'
 import { retiredAdmin, retiredImageAdmin } from '../fields/retired'
 import { seoField } from '../fields/seo'
 import { prefaceText } from '../lib/content/exhibition-preface'
 import { bilingualCollection } from './bilingual'
+import { plainTextOfRichText } from '../lib/content/body-merge'
+import { asLanguage, languages, publishedLanguages, readPath, type Language } from '../lib/content/languages'
 
 const localizedText = (name: string, en: string, zh: string): Field => ({ name, label: adminLabel(en, zh), type: 'text', localized: true })
 // The paired virtual copy uses its own Field component. A display condition also hides that
@@ -29,6 +33,46 @@ const checkPeriod: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => 
   return data
 }
 
+// 搜索文字列（Stitch 正式稿口径 2：系统从正文自动取纯文字写进一个新列供搜索）。正文改了它就跟着改：
+// 草稿保存时写入双语草稿纯文字；发布或撤回写 live 表时，只纳入最终处于已发布状态的语言正文
+// （已发布的另一语言取 live 正文而非未发布草稿），防止未发布语言或新草稿通过公开搜索泄露。
+const maintainArticleSearchText: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
+  if (!data) return data
+  const publication = req.context.publication as { isDraft?: boolean; unpublishAll?: boolean } | undefined
+  const publishing = publishingLanguages(req, data._status)
+  const isDraftSave = Boolean(publication?.isDraft) && !publishing.length
+  const saved = originalDoc?.id !== undefined ? await findSavedLocales(req, 'articles', originalDoc.id) : undefined
+  const draftValueOf = (language: Language): unknown => {
+    if (req.locale === 'all') {
+      const submitted = readPath(data, 'body')
+      return submitted && typeof submitted === 'object' && language in (submitted as object)
+        ? (submitted as Record<string, unknown>)[language] : readPath(saved, `body.${language}`)
+    }
+    const submitted = language === asLanguage(req.locale)
+      ? readPath(data, 'body')
+      : (req.context.pairSubmitted as Record<string, unknown> | undefined)?.body
+    return submitted === undefined ? readPath(saved, `body.${language}`) : submitted
+  }
+  let valueOf = draftValueOf
+  let included: readonly Language[] = languages
+  if (!isDraftSave) {
+    const live = operation === 'update' && originalDoc?.id !== undefined
+      ? await req.payload.findByID({ collection: 'articles', id: originalDoc.id, locale: 'all', fallbackLocale: false, draft: false, depth: 0, overrideAccess: true, req: nestedRequest(req) })
+      : undefined
+    const currentPublished = publishedLanguages(live?._status)
+    const removed = !publishing.length && (data._status === 'draft' || publication?.unpublishAll)
+      ? (publication?.unpublishAll ? languages : [asLanguage(req.locale)]) : []
+    const nextPublished = languages.filter((language) =>
+      publishing.includes(language) || (currentPublished.includes(language) && !removed.includes(language)))
+    if (nextPublished.length) {
+      included = nextPublished
+      valueOf = (language) => publishing.includes(language) ? draftValueOf(language) : readPath(live, `body.${language}`)
+    }
+  }
+  const text = included.map((language) => plainTextOfRichText(valueOf(language)).trim()).filter(Boolean).join('\n')
+  return { ...data, searchText: text }
+}
+
 export const Exhibitions = bilingualCollection({
   slug: 'exhibitions', isPaired: true,
   labels: { singular: adminLabel('Exhibition', '展览'), plural: adminLabel('Exhibitions', '展览') },
@@ -42,6 +86,7 @@ export const Exhibitions = bilingualCollection({
         : prefaceText(body) }
     }],
     beforeDelete: [protectReferences([
+      { collection: 'artworks', fields: ['relatedExhibitions'] },
       { collection: 'articles', fields: ['relatedExhibitions'] },
       { global: 'homePage', fields: ['featuredExhibitions'] },
     ])],
@@ -67,16 +112,22 @@ export const Articles = bilingualCollection({
   slug: 'articles', isPaired: true,
   labels: { singular: adminLabel('Article', '文章'), plural: adminLabel('Articles', '文章') },
   defaultColumns: ['title', 'type', 'author', 'source', 'publishedAt', '_status'],
-  hooks: { beforeDelete: [protectReferences([{ collection: 'quotes', fields: ['sourceArticle'] }])] },
+  // 摘要已并入正文（A16）：后台不再编辑摘要列，数据保留作备份；发布只要求正文。
+  retire: ['summary'],
+  hooks: {
+    beforeChange: [maintainArticleSearchText],
+    beforeDelete: [protectReferences([{ collection: 'quotes', fields: ['sourceArticle'] }])],
+  },
   fields: [
     { name: 'type', label: adminLabel('Type', '文章类型'), type: 'select', options: [adminOption('literature', 'Literature', '文献'), adminOption('news', 'News', '新闻')], defaultValue: 'literature', required: true },
     localizedText('author', 'Author', '作者'), localizedText('source', 'Source', '来源'),
     { name: 'publishedAt', label: adminLabel('Published At', '发布日期'), type: 'date', index: true },
     media('image', 'Image', '图片'), relatedArtworks('relatedArtworks'),
     { name: 'relatedExhibitions', label: adminLabel('Related Exhibitions', '相关展览'), type: 'relationship', relationTo: 'exhibitions', hasMany: true }, seoField,
+    { name: 'searchText', label: adminLabel('Search Text', '搜索文字'), type: 'text', admin: { ...retiredAdmin, custom: { system: true } }, access: { read: ({ req }) => canManage(req.user, 'articles') } },
+    { name: 'bodyBackup', label: adminLabel('Body Backup', '正文备份'), type: 'json', admin: { ...retiredAdmin, custom: { system: true } }, access: { read: ({ req }) => canManage(req.user, 'articles') } },
   ],
-  // An excerpt has only a summary, which the page then shows in place of the body.
-}, [{ path: 'body', label: adminLabel('body or summary', '正文或摘要'), alternative: 'summary' }])
+}, [{ path: 'body', label: adminLabel('body', '正文') }])
 
 export const Publications = bilingualCollection({
   slug: 'publications', isPaired: true,
@@ -85,6 +136,9 @@ export const Publications = bilingualCollection({
   hooks: {
     beforeValidate: [({ data }) => typeof data?.isbn === 'string'
       ? { ...data, isbn: data.isbn.replace(/[\s-]+/g, '').toUpperCase() || null } : data],
+    beforeDelete: [protectReferences([
+      { collection: 'artworks', fields: ['relatedPublications'] },
+    ])],
   },
   fields: [
     // Two books cannot share an ISBN, so a duplicate starts without one.

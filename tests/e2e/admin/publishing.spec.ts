@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
+import { createMfaApiContext } from './mfa-helpers'
 
-test('publishing makes bilingual catalogue content visible without exposing the next draft', async ({ page, request, baseURL }) => {
+test('publishing makes bilingual catalogue content visible without exposing the next draft', async ({ page, playwright, baseURL }) => {
   const headers = { Origin: String(baseURL) }
-  const login = await request.post('/api/users/login', {
-    data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD },
-  })
-  expect(login.ok()).toBeTruthy()
+  const request = await createMfaApiContext(playwright, String(baseURL), 'editor')
+  try {
   const buffer = await sharp({ create: { width: 800, height: 520, channels: 3, background: '#77776c' } }).png().toBuffer()
   const upload = await request.post('/api/media', {
     headers,
@@ -63,4 +62,7 @@ test('publishing makes bilingual catalogue content visible without exposing the 
   const sitemap = await page.request.get('/sitemap.xml')
   expect(await sitemap.text()).toContain('/en/works/archive-publication-check')
   expect((await page.request.get('/api/prototype-image/circle')).status()).toBe(404)
+  } finally {
+    await request.dispose()
+  }
 })

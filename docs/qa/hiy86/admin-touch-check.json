@@ -1,0 +1,5 @@
+{
+  "url": "http://127.0.0.1:3116/admin/collections/artworks?depth=1&limit=10&locale=zh",
+  "touch": true,
+  "overflow": 0
+}

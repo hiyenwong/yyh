@@ -1,7 +1,14 @@
 import { expect, test } from '@playwright/test'
+import { GONGAN_RECORD, ICP_RECORD, SITE_COPYRIGHT_TEXT } from '../../../src/lib/site-footer'
 import { bilingual, pageLocales } from '../public/mode'
 
 const basePath = process.env.E2E_PUBLIC_BASE_PATH ?? process.env.BASE_PATH ?? ''
+const ERROR_DOCUMENT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+const stripLawfulFooter = (text: string) => text
+  .replaceAll(SITE_COPYRIGHT_TEXT, '')
+  .replaceAll(ICP_RECORD.text, '')
+  .replaceAll(GONGAN_RECORD.text, '')
 
 // RFC 5737 TEST-NET-1 addresses isolate each browser project and test case from shared rate-limit state.
 function clientIp(browserName: string, slot: number): string {
@@ -41,11 +48,23 @@ for (const [index, locale] of (['en', 'zh'] as const).entries()) {
       expect(limitedHttp.headers()['content-type']).toContain('text/html')
       expect(limitedHttp.headers()['cache-control']).toContain('no-store')
       expect(limitedHttp.headers()['x-robots-tag']).toBe('noindex')
-      expect(limitedHttp.headers()['content-security-policy']).toContain("default-src 'none'")
+      expect(limitedHttp.headers()['content-security-policy']).toBe(ERROR_DOCUMENT_CSP)
       const rawHtml = await limitedHttp.text()
       expect(rawHtml).not.toMatch(/class="reference"|<meta http-equiv="refresh"|<script/i)
+      expect(rawHtml).toContain('data-site-footer')
+      expect(rawHtml).toContain(`src="${basePath}/beian-badge.png"`)
 
-      // Browser check for the rendered 429 page, publicLocales copy, and Retry preserving q and basePath.
+      // Browser check for the rendered 429 page, unified SiteFooter, CSP-clean gongan emblem, publicLocales copy, and Retry preserving q and basePath.
+      const consoleErrors: string[] = []
+      const pageErrors: string[] = []
+      const badgeStatuses: number[] = []
+      page.on('console', (msg) => {
+        if (msg.type() === 'error' && !/status of 429/i.test(msg.text())) consoleErrors.push(msg.text())
+      })
+      page.on('pageerror', (err) => pageErrors.push(err.message))
+      page.on('response', (res) => {
+        if (new URL(res.url()).pathname === `${basePath}/beian-badge.png`) badgeStatuses.push(res.status())
+      })
       await page.setExtraHTTPHeaders(headers)
       const browserResponse = await page.goto(queryPath)
       expect(browserResponse?.status()).toBe(429)
@@ -57,23 +76,40 @@ for (const [index, locale] of (['en', 'zh'] as const).entries()) {
       await expect(page.locator('meta[http-equiv="refresh"]')).toHaveCount(0)
       await expect(page.locator('script')).toHaveCount(0)
 
+      const footer = page.locator('[data-site-footer]')
+      await expect(footer).toHaveCount(1)
+      await expect(footer).toBeVisible()
+      await expect(footer).toContainText(SITE_COPYRIGHT_TEXT)
+      await expect(footer).toContainText(ICP_RECORD.text)
+      await expect(footer).toContainText(GONGAN_RECORD.text)
+      const badge = footer.locator('img.site-footer-badge')
+      await expect(badge).toHaveAttribute('src', `${basePath}/beian-badge.png`)
+      await expect.poll(() => badge.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+      expect(badgeStatuses).toContain(200)
+      const gonganGap = await footer.locator('.site-footer-gongan').evaluate((el) => getComputedStyle(el).columnGap)
+      expect(gonganGap).toBe('4px')
+      expect(consoleErrors, '429 page must load local gongan emblem with zero CSP/console errors').toEqual([])
+      expect(pageErrors).toEqual([])
+
+      const mainText = await page.locator('main').innerText()
       const bodyText = await page.locator('body').innerText()
       if (bilingual) {
-        expect(bodyText).toContain('Too many searches')
-        expect(bodyText).toContain('Please wait about a minute, then try again.')
-        expect(bodyText).toContain('搜索过于频繁')
-        expect(bodyText).toContain('请等约一分钟后再试。')
+        expect(mainText).toContain('Too many searches')
+        expect(mainText).toContain('Please wait about a minute, then try again.')
+        expect(mainText).toContain('搜索过于频繁')
+        expect(mainText).toContain('请等约一分钟后再试。')
         if (zhPrimary) {
-          expect(bodyText.indexOf('搜索过于频繁')).toBeLessThan(bodyText.indexOf('Too many searches'))
+          expect(mainText.indexOf('搜索过于频繁')).toBeLessThan(mainText.indexOf('Too many searches'))
         } else {
-          expect(bodyText.indexOf('Too many searches')).toBeLessThan(bodyText.indexOf('搜索过于频繁'))
+          expect(mainText.indexOf('Too many searches')).toBeLessThan(mainText.indexOf('搜索过于频繁'))
         }
         await expect(page.locator(`a[href="${basePath}/en"]`).first()).toBeVisible()
         await expect(page.locator(`a[href="${basePath}/zh"]`).first()).toBeVisible()
       } else {
-        expect(bodyText).toContain('Too many searches')
-        expect(bodyText).toContain('Please wait about a minute, then try again.')
-        expect(bodyText).not.toMatch(/\p{Script=Han}/u)
+        expect(mainText).toContain('Too many searches')
+        expect(mainText).toContain('Please wait about a minute, then try again.')
+        expect(mainText).not.toMatch(/\p{Script=Han}/u)
+        expect(stripLawfulFooter(bodyText)).not.toMatch(/\p{Script=Han}/u)
         await expect(page.locator(`a[href="${basePath}/zh"]`)).toHaveCount(0)
       }
 

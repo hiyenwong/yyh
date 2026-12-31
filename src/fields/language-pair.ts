@@ -1,11 +1,11 @@
-import { baselineName, baselinePrefix, originalName, originalPrefix, pairName, pairPrefix } from './pair-name'
+import { baselineName, baselinePrefix, originalName, originalPrefix, pairName, pairPrefix, sharedBaselineName, sharedBaselinePrefix } from './pair-name'
 import type {
   CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionBeforeOperationHook, CollectionBeforeValidateHook, CollectionSlug, Field, FieldHook,
   GlobalAfterChangeHook, GlobalBeforeChangeHook, GlobalBeforeOperationHook, GlobalSlug, PayloadRequest,
 } from 'payload'
 import { APIError, isolateObjectProperty, NotFound, ValidationError } from 'payload'
 import { adminMessage } from '../i18n/admin'
-import { asLanguage, isBlank as isBlankText, otherLanguage, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
+import { asLanguage, isBlank as isBlankText, otherLanguage, plainValue, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
 import { normalizeSlug } from '../lib/content/slug'
 import {
   adapterDatabasePath, evictSqliteClient, isDatabaseOrUnknownError, quoteIdent, releaseWriteLock,
@@ -76,14 +76,43 @@ const loadOther = (name: string): FieldHook => async ({ collection, data, global
   return readPath(await cache[key], [...path.slice(0, -1), name].join('.')) ?? null
 }
 
+function isRetiredField(field: Field): boolean {
+  const component = field.admin?.components?.Field
+  return (typeof component === 'string' && component.includes('/NoField#NoField'))
+    || (typeof component === 'object' && component !== null && 'path' in component
+      && typeof (component as { path?: unknown }).path === 'string'
+      && (component as { path: string }).path.includes('/NoField#NoField'))
+}
+
+function isTrackableShared(field: Field): field is Field & { name: string } {
+  if (!('name' in field) || !field.name) return false
+  if (field.type === 'ui' || isPaired(field) || isRetiredField(field)) return false
+  const meta = field as { localized?: boolean; virtual?: unknown; admin?: { hidden?: boolean; readOnly?: boolean } }
+  if (meta.localized || meta.virtual || meta.admin?.hidden || meta.admin?.readOnly) return false
+  return !field.name.startsWith('_') && !['id', 'createdAt', 'updatedAt'].includes(field.name)
+}
+
+function sharedBaselineField(name: string): Field {
+  return {
+    name: sharedBaselineName(name), type: 'json', virtual: true,
+    hooks: { afterRead: [({ req, siblingData }) => (!req.user || req.locale === 'all' || req.context.isPairRead ? null : plainValue((siblingData as Doc | undefined)?.[name]))] },
+    admin: { hidden: true, disableListColumn: true, disableListFilter: true, disableBulkEdit: true, components: { Diff: '/components/admin/HiddenDiff#HiddenDiff' } },
+  } as Field
+}
+
+export type LanguagePairsOptions = { trackShared?: boolean }
+
 // Replaces each localized text field by a pair: the field in Chinese and a copy for English next to it.
-// Fields inside groups, rows, tabs and collapsibles are paired too.
-export function languagePairs(fields: Field[]): Field[] {
+// Fields inside groups, rows, tabs and collapsibles are paired too. A retired field (its input replaced
+// by NoField, see fields/retired.ts) is not paired: the form shows nothing of it in either language.
+// When trackShared is enabled, each stored non-localized field also gets a hidden virtual baseline so
+// stale forms cannot overwrite or leak it.
+export function languagePairs(fields: Field[], options?: LanguagePairsOptions): Field[] {
   return fields.flatMap((field): Field[] => {
-    if (field.type === 'tabs') return [{ ...field, tabs: field.tabs.map((tab) => ({ ...tab, fields: languagePairs(tab.fields) })) }]
-    if (field.type === 'group' || field.type === 'collapsible') return [{ ...field, fields: languagePairs(field.fields) } as Field]
-    if (field.type === 'row' && !String(field.admin?.className ?? '').includes('language-pair')) return [{ ...field, fields: languagePairs(field.fields) }]
-    if (!isPaired(field)) return [field]
+    if (field.type === 'tabs') return [{ ...field, tabs: field.tabs.map((tab) => ({ ...tab, fields: languagePairs(tab.fields, options) })) }]
+    if (field.type === 'group' || field.type === 'collapsible') return [{ ...field, fields: languagePairs(field.fields, options) } as Field]
+    if (field.type === 'row' && !String(field.admin?.className ?? '').includes('language-pair')) return [{ ...field, fields: languagePairs(field.fields, options) }]
+    if (!isPaired(field) || isRetiredField(field)) return options?.trackShared && isTrackableShared(field) ? [field, sharedBaselineField(field.name)] : [field]
     const left = { ...field, label: suffixed(field.label as Label, field.name, 'Chinese', '中文') } as Field
     const right = {
       ...field, name: pairName(field.name), label: suffixed(field.label as Label, field.name, 'English', '英文'),
@@ -142,6 +171,10 @@ export const rememberPair: CollectionBeforeOperationHook & GlobalBeforeOperation
     const originals = submittedPair(data, '', originalPrefix)
     req.context.pairOriginals = originals
     req.context.pairMain = Object.fromEntries(Object.keys(originals).map((path) => [path, readPath(data, path)]))
+    // Shared (non-localized) baselines captured when the page opened, and the values submitted for them.
+    const sharedBaselines = submittedPair(data, '', sharedBaselinePrefix)
+    req.context.pairSharedBaselines = sharedBaselines
+    req.context.pairSharedSubmitted = Object.fromEntries(Object.keys(sharedBaselines).map((path) => [path, readPath(data, path)]))
     // Publishing one language leaves the other as a draft.
     req.context.pairIsSingleLanguage = Boolean((args as { publishSpecificLocale?: string }).publishSpecificLocale)
   }
@@ -176,18 +209,30 @@ export type PairMode = 'language-drafts' | 'shared-status' | 'immediate'
 // status. Otherwise the other language would be published without being chosen.
 export const refusePairedPublication = (mode: PairMode): CollectionBeforeChangeHook & GlobalBeforeChangeHook => async (args) => {
   const { req } = args
-  // Publishing makes the saved draft public, so a text someone else saved since the page was opened is a clash even
-  // when the page did not change it. Saving a draft only looks at what the page changed.
+  // Publishing makes the saved draft public, so a text or shared field someone else saved since the page was opened
+  // is a clash even when the page did not change it. Saving a draft only looks at what the page changed.
   const isPublishing = mode === 'shared-status' && args.data._status === 'published'
   // A publication that names no language is Payload's own "go back to the published version": it publishes the
   // text it sends, so a draft saved since is neither merged in nor a clash. The page publishes with a language named.
   const isGoingBack = mode === 'language-drafts' && args.data._status === 'published' && !req.context.pairIsSingleLanguage
-  const main = isGoingBack ? { data: args.data, clashes: [] } : await keepNewerMainLanguage(args, isPublishing)
-  const data = main.data
+  const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
+  const id = 'originalDoc' in args ? (args.originalDoc as Doc | undefined)?.id : undefined
+  let savedPromise: Promise<Doc> | undefined
+  const readSaved = () => (savedPromise ??= readLanguage(req, subject, id, asLanguage(req.locale), true))
+  const main = isGoingBack ? { data: args.data, clashes: [] } : await keepNewerMainLanguage(args, isPublishing, readSaved)
+  // Run shared-field baseline checks before any early return on empty _other_* copies, so shared-only
+  // requests and English-only publish payloads are always checked.
+  const shared = isGoingBack ? { data: main.data, clashes: [] } : await keepNewerSharedFields({ ...args, data: main.data }, isPublishing, readSaved)
+  const data = shared.data
   // The English copy and its baseline: a copy the request leaves out is one the page did not change.
   const baseline = sentBaseline(req)
   const submitted = { ...baseline, ...sentPair(req) }
-  if (!Object.keys(submitted).length) return refuseChanged(args, [{ language: asLanguage(req.locale), paths: main.clashes }]) ?? data
+  if (!Object.keys(submitted).length) {
+    return refuseChanged(args, [
+      { kind: asLanguage(req.locale), paths: main.clashes },
+      { kind: 'shared', paths: shared.clashes },
+    ], isPublishing) ?? data
+  }
   if (req.locale === 'all') throw new APIError('Save one language with the other in the _other_ fields, not locale=all.', 400)
   // Only a text of the other language that this request changes is refused: Payload's own "go back to the published
   // version" sends the saved copies back as they are, and publishes the language it is clicked on.
@@ -198,28 +243,40 @@ export const refusePairedPublication = (mode: PairMode): CollectionBeforeChangeH
       '请先保存两种语言的草稿，再逐一发布语言。'), 400)
   }
   // Publishing one language looks at that language only.
-  const other = await changedOtherLanguage(args, submitted, isPublishing && !req.context.pairIsSingleLanguage)
-  refuseChanged(args, [{ language: asLanguage(req.locale), paths: main.clashes }, { language: otherLanguage(asLanguage(req.locale)), paths: other }])
+  const other = await changedOtherLanguage(args, submitted, isPublishing && !req.context.pairIsSingleLanguage, readSaved)
+  refuseChanged(args, [
+    { kind: asLanguage(req.locale), paths: main.clashes },
+    { kind: otherLanguage(asLanguage(req.locale)), paths: other },
+    { kind: 'shared', paths: shared.clashes },
+  ], isPublishing)
   return data
 }
 
 type ChangeArgs = Parameters<CollectionBeforeChangeHook>[0] | Parameters<GlobalBeforeChangeHook>[0]
 const fieldsOf = (args: { collection?: { fields: Field[] } | null; global?: { fields: Field[] } | null }): Field[] => ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
 
-// Says which texts someone else changed after the page was opened, one sentence for each language. Nothing was saved.
-function refuseChanged(args: ChangeArgs, entries: { language: Language; paths: string[] }[]): undefined {
+type ConflictKind = Language | 'shared'
+
+const conflictSubject = (ui: string, kind: ConflictKind) => kind === 'shared'
+  ? adminMessage(ui, 'Shared content', '共用内容')
+  : languageName(ui, kind)
+
+// Says which texts or shared fields someone else changed after the page was opened.
+function refuseChanged(args: ChangeArgs, entries: { kind: ConflictKind; paths: string[] }[], isPublishing = false): undefined {
   const found = entries.filter((entry) => entry.paths.length)
   if (!found.length) return undefined
   const ui = args.req.i18n.language
   const labels = (paths: string[], separator: string) => paths.map((path) => plainLabel(fieldsOf(args), path, ui)).join(separator)
-  const en = found.map(({ language, paths }) => `${languageName(ui, language)} was changed by someone else after you opened this page (${labels(paths, ', ')}).`).join(' ')
-  const zh = found.map(({ language, paths }) => `${languageName(ui, language)}在你打开页面之后被别人改过（${labels(paths, '、')}）。`).join('')
+  const en = found.map(({ kind, paths }) => `${conflictSubject(ui, kind)} was changed by someone else after you opened this page (${labels(paths, ', ')}).`).join(' ')
+  const zh = found.map(({ kind, paths }) => `${conflictSubject(ui, kind)}在你打开页面之后被别人改过（${labels(paths, '、')}）。`).join('')
+  const enTail = isPublishing ? 'Nothing was published.' : 'Nothing was saved.'
+  const zhTail = isPublishing ? '这次没有发布任何内容，请刷新页面查看后，再重新修改。' : '这次没有保存任何内容，请刷新页面查看后，再重新修改。'
   // A plain message, which the page shows in full. A field error would show only the field's name.
-  throw new APIError(adminMessage(ui, `${en} Reload to see it, then make your change again. Nothing was saved.`, `${zh}这次没有保存任何内容，请刷新页面查看后，再重新修改。`), 409)
+  throw new APIError(adminMessage(ui, `${en} Reload to see it, then make your change again. ${enTail}`, `${zh}${zhTail}`), 409)
 }
 
 // The English text, which the page holds in a copy. When publishing both languages every text counts, otherwise only the ones the page changed.
-async function changedOtherLanguage(args: ChangeArgs, submitted: Doc, isEveryText: boolean): Promise<string[]> {
+async function changedOtherLanguage(args: ChangeArgs, submitted: Doc, isEveryText: boolean, getSaved: () => Promise<Doc>): Promise<string[]> {
   const { req } = args
   const baseline = sentBaseline(req)
   const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
@@ -228,7 +285,7 @@ async function changedOtherLanguage(args: ChangeArgs, submitted: Doc, isEveryTex
   const checked = Object.entries(submitted).filter(([path, value]) => path in baseline && (isEveryText || isEdited(req, path, value)))
   if (!checked.length) return []
   const language = otherLanguage(asLanguage(req.locale))
-  const saved = await readLanguage(req, subject, id, language, true)
+  const saved = await getSaved()
   return checked
     .filter(([path]) => !sameText(readPath(saved, `${path}.${language}`), baseline[path]) && !sameText(readPath(saved, `${path}.${language}`), submitted[path]))
     .map(([path]) => path)
@@ -237,7 +294,7 @@ async function changedOtherLanguage(args: ChangeArgs, submitted: Doc, isEveryTex
 // The Chinese text, checked the way the English one is. A text the page did not change keeps what is saved now,
 // and one it did change is a clash when someone else changed it too. A request without the original is left as it is.
 // When publishing, a text someone else changed is a clash even if the page did not touch it.
-async function keepNewerMainLanguage(args: ChangeArgs, isPublishing: boolean): Promise<{ data: Doc; clashes: string[] }> {
+async function keepNewerMainLanguage(args: ChangeArgs, isPublishing: boolean, getSaved: () => Promise<Doc>): Promise<{ data: Doc; clashes: string[] }> {
   const { data, req } = args
   const originals = (req.context.pairOriginals ?? {}) as Doc
   const paths = Object.keys(originals)
@@ -247,7 +304,7 @@ async function keepNewerMainLanguage(args: ChangeArgs, isPublishing: boolean): P
   if (subject.collection && id === undefined) return { data, clashes: [] }
   const language = asLanguage(req.locale)
   const sentMain = (req.context.pairMain ?? {}) as Doc
-  const saved = await readLanguage(req, subject, id, language, true)
+  const saved = await getSaved()
   const clashes: string[] = []
   const kept = paths.reduce<Doc>((result, path) => {
     const now = readPath(saved, `${path}.${language}`)
@@ -255,6 +312,32 @@ async function keepNewerMainLanguage(args: ChangeArgs, isPublishing: boolean): P
     if (isUntouched && !isPublishing) return writePath(result, path, now ?? null)
     if (!sameText(now, originals[path]) && !sameText(now, sentMain[path])) clashes.push(path)
     return isUntouched ? writePath(result, path, now ?? null) : result
+  }, data)
+  return { data: kept, clashes }
+}
+
+// Shared (non-localized) fields checked under the same serialized lock as the write: a draft save keeps
+// untouched fields as saved in the DB and refuses concurrent edits to the same field; any publication refuses
+// whenever a shared field changed in the DB since the page opened.
+async function keepNewerSharedFields(args: ChangeArgs, isPublishing: boolean, getSaved: () => Promise<Doc>): Promise<{ data: Doc; clashes: string[] }> {
+  const { data, req } = args
+  const baselines = (req.context.pairSharedBaselines ?? {}) as Doc
+  const paths = Object.keys(baselines)
+  if (!paths.length || req.locale === 'all' || req.context.isPairWrite) return { data, clashes: [] }
+  const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
+  const id = 'originalDoc' in args ? (args.originalDoc as Doc | undefined)?.id : undefined
+  if (subject.collection && id === undefined) return { data, clashes: [] }
+  const sentShared = (req.context.pairSharedSubmitted ?? {}) as Doc
+  const saved = await getSaved()
+  const clashes: string[] = []
+  const kept = paths.reduce<Doc>((result, path) => {
+    const now = readPath(saved, path)
+    const baseline = baselines[path]
+    const sent = sentShared[path]
+    const isUntouched = sent === undefined || sameValue(baseline, sent)
+    if (isUntouched && !isPublishing) return writePath(result, path, now ?? null)
+    if (!sameValue(now, baseline) && (sent === undefined || !sameValue(now, sent))) clashes.push(path)
+    return result
   }, data)
   return { data: kept, clashes }
 }
@@ -501,15 +584,35 @@ export const savePairedLanguage = (mode: PairMode): CollectionAfterChangeHook & 
   const answer = await (savePairedText(mode) as (input: typeof args) => Promise<unknown>)(args) as Doc
   const { req } = args
   const paths = Object.keys((req.context.pairOriginals ?? {}) as Doc)
-  if (!paths.length || req.locale === 'all' || req.context.isPairWrite) return answer
+  const sharedPaths = Object.keys((req.context.pairSharedBaselines ?? {}) as Doc)
+  if ((!paths.length && !sharedPaths.length) || req.locale === 'all' || req.context.isPairWrite) return answer
   const language = asLanguage(req.locale)
   const subject: Subject = { collection: 'collection' in args ? args.collection : null, global: 'global' in args ? args.global : null }
-  const saved = await readLanguage(req, subject, args.doc.id, language, true)
-  return paths.reduce<Doc>((result, path) => {
+  let saved: Doc
+  try {
+    saved = await readLanguage(req, subject, args.doc.id, language, true)
+  } catch (error) {
+    const targetKey = subject.collection
+      ? writeTargetKey({ collection: subject.collection.slug as CollectionSlug, id: args.doc.id as number })
+      : writeTargetKey({ global: subject.global?.slug as GlobalSlug })
+    if (isDatabaseOrUnknownError(error)) {
+      await evictSqliteClient(req.payload, 'paired_refresh_failure', targetKey).catch(() => undefined)
+    }
+    releaseWriteLock(req)
+    throw error
+  }
+  const withOriginals = paths.reduce<Doc>((result, path) => {
     const parts = path.split('.')
     const text = readPath(saved, `${path}.${language}`) ?? null
     return writePath(writePath(result, path, text), [...parts.slice(0, -1), originalName(parts.at(-1) ?? '')].join('.'), text)
   }, answer)
+  // Refresh only the virtual _sbase_* baselines so consecutive saves stay in sync without
+  // overwriting any higher-depth populated fields on args.doc with depth: 0 IDs.
+  return sharedPaths.reduce<Doc>((result, path) => {
+    const parts = path.split('.')
+    const baseline = plainValue(readPath(saved, path))
+    return writePath(result, [...parts.slice(0, -1), sharedBaselineName(parts.at(-1) ?? '')].join('.'), baseline)
+  }, withOriginals)
 }
 
 // Payload replaces the file of a record before the collection's own checks run, so a save that is refused there leaves

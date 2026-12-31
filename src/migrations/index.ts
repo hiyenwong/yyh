@@ -10,8 +10,13 @@ import * as migration_20261222_105424_artwork_languages from './20261222_105424_
 import * as migration_20261222_150846_editorial_languages from './20261222_150846_editorial_languages';
 import * as migration_20261224_084632_hiy40_feedback_fields from './20261224_084632_hiy40_feedback_fields';
 import * as migration_20261226_162208_media_rights_optional from './20261226_162208_media_rights_optional';
-import * as exhibitionPreface from './20261230_002700_exhibition_preface'
 import * as migration_20261229_164029_editor_content_assignments from './20261229_164029_editor_content_assignments';
+import * as migration_20261230_002700_exhibition_preface from './20261230_002700_exhibition_preface';
+import * as migration_20261230_075415_hiy81_autosave_sandbox from './20261230_075415_hiy81_autosave_sandbox';
+import * as migration_20261230_124842_home_studio_wechat from './20261230_124842_home_studio_wechat';
+import * as migration_20261230_130803_hiy9_mfa_email from './20261230_130803_hiy9_mfa_email';
+import * as migration_20261231_040457_article_body_merge from './20261231_040457_article_body_merge';
+import * as migration_20261231_043841_hiy118_artwork_relations from './20261231_043841_hiy118_artwork_relations';
 
 export const migrations = [
   {
@@ -77,7 +82,36 @@ export const migrations = [
   {
     up: migration_20261229_164029_editor_content_assignments.up,
     down: migration_20261229_164029_editor_content_assignments.down,
-    name: '20261229_164029_editor_content_assignments'
+    name: '20261229_164029_editor_content_assignments',
   },
-  { name: '20261230_002700_exhibition_preface', up: exhibitionPreface.up, down: exhibitionPreface.down },
+  {
+    up: migration_20261230_002700_exhibition_preface.up,
+    down: migration_20261230_002700_exhibition_preface.down,
+    name: '20261230_002700_exhibition_preface',
+  },
+  {
+    up: migration_20261230_075415_hiy81_autosave_sandbox.up,
+    down: migration_20261230_075415_hiy81_autosave_sandbox.down,
+    name: '20261230_075415_hiy81_autosave_sandbox',
+  },
+  {
+    up: migration_20261230_124842_home_studio_wechat.up,
+    down: migration_20261230_124842_home_studio_wechat.down,
+    name: '20261230_124842_home_studio_wechat',
+  },
+  {
+    up: migration_20261230_130803_hiy9_mfa_email.up,
+    down: migration_20261230_130803_hiy9_mfa_email.down,
+    name: '20261230_130803_hiy9_mfa_email',
+  },
+  {
+    up: migration_20261231_040457_article_body_merge.up,
+    down: migration_20261231_040457_article_body_merge.down,
+    name: '20261231_040457_article_body_merge',
+  },
+  {
+    up: migration_20261231_043841_hiy118_artwork_relations.up,
+    down: migration_20261231_043841_hiy118_artwork_relations.down,
+    name: '20261231_043841_hiy118_artwork_relations',
+  },
 ];

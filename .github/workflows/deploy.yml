@@ -45,6 +45,13 @@ jobs:
       - name: Unit and integration tests
         run: env -u PUBLIC_LOCALES pnpm test:coverage
 
+      - name: Bilingual unit and integration tests
+        run: |
+          pnpm test:unit:bilingual
+          # Vitest CLI --exclude replaces defaultExclude, so keep node_modules/.git explicitly.
+          # deploy-artifact-portability.test.ts strips PUBLIC_LOCALES and runs next build (covered above).
+          pnpm test:int:bilingual --exclude '**/node_modules/**' --exclude '**/.git/**' --exclude 'tests/integration/deploy-artifact-portability.test.ts'
+
       - name: Build
         env:
           APP_ENV: production

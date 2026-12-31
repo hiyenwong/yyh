@@ -1,14 +1,11 @@
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 test('creates a text draft in the admin form and finds it in the collection list', async ({ cms, page }) => {
   // The list shows the Chinese titles, the language the editors work in.
   await cms.create('articles', { title: 'Other admin draft' }, '?draft=true&locale=zh')
-  await page.goto('/admin/login')
-  await page.getByLabel('Email').fill('editor@example.test')
-  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_EDITOR_PASSWORD ?? '')
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
-  await expect(page).toHaveURL(/\/admin\/?$/)
+  await signInPageWithMfaSession(page, 'editor')
   await page.goto('/admin/collections/articles')
   await page.getByRole('link', { name: 'Create new Article' }).click()
   // The page opens in Chinese, the language the form holds.
@@ -34,11 +31,7 @@ test('creates a text draft in the admin form and finds it in the collection list
 
 test('keeps a title changed in the admin form when it is published straight away', async ({ cms, page }) => {
   const id = await cms.publish('articles', { title: 'Before the edit' }, '修改前')
-  await page.goto('/admin/login')
-  await page.getByLabel('Email').fill('editor@example.test')
-  await page.getByLabel('Password').fill(process.env.E2E_EDITOR_PASSWORD ?? '')
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
-  await expect(page).toHaveURL(/\/admin\/?$/)
+  await signInPageWithMfaSession(page, 'editor')
   await page.goto(`/admin/collections/articles/${id}?locale=zh`)
   await page.locator('#field-title').fill('修改后')
   await page.getByRole('button', { name: 'Publish…' }).click()

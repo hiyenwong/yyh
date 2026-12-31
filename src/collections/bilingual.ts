@@ -10,6 +10,7 @@ import {
 } from '../fields/languages'
 import { withPairColumns, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage, setPairedSlug } from '../fields/language-pair'
 import { editorialFields, setSlug, slugField } from '../fields/publishing'
+import { retiredAdmin } from '../fields/retired'
 import { adminLabel } from '../i18n/admin'
 import { asLanguage } from '../lib/content/languages'
 import { previewLink, type PreviewCollection } from '../lib/content/preview'
@@ -26,21 +27,28 @@ type Config = Pick<CollectionConfig, 'labels' | 'fields'> & {
   // Shows Chinese and English next to each other, saved together as two drafts.
   isPaired?: boolean
   contentFields?: Field[]
+  // editorialFields (title/slug/summary/body) the form no longer shows, kept in the database.
+  retire?: string[]
   hooks?: Pick<NonNullable<CollectionConfig['hooks']>, 'beforeValidate' | 'beforeChange' | 'beforeDelete'>
 }
 
 // Content whose Chinese and English are published separately. "required" lists what a language
 // needs before it can be published, besides its title.
-export function bilingualCollection({ slug, labels, fields, defaultColumns, hooks, isPaired = false, contentFields = editorialFields }: Config, required: Requirement[] = []): CollectionConfig {
+export function bilingualCollection({ slug, labels, fields, defaultColumns, hooks, isPaired = false, contentFields = editorialFields, retire }: Config, required: Requirement[] = []): CollectionConfig {
   // The form starts with the language it is opened in, as a record created through the API does.
   const original = { ...baseLocaleField, defaultValue: ({ locale }: { locale?: string }) => asLanguage(locale) } as Field
-  const content = [...contentFields.filter((field) => field !== slugField), isPaired ? original : baseLocaleField, statusField, { ...publishedOnceField, access: { ...publishedOnceField.access, read: ({ req }) => canManage(req.user, slug) } } as Field, ...fields]
+  const retired = new Set(retire ?? [])
+  const editorial = contentFields.map((field): Field => 'name' in field && retired.has(field.name)
+    ? { ...field, admin: { ...field.admin, ...retiredAdmin } } as Field : field)
+  const content = [...editorial.filter((field) => field !== slugField), isPaired ? original : baseLocaleField, statusField, { ...publishedOnceField, access: { ...publishedOnceField.access, read: ({ req }) => canManage(req.user, slug) } } as Field, ...fields]
   const requirements = [{ path: 'title', label: adminLabel('title', '标题') }, ...required]
   return {
     slug, labels,
     admin: {
       useAsTitle: 'title', ...(isPaired && { listSearchableFields: ['title', 'title.en'] }), preview: previewLink(slug), defaultColumns: isPaired && defaultColumns ? withPairColumns(defaultColumns) : defaultColumns,
       components: { beforeList: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/ListLanguage#ListLanguage'], edit: {
+        // The default button wipes rich-text edits made while the save flies (HIY-81); this one merges like autosave.
+        SaveDraftButton: '/components/admin/SaveDraftKeepingChanges#SaveDraftKeepingChanges',
         beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguageStatus#LanguageStatus', ...(isPaired ? ['/components/admin/LanguagePair#LanguagePair'] : [])],
         ...(isPaired ? { UnpublishButton: '/components/admin/NoUnpublish#NoUnpublish' } : {}),
         PreviewButton: isPaired ? '/components/admin/PreviewLanguages#PreviewLanguages' : undefined,

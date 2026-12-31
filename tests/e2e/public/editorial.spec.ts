@@ -18,11 +18,13 @@ test('uses the exhibition facet and opens gallery images by keyboard', async ({ 
 
 test('searches across archive sections and displays the Chinese biography', async ({ page }) => {
   await page.goto('/en/search')
-  await page.getByRole('searchbox', { name: 'Search the archive' }).fill('catalogue')
+  await page.getByRole('searchbox', { name: 'Search:' }).fill('catalogue')
   await page.getByRole('search').getByRole('button', { name: 'Search' }).click()
-  await expect(page.getByRole('heading', { name: 'Publications' })).toBeVisible()
+  await expect(page.getByText('Total Result: 1', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-search-category="publication"]')).toContainText('publication:')
   await page.getByRole('link', { name: /exhibition catalogue/ }).click()
-  await expect(page.getByRole('heading', { name: 'Yu Youhan exhibition catalogue' })).toBeVisible()
+  await expect(page).toHaveURL(/\/en\/publications\/exhibition-catalogue$/)
+  await expect(page.getByRole('heading', { name: 'Yu Youhan exhibition catalogue', level: 1 })).toBeVisible()
   if (bilingual) {
     await page.goto('/zh/about')
     await expect(page.getByRole('heading', { name: '余友涵' })).toBeVisible()
@@ -37,7 +39,25 @@ test('returns public search results and date-filtered timeline data', async ({ r
     docs: [{ type: 'publication', href: '/en/publications/exhibition-catalogue' }],
     totalDocs: 1,
   })
+  const filteredComma = await request.get('/api/search?locale=en&q=early&in=exhibition,news')
+  expect(filteredComma.status()).toBe(200)
+  expect(await filteredComma.json()).toMatchObject({
+    totalDocs: 2,
+    docs: [
+      { type: 'exhibition', href: '/en/exhibitions/early-experience-and-last-style' },
+      { type: 'article', href: '/en/articles/early-experience-exhibition-note' },
+    ],
+  })
+  const filteredRepeated = await request.get('/api/search?locale=en&q=early&in=exhibition&in=news')
+  expect(filteredRepeated.status()).toBe(200)
+  expect(await filteredRepeated.json()).toMatchObject({ totalDocs: 2 })
+  const shanghaiRes = await request.get('/api/search?locale=en&q=Shanghai')
+  expect(shanghaiRes.status()).toBe(200)
+  const shanghaiJson = await shanghaiRes.json()
+  expect(shanghaiJson.docs.some((doc: { type: string }) => doc.type === 'biography')).toBe(false)
   expect((await request.get('/api/search?q=a')).status()).toBe(400)
+  expect((await request.get('/api/search?locale=en&q=catalogue&in=invalid')).status()).toBe(400)
+  expect((await request.get('/api/search?locale=en&q=catalogue&in=work,biography')).status()).toBe(400)
   const timeline = await request.get(`/api/timeline?locale=${bilingual ? 'zh' : 'en'}&from=1990&to=1999`)
   expect(timeline.status()).toBe(200)
   expect(await timeline.json()).toMatchObject([{ year: 1993, entries: [{ type: 'biography' }] }])

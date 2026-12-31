@@ -1,6 +1,7 @@
 import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
 import type { Payload, PayloadRequest } from 'payload'
 import { publishedLanguages } from '../../src/lib/content/languages'
+import { plainTextOfRichText } from '../../src/lib/content/body-merge'
 import content from '../content/modao-editorial.json'
 import { plainTextBody } from './import-local-design'
 
@@ -53,10 +54,12 @@ async function writeEditorial(cms: Payload, req: PayloadRequest) {
   if (article && await isPublicInBoth(cms, req, 'articles', article.id)) {
     for (const locale of locales) {
       const doc = await cms.findByID({ req, collection: 'articles', id: article.id, locale, ...noFallback })
-      if (doc.body) continue
+      // A16 后示例文章已有正文（导入时以摘要成文）：按纯文字判断是否已是这版编辑内容，保持重导入幂等。
+      const target = plainTextBody(content.article[locale])
+      if (doc.body && plainTextOfRichText(doc.body) === plainTextOfRichText(target)) continue
       await cms.update({
         req, collection: 'articles', id: article.id, locale, draft: true,
-        data: { body: plainTextBody(content.article[locale]) },
+        data: { body: target },
       })
       articleLocales++
     }
