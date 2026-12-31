@@ -34,7 +34,7 @@ it('keeps published works public in both languages, drafts private, and can be u
   await run(`INSERT INTO _artworks_v_locales (version_title, _locale, _parent_id) VALUES
     ('Public', 'en', 1), ('公开', 'zh', 1), ('Next', 'en', 2), ('下一版', 'zh', 2)`)
   await run(`INSERT INTO _artworks_v_rels ("order", parent_id, path, media_id) VALUES (1, 2, 'version.images', 1)`)
-  const before = await rows('SELECT * FROM artworks_rels ORDER BY id')
+  const before = await rows('SELECT id, "order", parent_id, path, taxonomy_terms_id, media_id FROM artworks_rels ORDER BY id')
 
   const warn = vi.spyOn(cms.logger, 'warn')
   await cms.db.migrate()
@@ -44,7 +44,7 @@ it('keeps published works public in both languages, drafts private, and can be u
   const published = (entries: typeof en.entries) => entries.find(({ slug }) => slug === 'public')
   expect(published(en.entries)).toMatchObject({ title: 'Public', summary: 'English summary', genre: ['figure'] })
   expect(published(zh.entries)).toMatchObject({ title: '公开', summary: undefined, genre: ['figure'] })
-  expect(await rows('SELECT * FROM artworks_rels ORDER BY id')).toEqual(before)
+  expect(await rows('SELECT id, "order", parent_id, path, taxonomy_terms_id, media_id FROM artworks_rels ORDER BY id')).toEqual(before)
   expect(await cms.findByID({ collection: 'artworks', id: 1, locale: 'zh', draft: true, depth: 0 }))
     .toMatchObject({ title: '下一版', year: 1999, images: [1], _status: 'draft', baseLocale: 'zh', publishedOnce: 'en,zh' })
   expect(await rows('SELECT published_once FROM artworks WHERE id = 2')).toEqual([{ published_once: null }])

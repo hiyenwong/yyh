@@ -363,4 +363,58 @@ form:has([data-language-switching]) .rs__input {
     align-items: flex-end;
     scroll-margin-inline: 16px;
   }
+
+  .yyh-artwork-relations .rs__value-container--is-multi {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+
+  .yyh-artwork-relations .rs__multi-value {
+    flex: 1 1 100%;
+    width: 100%;
+    margin-inline-end: 0;
+    min-height: 44px;
+    align-items: stretch;
+  }
+
+  .yyh-artwork-relations .multi-value-remove {
+    min-width: 44px;
+    min-height: 44px;
+    flex: none;
+  }
+
+  .yyh-artwork-relations .rs__option {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* HIY-118: keep long exhibition and publication titles readable without horizontal overflow. */
+.yyh-artwork-relations .rs__multi-value {
+  max-width: 100%;
+}
+
+.yyh-artwork-relations .multi-value-label {
+  max-width: none;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.yyh-artwork-relations .multi-value-label__text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.yyh-artwork-relations .rs__menu {
+  max-width: 100%;
+}
+
+.yyh-artwork-relations .rs__option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.yyh-artwork-relations .rs--is-disabled .multi-value-remove {
+  display: none;
 }

@@ -1,13 +1,16 @@
 import { cache } from 'react'
 import type { Locale } from '../../i18n/locale'
 import { isBlank, languages as locales } from './languages'
-import type { Artwork, Media, Quote, TaxonomyTerm, User } from '../../payload-types'
+import type { Artwork, Exhibition, Media, Publication, Quote, TaxonomyTerm, User } from '../../payload-types'
 import { getPayloadClient } from '../payload/server'
 import { formatDimensions } from './dimensions'
 import { homeWorkFields } from './home'
 import { articleByline, formatExhibitionDates } from './dates'
 import { excerptFromRichText } from './body-merge'
-import { entryCollections, entryRoutes, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from './types'
+import {
+  entryCollections, entryRoutes, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote,
+  type RelatedExhibition, type RelatedPublication,
+} from './types'
 import { siteBasePath, siteOrigin } from './metadata'
 import { prototypeArchive } from './prototype'
 
@@ -59,6 +62,91 @@ function compact(values: (string | null | undefined)[]): string[] {
   return values.filter((value): value is string => Boolean(value))
 }
 
+function nonEmpty(value?: string | null): string | undefined {
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : undefined
+}
+
+function isoDate(value?: string | null): string | undefined {
+  const slice = value?.trim().slice(0, 10)
+  return slice && /^\d{4}-\d{2}-\d{2}$/.test(slice) ? slice : undefined
+}
+
+function yearOf(value?: string | null): string | undefined {
+  const match = value?.trim().match(/^(\d{4})/)
+  return match ? match[1] : undefined
+}
+
+function relationIds(values: Selected): number[] {
+  return (values ?? []).map((value) => typeof value === 'number' ? value : value.id)
+}
+
+function addReverseLink(map: Map<number, Set<number>>, key: number, id: number): void {
+  let set = map.get(key)
+  if (!set) {
+    set = new Set<number>()
+    map.set(key, set)
+  }
+  set.add(id)
+}
+
+function compareRelatedByYearDesc(
+  left: { year?: string; title: string; slug: string },
+  right: { year?: string; title: string; slug: string },
+  locale: Locale,
+): number {
+  const leftHasYear = Boolean(left.year)
+  const rightHasYear = Boolean(right.year)
+  if (leftHasYear !== rightHasYear) return leftHasYear ? -1 : 1
+  if (left.year && right.year && left.year !== right.year) return Number(right.year) - Number(left.year)
+  return left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug)
+}
+
+function toRelatedExhibition(item: Exhibition): RelatedExhibition {
+  const venue = nonEmpty(item.venue)
+  const city = nonEmpty(item.city)
+  const country = nonEmpty(item.country)
+  const startDate = isoDate(item.startDate)
+  const year = yearOf(item.startDate)
+  return {
+    slug: item.slug,
+    title: item.title.trim(),
+    ...(venue && { venue }),
+    ...(city && { city }),
+    ...(country && { country }),
+    ...(startDate && { startDate }),
+    ...(year && { year }),
+  }
+}
+
+function toRelatedPublication(item: Publication): RelatedPublication {
+  const publisher = nonEmpty(item.publisher)
+  const place = nonEmpty(item.publicationPlace)
+  const publishedAt = isoDate(item.publishedAt)
+  const year = yearOf(item.publishedAt)
+  return {
+    slug: item.slug,
+    title: item.title.trim(),
+    ...(publisher && { publisher }),
+    ...(place && { place }),
+    ...(publishedAt && { publishedAt }),
+    ...(year && { year }),
+  }
+}
+
+function unionWorkSlugs(direct: Selected, reverse: Set<number> | undefined, worksById: Map<number, Artwork>): string[] {
+  const seen = new Set<number>()
+  const slugs: string[] = []
+  for (const id of [...relationIds(direct), ...(reverse ?? [])]) {
+    if (seen.has(id)) continue
+    const work = worksById.get(id)
+    if (!work) continue
+    seen.add(id)
+    slugs.push(work.slug)
+  }
+  return slugs
+}
+
 function selectedQuotes(quotes: Quote[], selected: (number | Quote)[] | null | undefined, locale: Locale): ArchiveQuote[] {
   const byId = new Map(quotes.map((quote) => [quote.id, quote]))
   return (selected ?? []).flatMap((value) => {
@@ -88,18 +176,65 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
     cms.findGlobal({ slug: 'homePage', ...options, ...(editor && { draft: true, user: editor }) }),
     cms.findGlobal({ slug: 'aboutPage', ...options }),
   ])
+  const publishedWorks = works.docs.filter((doc) => doc._status === 'published')
+  const publishedExhibitions = exhibitions.docs.filter((doc) => doc._status === 'published')
+  const publishedPublications = publications.docs.filter((doc) => doc._status === 'published')
+
+  const worksById = new Map(publishedWorks.map((doc) => [doc.id, doc]))
+  const exhibitionsById = new Map(publishedExhibitions.map((doc) => [doc.id, doc]))
+  const publicationsById = new Map(publishedPublications.map((doc) => [doc.id, doc]))
+
+  const exhibitionsForWork = new Map<number, Set<number>>()
+  for (const item of publishedExhibitions) {
+    for (const workId of relationIds(item.artworks)) {
+      if (worksById.has(workId)) addReverseLink(exhibitionsForWork, workId, item.id)
+    }
+  }
+  const publicationsForWork = new Map<number, Set<number>>()
+  for (const item of publishedPublications) {
+    for (const workId of relationIds(item.relatedArtworks)) {
+      if (worksById.has(workId)) addReverseLink(publicationsForWork, workId, item.id)
+    }
+  }
+  const worksForExhibition = new Map<number, Set<number>>()
+  const worksForPublication = new Map<number, Set<number>>()
+  for (const work of publishedWorks) {
+    for (const exhibitionId of relationIds(work.relatedExhibitions)) {
+      if (exhibitionsById.has(exhibitionId)) addReverseLink(worksForExhibition, exhibitionId, work.id)
+    }
+    for (const publicationId of relationIds(work.relatedPublications)) {
+      if (publicationsById.has(publicationId)) addReverseLink(worksForPublication, publicationId, work.id)
+    }
+  }
+
   const entries: ArchiveEntry[] = [
-    ...works.docs.map((work): ArchiveEntry => {
+    ...publishedWorks.map((work): ArchiveEntry => {
       const dimensions = formatDimensions(work)
+      const relatedExhibitionIds = new Set([...relationIds(work.relatedExhibitions), ...(exhibitionsForWork.get(work.id) ?? [])])
+      const relatedExhibitions = [...relatedExhibitionIds]
+        .flatMap((id) => {
+          const item = exhibitionsById.get(id)
+          return item ? [toRelatedExhibition(item)] : []
+        })
+        .sort((left, right) => compareRelatedByYearDesc(left, right, locale))
+      const relatedPublicationIds = new Set([...relationIds(work.relatedPublications), ...(publicationsForWork.get(work.id) ?? [])])
+      const relatedPublications = [...relatedPublicationIds]
+        .flatMap((id) => {
+          const item = publicationsById.get(id)
+          return item ? [toRelatedPublication(item)] : []
+        })
+        .sort((left, right) => compareRelatedByYearDesc(left, right, locale))
       return {
         type: 'artwork', slug: work.slug, title: work.title, date: work.dateValue ?? '',
         summary: work.summary ?? undefined, body: work.body, images: images(...(work.images ?? [])),
         genre: termSlugs(work.genre), medium: termSlugs(work.medium), support: termSlugs(work.support),
         size: work.sizeBucket ?? 'unknown', area: (work.width ?? 0) * (work.height ?? 0),
         details: compact([...termNames(work.medium), ...termNames(work.support)]), dimensions,
+        relatedExhibitions,
+        relatedPublications,
       }
     }),
-    ...exhibitions.docs.map((item): ArchiveEntry => ({
+    ...publishedExhibitions.map((item): ArchiveEntry => ({
       type: 'exhibition', slug: item.slug, title: item.title, date: item.startDate?.slice(0, 10) ?? '',
       summary: item.searchText ?? item.summary ?? undefined, body: item.body, images: images(item.poster, ...(item.gallery ?? [])),
       details: compact([item.venue, item.city, item.country, item.curators, item.endDate?.slice(0, 10)]),
@@ -111,7 +246,7 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
         { label: locale === 'zh' ? '协办方' : 'Co-organizer', value: item.coOrganizer ?? '' },
       ].filter(({ value }) => value),
       location: compact([item.venue, compact([item.city, item.country]).join(locale === 'zh' ? '，' : ', ')]),
-      related: publishedSlugs(item.artworks),
+      related: unionWorkSlugs(item.artworks, worksForExhibition.get(item.id), worksById),
     })),
     ...articles.docs.map((item): ArchiveEntry => {
       const byline = articleByline(item.author, item.publishedAt, locale)
@@ -127,7 +262,7 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
         related: publishedSlugs(item.relatedArtworks),
       }
     }),
-    ...publications.docs.map((item): ArchiveEntry => ({
+    ...publishedPublications.map((item): ArchiveEntry => ({
       type: 'publication', slug: item.slug, title: item.title, date: item.publishedAt?.slice(0, 10) ?? '',
       summary: item.summary ?? undefined, body: item.body, images: images(item.cover, ...(item.gallery ?? []), item.backCover),
       author: item.authors ?? undefined, contents: item.contentsText ?? undefined,
@@ -140,7 +275,7 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
         { label: locale === 'zh' ? '出版日期' : 'Published', value: item.publishedAt?.slice(0, 10) ?? '' },
         { label: locale === 'zh' ? '书目信息' : 'Bibliography', value: item.bibliography ?? '' },
       ].filter(({ value }) => value),
-      related: publishedSlugs(item.relatedArtworks),
+      related: unionWorkSlugs(item.relatedArtworks, worksForPublication.get(item.id), worksById),
     })),
     ...biography.docs.map((item): ArchiveEntry => ({
       type: 'biography', slug: item.slug, title: item.title, date: item.dateValue ?? '',

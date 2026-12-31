@@ -86,6 +86,7 @@ export const Exhibitions = bilingualCollection({
         : prefaceText(body) }
     }],
     beforeDelete: [protectReferences([
+      { collection: 'artworks', fields: ['relatedExhibitions'] },
       { collection: 'articles', fields: ['relatedExhibitions'] },
       { global: 'homePage', fields: ['featuredExhibitions'] },
     ])],
@@ -135,6 +136,9 @@ export const Publications = bilingualCollection({
   hooks: {
     beforeValidate: [({ data }) => typeof data?.isbn === 'string'
       ? { ...data, isbn: data.isbn.replace(/[\s-]+/g, '').toUpperCase() || null } : data],
+    beforeDelete: [protectReferences([
+      { collection: 'artworks', fields: ['relatedPublications'] },
+    ])],
   },
   fields: [
     // Two books cannot share an ISBN, so a duplicate starts without one.
