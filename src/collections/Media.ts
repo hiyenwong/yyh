@@ -5,6 +5,7 @@ import { isAuthenticated } from '../access/isAuthenticated'
 import { imageMimes, validateUpload } from '../lib/media/validate-upload'
 import { checkPairedLanguage, languagePairs, refusePairedPublication, refusePairedSaveBeforeUpload, rememberPair, savePairedLanguage } from '../fields/language-pair'
 import { refuseMediaSaveBeforeUpload } from '../lib/media/refuse-save-before-upload'
+import { handleMissingMediaFile } from '../lib/media/missing-file-handler'
 
 export function mediaCollection(directory: string): CollectionConfig {
   return {
@@ -26,6 +27,7 @@ export function mediaCollection(directory: string): CollectionConfig {
         { name: 'detail', width: 1920, withoutEnlargement: true },
       ],
       adminThumbnail: 'thumbnail',
+      handlers: [handleMissingMediaFile],
     },
     admin: { defaultColumns: ['filename', 'alt', '_other_alt', 'credit', 'updatedAt'], components: { beforeList: ['/components/admin/ListLanguage#ListLanguage'], edit: { beforeDocumentControls: ['/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } } },
     hooks: {

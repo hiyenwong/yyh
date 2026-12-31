@@ -37,11 +37,17 @@ export function failField(req: PayloadRequest, path: string, message: string): n
 
 // A nested query sets the locale and depth on the request it receives, and related records
 // are loaded through a loader tied to that request. Sharing any of them with the save in
-// progress would store the submitted text in the wrong language or drop it.
+// progress would store the submitted text in the wrong language or drop it. Upload state
+// (file, payloadUploadSizes, query.uploadEdits) belongs strictly to the outer operation:
+// leaking it into a nested write would re-process image edits or clear the outer req.file.
 export function nestedRequest(req: PayloadRequest): PayloadRequest {
-  const nested = isolateObjectProperty(req, ['locale', 'fallbackLocale', 'payloadDataLoader', 'query'])
+  const nested = isolateObjectProperty(req, ['locale', 'fallbackLocale', 'payloadDataLoader', 'query', 'file', 'payloadUploadSizes'])
   Reflect.deleteProperty(nested, 'payloadDataLoader')
-  nested.query = { ...req.query }
+  Reflect.deleteProperty(nested, 'file')
+  Reflect.deleteProperty(nested, 'payloadUploadSizes')
+  const query = { ...req.query }
+  delete query.uploadEdits
+  nested.query = query
   return nested
 }
 
