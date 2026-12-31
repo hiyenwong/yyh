@@ -2,6 +2,18 @@ import { APIError, NotFound, type Endpoint, type GlobalBeforeChangeHook, type Gl
 import { adminMessage } from '../i18n/admin'
 import { assertCanManage } from '../access/collections'
 import { assertLockedHomeItems } from './home-locks'
+import {
+  adapterDatabasePath, evictSqliteClient, isDatabaseOrUnknownError, quoteIdent, verifyOnDisk,
+  withSerializedWrite, writeTargetKey, type DiskCheck,
+} from '../lib/payload/serialized-write'
+
+// HIY-78: the restored draft row, read back on an independent connection.
+function restoredDraftOnDisk(now: string): DiskCheck {
+  return async (db) => {
+    const row = await db.get<{ count: number | bigint }>(`SELECT COUNT(*) AS count FROM ${quoteIdent('_home_page_v')} WHERE version__status = 'draft' AND created_at = ?`, [now])
+    return Number(row?.count ?? 0) > 0 ? null : `no draft version row stamped ${now}`
+  }
+}
 
 // Taking the home page down would leave the site without a front page. Editors restore an
 // earlier version instead.
@@ -31,11 +43,26 @@ export const restoreHomeAsDraft: Endpoint = {
     if (!chosen) throw new NotFound(req.t)
     await assertLockedHomeItems(req, chosen.version as Record<string, unknown>, true)
     const now = new Date().toISOString()
-    const doc = await req.payload.db.createGlobalVersion({
-      autosave: false, createdAt: now, globalSlug: 'homePage', req, updatedAt: now,
-      versionData: { ...chosen.version, _status: 'draft', updatedAt: now },
-    })
-    return Response.json({ doc: { id: doc?.id }, message: adminMessage(req.i18n.language,
-      'Restored as a draft. Check the preview, then publish it.', '已恢复为草稿。请查看预览，确认后再发布。') })
+    const targetKey = writeTargetKey({ global: 'homePage' })
+    return withSerializedWrite(targetKey, async () => {
+      try {
+        const doc = await req.payload.db.createGlobalVersion({
+          autosave: false, createdAt: now, globalSlug: 'homePage', req, updatedAt: now,
+          versionData: { ...chosen.version, _status: 'draft', updatedAt: now },
+        })
+        await verifyOnDisk('restore home page version', [restoredDraftOnDisk(now)], {
+          dbPath: adapterDatabasePath(req.payload.db),
+          logger: req.payload.logger,
+          target: targetKey,
+        })
+        return Response.json({ doc: { id: doc?.id }, message: adminMessage(req.i18n.language,
+          'Restored as a draft. Check the preview, then publish it.', '已恢复为草稿。请查看预览，确认后再发布。') })
+      } catch (err) {
+        if (isDatabaseOrUnknownError(err)) {
+          await evictSqliteClient(req.payload, 'restore_home_failure', targetKey).catch(() => undefined)
+        }
+        throw err
+      }
+    }, req)
   },
 }

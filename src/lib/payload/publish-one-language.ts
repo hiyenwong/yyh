@@ -1,6 +1,11 @@
-import type { CollectionAfterChangeHook, CollectionBeforeOperationHook, CollectionSlug, GlobalAfterChangeHook, GlobalBeforeOperationHook, GlobalSlug, PayloadRequest, Where } from 'payload'
+import type { AfterErrorHook, CollectionAfterChangeHook, CollectionBeforeOperationHook, CollectionSlug, GlobalAfterChangeHook, GlobalBeforeOperationHook, GlobalSlug, PayloadRequest, Where } from 'payload'
 import { localizedPaths } from '../../fields/language-pair'
-import { asLanguage, otherLanguage, readPath, writePath } from '../content/languages'
+import { asLanguage, otherLanguage, readPath, sameValue, writePath } from '../content/languages'
+import {
+  adapterDatabasePath, evictSqliteClient, holdWriteLock, isDatabaseOrUnknownError, logHiy78Alert,
+  quoteIdent, releaseWriteLock, sqliteBaseName, sqliteTableName, verifyOnDisk, writeTargetKey,
+  type DiskCheck, type SqliteAdapterInternals,
+} from './serialized-write'
 
 type Doc = Record<string, unknown>
 // A collection record is told apart by its ID; a global has none.
@@ -46,24 +51,14 @@ function writeRecord(req: PayloadRequest, target: Target, id: number | null, dat
     : req.payload.db.updateGlobal({ slug: target.global, data, req, returning: false })
 }
 
-// The drizzle adapters keep these internals at runtime; anything else (or a future adapter without them)
-// leaves the sweep a no-op, as does a Payload version that no longer mis-marks the rows.
-type AdapterInternals = {
-  drizzle?: unknown
-  sessions?: Record<string, { db?: unknown } | undefined>
-  execute?: (args: { drizzle?: unknown; raw?: string }) => Promise<unknown>
-  tableNameMap?: Map<string, string>
-  versionsSuffix?: string
-}
-
 const snakeCase = (value: string): string => value.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase()
 
-function versionsTable(db: AdapterInternals, slug: string): string | undefined {
+function versionsTable(db: SqliteAdapterInternals, slug: string): string | undefined {
   const key = `_${snakeCase(slug)}${db.versionsSuffix ?? '_v'}`
   return db.tableNameMap ? db.tableNameMap.get(key) : key
 }
 
-async function sweepConnection(req: PayloadRequest, db: AdapterInternals): Promise<unknown> {
+async function sweepConnection(req: PayloadRequest, db: SqliteAdapterInternals): Promise<unknown> {
   const transactionID = (req as PayloadRequest & { transactionID?: Promise<string> }).transactionID
   const session = transactionID ? await transactionID : undefined
   return (session && db.sessions?.[session]?.db) || db.drizzle
@@ -77,7 +72,7 @@ async function sweepConnection(req: PayloadRequest, db: AdapterInternals): Promi
 // timestamp comparison. Idempotent: no row changes when Payload already leaves a single latest row, and a
 // no-op by construction on adapters without these internals or once an upgraded Payload fixes the sweep.
 async function sweepStaleLatest(req: PayloadRequest, target: Target, id: number | null): Promise<void> {
-  const db = req.payload.db as unknown as AdapterInternals
+  const db = req.payload.db as unknown as SqliteAdapterInternals
   if (typeof db.execute !== 'function' || !db.drizzle) return
   const table = versionsTable(db, targetOf(target).slug)
   if (!table) return
@@ -91,6 +86,10 @@ async function sweepStaleLatest(req: PayloadRequest, target: Target, id: number 
 export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
   beforeOperation: CollectionBeforeOperationHook & GlobalBeforeOperationHook
   afterChange: CollectionAfterChangeHook & GlobalAfterChangeHook
+  // Registered last in afterChange, after the pair-language save: ends the write lock.
+  releaseLock: CollectionAfterChangeHook & GlobalAfterChangeHook
+  // Collections only (globals have no afterError hook); a watchdog + releaseLockOnError backstop globals.
+  afterErrorHook: AfterErrorHook
 } {
   const isCollection = 'collection' in target
   return {
@@ -101,10 +100,22 @@ export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
       if (operation !== 'update' || !publishSpecificLocale || id === undefined) return args
       // A request that must pass the access check and has no user is refused by Payload afterwards: nothing is read for it.
       if (!req.user && overrideAccess !== true) return args
-      const record = await readRecord(req, target, id)
-      req.context.publicBefore = { id, language: publishSpecificLocale, record } satisfies Before
-      // The page's answer says whether the other language still has a text that is not public.
-      req.context.pairPublicBefore = record ?? undefined
+      // HIY-78: hold the per-record write lock from the public-row read through the corrections and
+      // the pair-language save, so two publishes of the same record cannot interleave their writes.
+      const lockTarget = isCollection ? { collection: target.collection, id: id as number } : { global: target.global }
+      const release = await holdWriteLock(req, lockTarget)
+      try {
+        const record = await readRecord(req, target, id)
+        req.context.publicBefore = { id, language: publishSpecificLocale, record } satisfies Before
+        // The page's answer says whether the other language still has a text that is not public.
+        req.context.pairPublicBefore = record ?? undefined
+      } catch (err) {
+        if (isDatabaseOrUnknownError(err)) {
+          await evictSqliteClient(req.payload, 'publish_one_language_before_operation', writeTargetKey(lockTarget)).catch(() => undefined)
+        }
+        release()
+        throw err
+      }
       return args
     },
     afterChange: async (args) => {
@@ -114,11 +125,25 @@ export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
       if (operation !== 'update' || !before || (isCollection && before.id !== Number(doc.id))) return doc
       // Gone before anything is written, so a save that follows on the same request starts clean.
       delete req.context.publicBefore
-      const kept = otherLanguage(asLanguage(before.language))
+      const publishedLocale = asLanguage(before.language)
+      const kept = otherLanguage(publishedLocale)
       const fields = ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
       const paths = fixedPaths ?? localizedPaths(fields)
       const id = isCollection ? before.id : null
-      const correct = async (): Promise<void> => {
+      const lockTarget = isCollection ? { collection: target.collection, id: id as number } : { global: target.global }
+      const targetKey = writeTargetKey(lockTarget)
+      // The latest draft snapshot before the corrections: publishing one language must not clobber it.
+      let preDraft: { id: number; values: Record<string, unknown> } | null
+      try {
+        preDraft = await latestDraftSnapshot(req, target, id, kept, paths)
+      } catch (err) {
+        if (isDatabaseOrUnknownError(err)) {
+          await evictSqliteClient(req.payload, 'publish_one_language_predraft', targetKey).catch(() => undefined)
+        }
+        releaseWriteLock(req)
+        throw err
+      }
+      const correct = async (): Promise<Record<string, unknown>> => {
         // The read is part of the attempt, so a failed read is retried and put back like a failed write.
         const now = await readRecord(req, target, id)
         // The database replaces the languages of a text it is given, so each text goes in with both of its languages.
@@ -127,16 +152,157 @@ export function publishOneLanguage(target: Target, fixedPaths?: string[]): {
         await writeRecord(req, target, id, data, kept)
         await fixLatestPublishedVersion(req, target, id, data, kept)
         await sweepStaleLatest(req, target, id)
+        return Object.fromEntries(paths.map((path) => [path, readPath(now, `${path}.${publishedLocale}`) ?? null]))
       }
-      try {
-        try { await correct() } catch { await correct() }
-      } catch (err) {
-        await putBack(req, target, before, kept)
-        throw err
+      // Correct, then read the decisive rows back on an independent connection (HIY-78).
+      // Before any retry, evict the potentially poisoned SQLite client so the retry runs on a brand-new connection.
+      let failure: unknown
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const expectedPublished = await correct()
+          await verifyPublishOnDisk(req, target, id, before, publishedLocale, kept, paths, expectedPublished, preDraft, targetKey)
+          failure = undefined
+          break
+        } catch (err) {
+          failure = err
+          if (attempt === 0) {
+            logHiy78Alert(
+              req.payload.logger,
+              'warn',
+              'HIY78_WRITE_RETRY',
+              { flow: 'publish-one-language', target: targetKey, attempt: attempt + 1, err },
+              `Retrying publish-one-language for ${targetKey} on a freshly evicted SQLite client.`,
+            )
+            await evictSqliteClient(req.payload, 'publish_one_language_retry', targetKey)
+          } else {
+            logHiy78Alert(
+              req.payload.logger,
+              'error',
+              'HIY78_WRITE_RETRY_EXHAUSTED',
+              { flow: 'publish-one-language', target: targetKey, attempts: 2, err },
+              `Publish-one-language for ${targetKey} failed after retry on fresh connection.`,
+            )
+          }
+        }
+      }
+      if (failure !== undefined) {
+        await evictSqliteClient(req.payload, 'publish_one_language_putback', targetKey).catch(() => undefined)
+        await putBack(req, target, before, kept, targetKey)
+        // Release the write lock immediately before throwing (essential for Globals, which have no afterError hook).
+        releaseWriteLock(req)
+        throw failure
       }
       return doc
     },
+    releaseLock: async (args) => {
+      releaseWriteLock(args.req)
+      return args.doc
+    },
+    afterErrorHook: async ({ error, req }) => {
+      const before = publicBeforeOf(req)
+      const targetKey = before && isCollection && before.id !== null
+        ? writeTargetKey({ collection: target.collection, id: before.id })
+        : targetOf(target).slug
+      if (isDatabaseOrUnknownError(error)) {
+        await evictSqliteClient(req.payload, 'publish_one_language_after_error', targetKey).catch(() => undefined)
+        if (before) {
+          delete req.context.publicBefore
+          const kept = otherLanguage(asLanguage(before.language))
+          await putBack(req, target, before, kept, targetKey)
+        }
+      }
+      releaseWriteLock(req)
+    },
   }
+}
+
+// The latest snapshot row (the draft carrier) for the kept language, before this flow's corrections.
+async function latestDraftSnapshot(req: PayloadRequest, target: Target, id: number | null, kept: string, paths: string[]): Promise<{ id: number; values: Record<string, unknown> } | null> {
+  const options = { limit: 1, locale: 'all' as const, req, sort: '-updatedAt' as const }
+  const { docs: [row] } = 'collection' in target
+    ? await req.payload.db.findVersions({
+        ...options, collection: target.collection,
+        where: { and: [{ parent: { equals: id } }, { latest: { equals: true } }, { snapshot: { equals: true } }] },
+      })
+    : await req.payload.db.findGlobalVersions({
+        ...options, global: target.global,
+        where: { and: [{ latest: { equals: true } }, { snapshot: { equals: true } }] },
+      })
+  if (!row) return null
+  const version = (row.version ?? {}) as Doc
+  return { id: Number(row.id), values: Object.fromEntries(paths.map((path) => [path, readPath(version, `${path}.${kept}`) ?? null])) }
+}
+
+// HIY-78: after the flow reports success, read the decisive rows back on a brand-new independent
+// read-only connection. A missing or changed value means a write was silently lost — report it
+// instead of answering success. This narrows the partial-failure window; it is not an atomic boundary.
+async function verifyPublishOnDisk(
+  req: PayloadRequest,
+  target: Target,
+  id: number | null,
+  before: Before,
+  publishedLocale: string,
+  kept: string,
+  paths: string[],
+  expectedPublished: Record<string, unknown>,
+  preDraft: { id: number; values: Record<string, unknown> } | null,
+  targetKey: string,
+): Promise<void> {
+  const adapter = req.payload.db as unknown as SqliteAdapterInternals
+  const slug = targetOf(target).slug
+  const base = sqliteTableName(adapter, sqliteBaseName(slug))
+  const locales = `${base}_locales`
+  const versions = sqliteTableName(adapter, `_${sqliteBaseName(slug)}_v`)
+  const versionsLocales = `${versions}_locales`
+  // Collection rows are keyed by id; a global has a single row.
+  const parentId = 'collection' in target ? String(Number(id)) : `(SELECT id FROM ${quoteIdent(base)} LIMIT 1)`
+  const versionParent = 'collection' in target ? `v.parent_id = ${parentId} AND ` : ''
+  const checks: DiskCheck[] = []
+  checks.push(async (db) => {
+    const row = await db.get<{ value: unknown }>(`SELECT _status AS value FROM ${quoteIdent(base)} WHERE id = ${parentId}`)
+    return row?.value === 'published' ? null : `public row _status is ${JSON.stringify(row?.value ?? null)}, expected "published"`
+  })
+  for (const path of paths) {
+    const column = sqliteBaseName(path.replaceAll('.', '_'))
+    checks.push(async (db) => {
+      const row = await db.get<{ value: unknown }>(`SELECT ${quoteIdent(column)} AS value FROM ${quoteIdent(locales)} WHERE _locale = ? AND _parent_id = ${parentId}`, [publishedLocale])
+      return sameValue(row?.value ?? null, expectedPublished[path] ?? null) ? null : `public ${path} (${publishedLocale}) on disk is ${JSON.stringify(row?.value ?? null)}`
+    })
+    checks.push(async (db) => {
+      const row = await db.get<{ value: unknown }>(`SELECT ${quoteIdent(column)} AS value FROM ${quoteIdent(locales)} WHERE _locale = ? AND _parent_id = ${parentId}`, [kept])
+      return sameValue(row?.value ?? null, keptPublicValue(before, path)) ? null : `public ${path} (${kept}) on disk is ${JSON.stringify(row?.value ?? null)}`
+    })
+    checks.push(async (db) => {
+      const row = await db.get<{ value: unknown }>(
+        `SELECT vl.${quoteIdent(`version_${column}`)} AS value FROM ${quoteIdent(versions)} v`
+        + ` JOIN ${quoteIdent(versionsLocales)} vl ON vl._parent_id = v.id AND vl._locale = ?`
+        + ` WHERE ${versionParent}v.version__status = 'published' AND (v.snapshot IS NULL OR v.snapshot = 0) ORDER BY v.id DESC LIMIT 1`,
+        [kept],
+      )
+      return sameValue(row?.value ?? null, keptPublicValue(before, path)) ? null : `latest published version ${path} (${kept}) on disk is ${JSON.stringify(row?.value ?? null)}`
+    })
+  }
+  if (preDraft) {
+    checks.push(async (db) => {
+      const failures: string[] = []
+      for (const path of paths) {
+        const column = sqliteBaseName(path.replaceAll('.', '_'))
+        const row = await db.get<{ value: unknown }>(`SELECT ${quoteIdent(`version_${column}`)} AS value FROM ${quoteIdent(versionsLocales)} WHERE _parent_id = ? AND _locale = ?`, [preDraft.id, kept])
+        if (!sameValue(row?.value ?? null, preDraft.values[path])) failures.push(`draft carrier ${path} (${kept}) changed on disk`)
+      }
+      return failures.length ? failures.join('; ') : null
+    })
+    checks.push(async (db) => {
+      const rows = await db.all<{ snapshot: number | null }>(`SELECT v.snapshot AS snapshot FROM ${quoteIdent(versions)} v WHERE ${versionParent}v.latest = 1`)
+      if (rows.length !== 1) return `expected exactly one latest version row, found ${rows.length}`
+      return Number(rows[0].snapshot) === 1 ? null : 'the latest version row is not a draft snapshot'
+    })
+  }
+  await verifyOnDisk(`publish one language of ${slug}${id === null ? '' : `/${id}`}`, checks, {
+    dbPath: adapterDatabasePath(req.payload.db),
+    logger: req.payload.logger,
+    target: targetKey,
+  })
 }
 
 // The published version this save created holds the same other-language texts, so restoring it later is safe.
@@ -156,12 +322,19 @@ async function fixLatestPublishedVersion(req: PayloadRequest, target: Target, pa
 
 // When the correction cannot be written, the whole public record goes back to what it was before this save
 // (every field and the status), so that publishing again starts from the right content. The error is still reported.
-async function putBack(req: PayloadRequest, target: Target, before: Before, kept: string): Promise<void> {
+async function putBack(req: PayloadRequest, target: Target, before: Before, kept: string, targetKey: string): Promise<void> {
   if (!before.record) return
   const data = Object.fromEntries(Object.entries(before.record).filter(([key]) => key !== 'id'))
   try {
     await writeRecord(req, target, before.id, data, kept)
   } catch (err) {
-    req.payload.logger.error({ err, msg: `Could not put the public ${targetOf(target).slug}${before.id === null ? '' : `/${before.id}`} back after a failed save.` })
+    logHiy78Alert(
+      req.payload.logger,
+      'error',
+      'HIY78_PUTBACK_FAILED',
+      { target: targetKey, err },
+      `Could not put the public ${targetOf(target).slug}${before.id === null ? '' : `/${before.id}`} back after a failed save.`,
+    )
+    await evictSqliteClient(req.payload, 'publish_one_language_putback_failed', targetKey).catch(() => undefined)
   }
 }

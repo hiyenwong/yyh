@@ -7,6 +7,7 @@ import { failField, findSavedLocales, readPublished } from '../fields/publishing
 import { adminLabel, adminMessage } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
 import { keptPublicValue, publicBeforeOf, publishOneLanguage } from '../lib/payload/publish-one-language'
+import { releaseLockOnError } from '../lib/payload/serialized-write'
 import { blockNativeRestore, discardCollectionDraft, restoreCollectionVersionAsDraft } from '../lib/payload/discard-draft'
 import { bulkUnpublish } from '../lib/payload/bulk-unpublish'
 
@@ -80,9 +81,15 @@ export const Quotes: CollectionConfig = {
   endpoints: [bulkUnpublish('quotes'), discardCollectionDraft('quotes'), restoreCollectionVersionAsDraft('quotes')],
   hooks: {
     beforeOperation: [guardManagedOperations('quotes'), readPublishedForReaders, limitVisitorQueries, blockNativeRestore, rememberPair, oneLanguage.beforeOperation],
-    beforeChange: [refusePairedPublication('shared-status'), checkPairedLanguage('shared-status'), requireQuoteText],
+    beforeChange: [
+      releaseLockOnError(refusePairedPublication('shared-status')),
+      releaseLockOnError(checkPairedLanguage('shared-status')),
+      releaseLockOnError(requireQuoteText),
+    ],
     // The public record is put right first, so a later failure cannot leave the other language's draft public.
-    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status')],
+    // The write lock ends after the pair-language save; a failed publish releases it in afterError.
+    afterChange: [oneLanguage.afterChange, savePairedLanguage('shared-status'), oneLanguage.releaseLock],
+    afterError: [oneLanguage.afterErrorHook],
     beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
   },
   fields: languagePairs([

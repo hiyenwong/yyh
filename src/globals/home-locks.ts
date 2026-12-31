@@ -1,4 +1,4 @@
-import { APIError, type GlobalBeforeChangeHook, type PayloadRequest } from 'payload'
+import { APIError, type GlobalBeforeValidateHook, type PayloadRequest } from 'payload'
 import { canManage } from '../access/collections'
 import { publishedLanguages } from '../lib/content/languages'
 import { selectedIds } from '../lib/content/home-selection'
@@ -29,4 +29,4 @@ export async function assertLockedHomeItems(req: PayloadRequest, data: Record<st
   return data
 }
 
-export const protectLockedHomeItems: GlobalBeforeChangeHook = ({ data, req }) => assertLockedHomeItems(req, data)
+export const protectLockedHomeItems: GlobalBeforeValidateHook = ({ data, req }) => assertLockedHomeItems(req, data ?? {})
