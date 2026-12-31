@@ -28,6 +28,87 @@ log() { printf '[bootstrap] %s\n' "$*"; }
 die() { printf '[bootstrap] ERROR: %s\n' "$*" >&2; exit 1; }
 trap 'printf "[bootstrap] Failed at line %d\n" "$LINENO" >&2' ERR
 
+readlink_f() {
+  # GNU -m resolves even missing shared-state parents; -f may return an empty
+  # value for those paths, which must never bypass the release boundary gate.
+  local out=""
+  out="$(readlink -m -- "$1" 2>/dev/null || true)"
+  if [[ -n "$out" ]]; then
+    printf '%s\n' "$out"
+    return 0
+  fi
+  out="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1" 2>/dev/null || true)"
+  [[ -n "$out" ]] || return 1
+  printf '%s\n' "$out"
+}
+
+is_forbidden_backup_path() {
+  local candidate="$1"
+  local root="${2%/}"
+  case "$candidate" in
+    "$root/repo"|"$root/repo"/*|"$root/releases"|"$root/releases"/*|"$root/current"|"$root/current"/*)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+read_env_var() {
+  # Safely read a key from a dotenv file without executing shell code or
+  # printing unrelated keys/secrets. Supports optional leading whitespace,
+  # optional "export ", optional single/double quotes, unquoted inline '#'
+  # comments, CRLF endings, and last-line-wins semantics.
+  local env_file="$1"
+  local target_key="$2"
+  local found=""
+  local line key val rest
+
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    if [[ -z "$line" || "$line" == \#* ]]; then
+      continue
+    fi
+    if [[ "$line" =~ ^export[[:space:]]+(.*)$ ]]; then
+      line="${BASH_REMATCH[1]}"
+    fi
+    if [[ "$line" != *=* ]]; then
+      continue
+    fi
+    key="${line%%=*}"
+    val="${line#*=}"
+    key="${key%"${key##*[![:space:]]}"}"
+    if [[ "$key" != "$target_key" ]]; then
+      continue
+    fi
+
+    val="${val#"${val%%[![:space:]]*}"}"
+    if [[ "$val" == \'* ]]; then
+      rest="${val#\'}"
+      if [[ "$rest" == *\'* ]]; then
+        val="${rest%%\'*}"
+      else
+        val="$rest"
+      fi
+    elif [[ "$val" == \"* ]]; then
+      rest="${val#\"}"
+      if [[ "$rest" == *\"* ]]; then
+        val="${rest%%\"*}"
+      else
+        val="$rest"
+      fi
+    else
+      val="${val%%#*}"
+      val="${val%"${val##*[![:space:]]}"}"
+    fi
+    found="$val"
+  done < "$env_file"
+
+  printf '%s\n' "$found"
+}
+
 usage() {
   cat <<'EOF'
 Usage: scripts/bootstrap.sh [options]
@@ -76,6 +157,8 @@ fi
 [[ -d "$TARGET" ]] || die "Target directory not found: $TARGET"
 [[ -f "$TARGET/scripts/deploy.sh" ]] || die "$TARGET does not look like the app root (no scripts/deploy.sh)"
 [[ -d "$TARGET/data" ]] || die "$TARGET has no data/ directory; refusing to convert an unknown layout"
+TARGET_REAL="$(readlink_f "$TARGET" 2>/dev/null || true)"
+[[ -n "$TARGET_REAL" ]] || die "Unable to resolve target directory: $TARGET"
 
 # rename-over (mv -T) needs GNU mv for an atomic symlink switch; production is
 # Linux, rehearsal hosts without GNU mv use the documented fallback below.
@@ -111,20 +194,42 @@ log "  $TARGET/data, $TARGET/.env  (untouched, shared)"
 
 # --- 0. Pre-flight: the shared .env must use absolute paths once the app runs
 # from /srv/yyh/current, otherwise ./data/yyh.db would resolve inside the
-# release symlink (acceptance criterion #1).
+# release symlink (acceptance criterion #1), and BACKUP_ROOT must stay outside
+# repo/, releases/, and current/.
+SHARED_ENV=""
+if [[ -n "${ENV_FILE:-}" ]]; then
+  [[ -f "$ENV_FILE" ]] || die "Shared env file not found: $ENV_FILE"
+  SHARED_ENV="$ENV_FILE"
+elif [[ -f "$TARGET/.env.production" ]]; then
+  SHARED_ENV="$TARGET/.env.production"
+elif [[ -f "$TARGET/.env" ]]; then
+  SHARED_ENV="$TARGET/.env"
+fi
+
 if [[ "$INSTALL_UNIT" == true && "$DRY_RUN" == false ]]; then
-  if [[ -n "${ENV_FILE:-}" ]]; then
-    SHARED_ENV="$ENV_FILE"
-  elif [[ -f "$TARGET/.env.production" ]]; then
-    SHARED_ENV="$TARGET/.env.production"
-  else
-    SHARED_ENV="$TARGET/.env"
-  fi
-  [[ -f "$SHARED_ENV" ]] || die "Shared env file not found: $SHARED_ENV"
+  [[ -n "$SHARED_ENV" && -f "$SHARED_ENV" ]] || die "Shared env file not found: $TARGET/.env"
   grep -qE '^DATABASE_URL=file:/' "$SHARED_ENV" \
     || die "$SHARED_ENV must set an absolute DATABASE_URL before the unit switch"
   grep -qE '^MEDIA_DIR=/' "$SHARED_ENV" \
     || die "$SHARED_ENV must set an absolute MEDIA_DIR before the unit switch"
+fi
+
+RAW_BACKUP_ROOT="${BACKUP_ROOT:-}"
+if [[ -z "$RAW_BACKUP_ROOT" && -n "$SHARED_ENV" && -f "$SHARED_ENV" ]]; then
+  RAW_BACKUP_ROOT="$(read_env_var "$SHARED_ENV" "BACKUP_ROOT")"
+fi
+
+if [[ -n "$RAW_BACKUP_ROOT" ]]; then
+  [[ "$RAW_BACKUP_ROOT" == /* ]] \
+    || die "BACKUP_ROOT is relative ($RAW_BACKUP_ROOT); use an absolute path such as $TARGET_REAL/data/backups"
+  BACKUP_RESOLVED="$(readlink_f "$RAW_BACKUP_ROOT" 2>/dev/null || true)"
+  [[ -n "$BACKUP_RESOLVED" ]] \
+    || die "BACKUP_ROOT could not be resolved ($RAW_BACKUP_ROOT); use an absolute path such as $TARGET_REAL/data/backups"
+  if is_forbidden_backup_path "$RAW_BACKUP_ROOT" "$TARGET_REAL" \
+    || is_forbidden_backup_path "$BACKUP_RESOLVED" "$TARGET_REAL" \
+    || { [[ "${TARGET%/}" != "$TARGET_REAL" ]] && { is_forbidden_backup_path "$RAW_BACKUP_ROOT" "$TARGET" || is_forbidden_backup_path "$BACKUP_RESOLVED" "$TARGET"; }; }; then
+    die "BACKUP_ROOT resolves inside repo/releases/current ($RAW_BACKUP_ROOT -> $BACKUP_RESOLVED); it must point at shared storage such as $TARGET_REAL/data/backups"
+  fi
 fi
 
 # --- 1. Snapshot marker: keep what rollback.sh needs to restore.

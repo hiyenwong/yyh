@@ -21,10 +21,15 @@ trap 'printf "[deploy] Failed at line %d\n" "$LINENO" >&2' ERR
 readlink_f() {
   # GNU -m resolves even missing shared-state parents; -f may return an empty
   # value for those paths, which must never bypass the release boundary gate.
-  if readlink -m "$1" 2>/dev/null; then
-    return
+  local out=""
+  out="$(readlink -m -- "$1" 2>/dev/null || true)"
+  if [[ -n "$out" ]]; then
+    printf '%s\n' "$out"
+    return 0
   fi
-  python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"
+  out="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1" 2>/dev/null || true)"
+  [[ -n "$out" ]] || return 1
+  printf '%s\n' "$out"
 }
 
 PULL=false
@@ -161,6 +166,7 @@ if [[ -n "$DEPLOY_REF" ]]; then
 fi
 
 command -v rsync >/dev/null 2>&1 || die "rsync is required to stage releases (install with: yum install -y rsync)"
+RAW_APP_ROOT="${APP_ROOT%/}"
 ROOT_DIR="$(readlink_f "$ROOT_DIR")"
 APP_ROOT="$(readlink_f "$APP_ROOT")"
 cd "$ROOT_DIR"
@@ -251,7 +257,7 @@ PREVIEW_SECRET="${PREVIEW_SECRET:-}"
 [[ -n "${MEDIA_DIR:-}" ]] || die "MEDIA_DIR is required"
 
 resolve_shared_path() {
-  # $1 = raw path (DATABASE_URL without the file: scheme, or MEDIA_DIR),
+  # $1 = raw path (DATABASE_URL without the file: scheme, MEDIA_DIR, or BACKUP_ROOT),
   # $2 = name used in error messages.
   local p="$1"
   if [[ "$p" == /* ]]; then
@@ -259,11 +265,17 @@ resolve_shared_path() {
     return
   fi
   if [[ -L "$APP_ROOT/current" || "$APP_ROOT" != "$ROOT_DIR" ]]; then
+    local example="$APP_ROOT/data/${2##*.}"
+    case "$2" in
+      DATABASE_URL) example="$APP_ROOT/data/yyh.db" ;;
+      MEDIA_DIR) example="$APP_ROOT/data/media" ;;
+      BACKUP_ROOT) example="$APP_ROOT/data/backups" ;;
+    esac
     # Release layout: the service resolves a relative path against its
-    # WorkingDirectory, $APP_ROOT/current — i.e. inside the release symlink.
-    # The DB or media would vanish from the app's view on the next switch and
-    # be pruned with the old release, so refuse to continue.
-    die "$2 is relative ($1); with the $APP_ROOT/current symlink the service resolves it inside a release. Use an absolute path such as $APP_ROOT/data/${2##*.}"
+    # WorkingDirectory, $APP_ROOT/current — i.e. inside the release symlink,
+    # and deploy.sh runs from $APP_ROOT/repo. Shared state would land inside
+    # a release or repo directory, so refuse to continue.
+    die "$2 is relative ($1); with the $APP_ROOT/current symlink it resolves inside a release or repo directory. Use an absolute path such as $example"
   fi
   printf '%s\n' "$APP_ROOT/$p"
 }
@@ -289,6 +301,31 @@ case "$(readlink_f "$MEDIA_PATH")" in
   "$APP_ROOT"/releases/*|"$APP_ROOT"/current/*) \
     die "MEDIA_DIR resolves inside a release directory ($MEDIA_PATH); it must point at shared storage such as $APP_ROOT/data/media" ;;
 esac
+
+BACKUP_PATH="$(resolve_shared_path "$BACKUP_ROOT" "BACKUP_ROOT")"
+BACKUP_RESOLVED="$(readlink_f "$BACKUP_PATH" 2>/dev/null || true)"
+[[ -n "$BACKUP_RESOLVED" ]] \
+  || die "BACKUP_ROOT could not be resolved ($BACKUP_PATH); it must point at shared storage such as $APP_ROOT/data/backups"
+
+is_forbidden_backup_path() {
+  local candidate="$1"
+  local root="${2%/}"
+  case "$candidate" in
+    "$root/repo"|"$root/repo"/*|"$root/releases"|"$root/releases"/*|"$root/current"|"$root/current"/*)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+if is_forbidden_backup_path "$BACKUP_PATH" "$APP_ROOT" \
+  || is_forbidden_backup_path "$BACKUP_RESOLVED" "$APP_ROOT" \
+  || { [[ -n "$RAW_APP_ROOT" && "$RAW_APP_ROOT" != "$APP_ROOT" ]] && { is_forbidden_backup_path "$BACKUP_PATH" "$RAW_APP_ROOT" || is_forbidden_backup_path "$BACKUP_RESOLVED" "$RAW_APP_ROOT"; }; }; then
+  die "BACKUP_ROOT resolves inside repo/releases/current ($BACKUP_PATH -> $BACKUP_RESOLVED); it must point at shared storage such as $APP_ROOT/data/backups"
+fi
+BACKUP_ROOT="$BACKUP_PATH"
 
 if [[ -n "$DEPLOY_REF" ]]; then
   command -v git >/dev/null 2>&1 || die "git is required for --ref"
