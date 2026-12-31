@@ -645,7 +645,7 @@ describe('workflow shared environment resolution', () => {
     const start = workflow.indexOf("          const fs = require('node:fs')")
     const end = workflow.indexOf('          NODE_EOF', start)
     const code = workflow.slice(start, end).split('\n').map((line) => line.slice(10)).join('\n')
-    const env = { ...process.env, APP_ROOT: root }
+    const env: NodeJS.ProcessEnv = { ...process.env, APP_ROOT: root }
     delete env.ENV_FILE
     delete env.BASE_PATH
     delete env.SITE_URL
