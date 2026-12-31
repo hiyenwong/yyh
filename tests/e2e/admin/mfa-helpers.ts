@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { expect, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test'
 import { timeStepFor, totp } from '../../../src/lib/mfa/totp'
 
-export type E2eRole = 'admin' | 'editor'
-export type EnrolledAccountKey = 'admin' | 'editor' | 'resetTarget' | 'forgotTarget'
+export type E2eRole = 'admin' | 'editor' | 'sandboxEditor'
+export type EnrolledAccountKey = 'admin' | 'editor' | 'sandboxEditor' | 'resetTarget' | 'forgotTarget'
 
 interface EnrolledState {
   id: number | string
@@ -19,6 +19,7 @@ interface MfaRunState {
   accounts: {
     admin: EnrolledState
     editor: EnrolledState
+    sandboxEditor: EnrolledState
     resetTarget: EnrolledState
     forgotTarget: EnrolledState
     unenrolled: { email: string; password: string }

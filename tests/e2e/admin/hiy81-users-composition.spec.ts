@@ -1,14 +1,14 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 // HIY-81 × HIY-48 composition on the Users save button (RetrySaveButton): the HIY-48 retry
 // wrapper (a refused save keeps the form dirty so it can be retried) must compose with the
 // HIY-81 keeping-changes submit (the save answer merges like autosave), neither overwriting
 // the other. Users is the post-HIY-48 surface that carries this button for real 403s.
 
-async function signIn(page: Page) {
-  const login = await page.request.post('/api/users/login', { data: { email: 'admin@example.test', password: process.env.E2E_ADMIN_PASSWORD } })
-  expect(login.ok()).toBeTruthy()
+async function signIn(page: Page, baseURL?: string) {
+  await signInPageWithMfaSession(page, 'admin', baseURL)
 }
 
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true })
@@ -23,14 +23,14 @@ async function createUser(page: Page, baseURL: string, email: string) {
   const existing = await page.request.get(`/api/users?where[email][equals]=${encodeURIComponent(email)}&limit=1`, { headers })
   const { docs } = await existing.json()
   if (docs.length > 0) return docs[0].id as number
-  const response = await page.request.post('/api/users', { headers, data: { email, password: 'compose-password-123', role: 'editor' } })
+  const response = await page.request.post('/api/users', { headers, data: { email, newPassword: 'compose-password-123', role: 'editor' } })
   expect(response.ok(), await response.text()).toBeTruthy()
   return (await response.json()).doc.id as number
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, baseURL }) => {
   page.setDefaultTimeout(10_000)
-  await signIn(page)
+  await signIn(page, baseURL)
   await page.setViewportSize({ width: 1440, height: 1000 })
 })
 
