@@ -44,6 +44,12 @@ function HeaderContent({ locale, languageSwitch, pathname, query }: { locale: Lo
   const translated = `/${chinese ? 'en' : 'zh'}${pathname.slice(root.length)}${query ? `?${query}` : ''}`
   // A language switch on a search page with a term would prefetch the other language's search, which counts against the search quota.
   const searchingTerm = /^\/(en|zh)\/search\/?$/.test(pathname) && params.getAll('q').some((term) => term !== '')
+  const currentLocation = pathname && pathname !== root && !/^\/(en|zh)\/search\/?$/.test(pathname)
+    ? `${pathname}${query ? `?${query}` : ''}`
+    : ''
+  const searchHref = currentLocation && currentLocation.length <= 240
+    ? `${root}/search?back=${encodeURIComponent(currentLocation)}`
+    : `${root}/search`
   const links = [
     [`${root}/works`, chinese ? '作品' : 'Works'],
     [`${root}/timeline?types=exhibition`, chinese ? '展览' : 'Exhibition'],
@@ -67,7 +73,7 @@ function HeaderContent({ locale, languageSwitch, pathname, query }: { locale: Lo
           })}
         </nav>
         <div className={styles.tools}>
-          <Link className={styles.searchIcon} href={`${root}/search`} aria-label={chinese ? '搜索' : 'Search'} />
+          <Link className={styles.searchIcon} href={searchHref} aria-label={chinese ? '搜索' : 'Search'} />
           {languageSwitch && <Link className={styles.langSwitch} href={translated} prefetch={searchingTerm ? false : undefined} lang={chinese ? 'en' : 'zh-Hans'}>{chinese ? 'EN' : '中'}</Link>}
         </div>
     </div>
