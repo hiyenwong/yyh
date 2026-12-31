@@ -1,3 +1,4 @@
+import { canManage } from '../access/collections'
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { homeWorkFields } from '../lib/content/home'
 import { protectReferences } from '../lib/content/references'
@@ -31,11 +32,22 @@ function parsePositiveId(value: unknown): number | null {
   return null
 }
 
+function extractLinkedIds(value: unknown): Set<number> {
+  const linked = new Set<number>()
+  if (!Array.isArray(value)) return linked
+  for (const item of value) {
+    const id = parsePositiveId(item)
+    if (id !== null) linked.add(id)
+  }
+  return linked
+}
+
 async function normalizeArtworkRelation(
   req: PayloadRequest,
   field: ArtworkRelationField,
   target: ArtworkRelationTarget,
   value: unknown,
+  originalDoc: Record<string, unknown> | undefined,
 ): Promise<number[] | null> {
   if (value === null) return null
   if (!Array.isArray(value)) {
@@ -56,18 +68,41 @@ async function normalizeArtworkRelation(
     }
   }
 
-  const found = await req.payload.find({
-    collection: target,
-    where: { id: { in: deduped } },
-    depth: 0,
-    limit: deduped.length,
-    pagination: false,
-    draft: false,
-    overrideAccess: true,
-    req: nestedRequest(req),
-  })
-  const existing = new Set(found.docs.map((doc) => Number(doc.id)))
-  const missing = deduped.filter((id) => !existing.has(id))
+  const alreadyLinked = extractLinkedIds(originalDoc?.[field])
+  const kept = deduped.filter((id) => alreadyLinked.has(id))
+  const added = deduped.filter((id) => !alreadyLinked.has(id))
+  const valid = new Set<number>()
+
+  if (kept.length > 0) {
+    const keptFound = await req.payload.find({
+      collection: target,
+      where: { id: { in: kept } },
+      depth: 0,
+      limit: kept.length,
+      pagination: false,
+      draft: false,
+      overrideAccess: true,
+      req: nestedRequest(req),
+    })
+    for (const doc of keptFound.docs) valid.add(Number(doc.id))
+  }
+
+  if (added.length > 0) {
+    const restrictTarget = Boolean(req.user && !canManage(req.user, target))
+    const addedFound = await req.payload.find({
+      collection: target,
+      where: { id: { in: added } },
+      depth: 0,
+      limit: added.length,
+      pagination: false,
+      draft: false,
+      ...(restrictTarget ? { overrideAccess: false, user: req.user } : { overrideAccess: true }),
+      req: nestedRequest(req),
+    })
+    for (const doc of addedFound.docs) valid.add(Number(doc.id))
+  }
+
+  const missing = deduped.filter((id) => !valid.has(id))
   if (missing.length > 0) {
     const enTarget = target === 'exhibitions' ? 'exhibition' : 'publication'
     const zhTarget = target === 'exhibitions' ? '展览' : '出版物'
@@ -76,8 +111,8 @@ async function normalizeArtworkRelation(
       field,
       adminMessage(
         req.i18n.language,
-        `Referenced ${enTarget} not found: ${missing.map((id) => `#${id}`).join(', ')}.`,
-        `所选${zhTarget}不存在：${missing.map((id) => `#${id}`).join('、')}。`,
+        `Referenced ${enTarget} not found or inaccessible: ${missing.map((id) => `#${id}`).join(', ')}.`,
+        `所选${zhTarget}不存在或无权引用：${missing.map((id) => `#${id}`).join('、')}。`,
       ),
     )
   }
@@ -85,12 +120,12 @@ async function normalizeArtworkRelation(
   return deduped
 }
 
-const normalizeArtworkRelations: CollectionBeforeValidateHook = async ({ data, req }) => {
+const normalizeArtworkRelations: CollectionBeforeValidateHook = async ({ data, originalDoc, req }) => {
   if (!data) return data
   let updated: Record<string, unknown> | undefined
   for (const { field, target } of ARTWORK_RELATION_FIELDS) {
     if (data[field] === undefined) continue
-    const normalized = await normalizeArtworkRelation(req, field, target, data[field])
+    const normalized = await normalizeArtworkRelation(req, field, target, data[field], originalDoc as Record<string, unknown> | undefined)
     updated ??= { ...data }
     updated[field] = normalized
   }

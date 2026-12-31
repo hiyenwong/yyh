@@ -631,4 +631,149 @@ describe('HIY-118 artwork related exhibitions & publications', () => {
       expect.objectContaining({ path: 'relatedPublications', kind: 'name' }),
     ]))
   })
+
+  it('blocks artworks-only editor from adding unpublished draft exhibitions/publications with unified 400 copy and leaves drafts deletable', async () => {
+    const draftEx = await cms.create({
+      collection: 'exhibitions',
+      draft: true,
+      locale: 'en',
+      data: { slug: 'hiy48-p1-draft-ex', title: 'HIY48 P1 Draft Ex', poster: mediaId },
+    })
+    const draftPub = await cms.create({
+      collection: 'publications',
+      draft: true,
+      locale: 'en',
+      data: { slug: 'hiy48-p1-draft-pub', title: 'HIY48 P1 Draft Pub' },
+    })
+    const work = await createPublishedArtwork(cms, mediaId, {
+      slug: 'hiy48-p1-base-work',
+      enTitle: 'HIY48 P1 Base Work',
+      zhTitle: 'HIY48 P1 基础作品',
+    })
+
+    const normalizeErrorBody = (body: unknown, id: number) =>
+      JSON.parse(JSON.stringify(body).replaceAll(`#${id}`, '#ID'))
+
+    // POST with draft exhibition vs non-existent exhibition: identical 400 shape and copy (zero existence oracle).
+    const postDraftExRes = await api('POST', '/artworks?draft=true&locale=en', artworksEditorToken, {
+      slug: 'hiy48-p1-post-ex',
+      title: 'Post Draft Ex',
+      relatedExhibitions: [draftEx.id],
+    })
+    const postMissingExRes = await api('POST', '/artworks?draft=true&locale=en', artworksEditorToken, {
+      slug: 'hiy48-p1-post-ex-missing',
+      title: 'Post Missing Ex',
+      relatedExhibitions: [999991],
+    })
+    expect(postDraftExRes.status).toBe(400)
+    expect(postMissingExRes.status).toBe(400)
+    const postDraftExBody = await postDraftExRes.json()
+    const postMissingExBody = await postMissingExRes.json()
+    expect(normalizeErrorBody(postDraftExBody, draftEx.id)).toEqual(normalizeErrorBody(postMissingExBody, 999991))
+    expect(JSON.stringify(postDraftExBody)).toContain(`Referenced exhibition not found or inaccessible: #${draftEx.id}.`)
+
+    // PATCH with draft exhibition vs non-existent exhibition: identical 400 shape and copy.
+    const patchDraftExRes = await api('PATCH', `/artworks/${work.id}?draft=true&locale=en`, artworksEditorToken, {
+      relatedExhibitions: [draftEx.id],
+    })
+    const patchMissingExRes = await api('PATCH', `/artworks/${work.id}?draft=true&locale=en`, artworksEditorToken, {
+      relatedExhibitions: [999992],
+    })
+    expect(patchDraftExRes.status).toBe(400)
+    expect(patchMissingExRes.status).toBe(400)
+    expect(normalizeErrorBody(await patchDraftExRes.json(), draftEx.id)).toEqual(normalizeErrorBody(await patchMissingExRes.json(), 999992))
+
+    // POST and PATCH with draft publication vs non-existent publication: identical 400 shape and copy.
+    const postDraftPubRes = await api('POST', '/artworks?draft=true&locale=en', artworksEditorToken, {
+      slug: 'hiy48-p1-post-pub',
+      title: 'Post Draft Pub',
+      relatedPublications: [draftPub.id],
+    })
+    const postMissingPubRes = await api('POST', '/artworks?draft=true&locale=en', artworksEditorToken, {
+      slug: 'hiy48-p1-post-pub-missing',
+      title: 'Post Missing Pub',
+      relatedPublications: [888881],
+    })
+    expect(postDraftPubRes.status).toBe(400)
+    expect(postMissingPubRes.status).toBe(400)
+    const postDraftPubBody = await postDraftPubRes.json()
+    expect(normalizeErrorBody(postDraftPubBody, draftPub.id)).toEqual(normalizeErrorBody(await postMissingPubRes.json(), 888881))
+    expect(JSON.stringify(postDraftPubBody)).toContain(`Referenced publication not found or inaccessible: #${draftPub.id}.`)
+
+    const patchDraftPubRes = await api('PATCH', `/artworks/${work.id}?draft=true&locale=en`, artworksEditorToken, {
+      relatedPublications: [draftPub.id],
+    })
+    const patchMissingPubRes = await api('PATCH', `/artworks/${work.id}?draft=true&locale=en`, artworksEditorToken, {
+      relatedPublications: [888882],
+    })
+    expect(patchDraftPubRes.status).toBe(400)
+    expect(patchMissingPubRes.status).toBe(400)
+    expect(normalizeErrorBody(await patchDraftPubRes.json(), draftPub.id)).toEqual(normalizeErrorBody(await patchMissingPubRes.json(), 888882))
+
+    // Neither draft was linked, so admin deletion succeeds with 200 (not blocked by 409).
+    expect((await api('DELETE', `/exhibitions/${draftEx.id}`, adminToken)).status).toBe(200)
+    expect((await api('DELETE', `/publications/${draftPub.id}`, adminToken)).status).toBe(200)
+  })
+
+  it('allows artworks-only editor to preserve admin-linked draft exhibitions while rejecting newly appended draft exhibitions', async () => {
+    const draftEx1 = await cms.create({
+      collection: 'exhibitions',
+      draft: true,
+      locale: 'en',
+      data: { slug: 'hiy48-p1-kept-draft-ex', title: 'Admin Attached Draft Ex', poster: mediaId },
+    })
+    const draftEx2 = await cms.create({
+      collection: 'exhibitions',
+      draft: true,
+      locale: 'en',
+      data: { slug: 'hiy48-p1-appended-draft-ex', title: 'Forbidden Second Draft Ex', poster: mediaId },
+    })
+    const pubEx = await createPublishedExhibition(cms, mediaId, {
+      slug: 'hiy48-p1-allowed-pub-ex',
+      enTitle: 'Allowed Published Ex',
+      zhTitle: '可引用已发布展览',
+    })
+
+    // Admin attaches draftEx1 to the artwork.
+    const work = await createPublishedArtwork(cms, mediaId, {
+      slug: 'hiy48-p1-kept-work',
+      enTitle: 'Admin Linked Draft Work',
+      zhTitle: '管理员已关联草稿作品',
+      relatedExhibitions: [draftEx1.id],
+    })
+
+    // artworks-only editor updating another field (title) succeeds (200).
+    const titlePatch = await api('PATCH', `/artworks/${work.id}?draft=true&locale=en&depth=0`, artworksEditorToken, {
+      title: 'Updated Title By Artworks Editor',
+    })
+    expect(titlePatch.status).toBe(200)
+    expect((await titlePatch.json()).doc.relatedExhibitions).toEqual([draftEx1.id])
+
+    // artworks-only editor re-submitting the existing relation list (and adding a published exhibition) succeeds (200).
+    const keepPatch = await api('PATCH', `/artworks/${work.id}?draft=true&locale=en&depth=0`, artworksEditorToken, {
+      relatedExhibitions: [draftEx1.id],
+    })
+    expect(keepPatch.status).toBe(200)
+    expect((await keepPatch.json()).doc.relatedExhibitions).toEqual([draftEx1.id])
+
+    const keepAndAddPubPatch = await api('PATCH', `/artworks/${work.id}?draft=true&locale=en&depth=0`, artworksEditorToken, {
+      relatedExhibitions: [draftEx1.id, pubEx.id],
+    })
+    expect(keepAndAddPubPatch.status).toBe(200)
+    expect((await keepAndAddPubPatch.json()).doc.relatedExhibitions).toEqual([draftEx1.id, pubEx.id])
+
+    // Attempting to append a second unpublished draft exhibition fails with unified 400 copy.
+    const appendSecondDraftRes = await api('PATCH', `/artworks/${work.id}?draft=true&locale=en`, artworksEditorToken, {
+      relatedExhibitions: [draftEx1.id, pubEx.id, draftEx2.id],
+    })
+    expect(appendSecondDraftRes.status).toBe(400)
+    expect(JSON.stringify(await appendSecondDraftRes.json())).toContain(
+      `Referenced exhibition not found or inaccessible: #${draftEx2.id}.`,
+    )
+
+    // Existing valid list stays untouched, and draftEx2 remains deletable with 200 (not blocked by 409).
+    const persisted = await cms.findByID({ collection: 'artworks', id: work.id, depth: 0, draft: true })
+    expect(persisted.relatedExhibitions).toEqual([draftEx1.id, pubEx.id])
+    expect((await api('DELETE', `/exhibitions/${draftEx2.id}`, adminToken)).status).toBe(200)
+  })
 })
