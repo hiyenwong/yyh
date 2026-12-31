@@ -3,6 +3,7 @@ import {
   scanDirectoryForLeaks,
   validateBasePath,
   verifyArtifact,
+  verifyStagingSymlinks,
 } from './lib/deploy-artifact.ts'
 
 function parseFlags(argv: string[]): Record<string, string> {
@@ -81,8 +82,17 @@ async function main(): Promise<void> {
     return
   }
 
+  if (command === 'check-symlinks') {
+    const flags = parseFlags(rest)
+    await verifyStagingSymlinks(
+      requireFlag(flags, 'dir'),
+      requireFlag(flags, 'root-dir'),
+    )
+    return
+  }
+
   throw new Error(
-    `Unknown command "${command ?? ''}". Expected one of: validate-base-path, pack, scan-leaks, verify`,
+    `Unknown command "${command ?? ''}". Expected one of: validate-base-path, pack, scan-leaks, verify, check-symlinks`,
   )
 }
 

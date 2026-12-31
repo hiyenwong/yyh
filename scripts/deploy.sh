@@ -15,21 +15,33 @@ SKIP_RESTART=false
 SKIP_PRUNE=false
 DEPLOY_REF=""
 DEPLOYED_SHA=""
+PREV_SHA=""
 ARTIFACT_PATH=""
 ARTIFACT_MANIFEST=""
 ARTIFACT_SHA256=""
 
 STAGING_DIR="$ROOT_DIR/.next.staging"
 PREV_NEXT_DIR="$ROOT_DIR/.next.prev"
+SWAP_IN_PROGRESS=false
 SWAPPED_NEXT=false
 HAD_PREV_NEXT=false
 SNAPSHOT_DIR=""
 MIGRATION_RAN=false
 
 cleanup_staging() {
+  # Recover .next if interrupted (INT/TERM/HUP) between the two mv operations.
+  # Note: SIGKILL or sudden power loss cannot run shell traps and is an inherent
+  # single-directory limit (full immutable release-dir isolation belongs to PR #27).
+  if [[ "$SWAP_IN_PROGRESS" == true && ! -d "$ROOT_DIR/.next" && -d "$PREV_NEXT_DIR" ]]; then
+    printf '[deploy] WARN: Interrupted during .next swap; restoring .next.prev back to .next\n' >&2
+    mv "$PREV_NEXT_DIR" "$ROOT_DIR/.next" || true
+  fi
   rm -rf "$STAGING_DIR"
 }
 trap cleanup_staging EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 usage() {
   cat <<'EOF'
@@ -60,14 +72,15 @@ Environment (loaded from ENV_FILE, or .env.production / .env):
   PREVIEW_SECRET=...          # at least 32 characters
 
 Optional deploy settings:
-  ENV_FILE                    # dotenv file to load (default: .env.production, then .env)
-  BACKUP_ROOT=./data/backups  # parent dir for pre-deploy snapshots
-  BACKUP_KEEP=7               # pre-deploy snapshots to keep when pruning
-  SERVICE_MANAGER=auto        # auto | systemd | pm2 | none
-  SERVICE_NAME=yyh            # systemd unit or pm2 process name
-  PORT=3000                   # local listener port used by pm2 and health check
+  ENV_FILE                          # dotenv file to load (default: .env.production, then .env)
+  BACKUP_ROOT=./data/backups        # parent dir for pre-deploy snapshots
+  BACKUP_KEEP=7                     # pre-deploy snapshots to keep when pruning
+  SERVICE_MANAGER=auto              # auto | systemd | pm2 | none
+  SERVICE_NAME=yyh                  # systemd unit or pm2 process name
+  PORT=3000                         # local listener port used by pm2 and health check
   HEALTH_URL=http://127.0.0.1:${PORT}/api/health   # set empty to disable
-  HEALTH_TIMEOUT_SECONDS=30   # max seconds to wait for health check
+  HEALTH_TIMEOUT_SECONDS=30         # max seconds to wait for health check
+  HEALTH_ROLLBACK_TIMEOUT_SECONDS=5 # short health probe after rollback restart
 EOF
 }
 
@@ -157,6 +170,8 @@ fi
 HEALTH_URL="${HEALTH_URL-http://127.0.0.1:${PORT}${SITE_BASE_PATH}/api/health}"
 HEALTH_TIMEOUT_SECONDS="${HEALTH_TIMEOUT_SECONDS:-30}"
 [[ "$HEALTH_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || die "HEALTH_TIMEOUT_SECONDS must be a positive integer, got: $HEALTH_TIMEOUT_SECONDS"
+HEALTH_ROLLBACK_TIMEOUT_SECONDS="${HEALTH_ROLLBACK_TIMEOUT_SECONDS:-5}"
+[[ "$HEALTH_ROLLBACK_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || die "HEALTH_ROLLBACK_TIMEOUT_SECONDS must be a positive integer, got: $HEALTH_ROLLBACK_TIMEOUT_SECONDS"
 SERVICE_MANAGER="${SERVICE_MANAGER:-auto}"
 SERVICE_NAME="${SERVICE_NAME:-yyh}"
 BACKUP_ROOT="${BACKUP_ROOT:-$ROOT_DIR/data/backups}"
@@ -192,6 +207,21 @@ fi
 
 MEDIA_PATH="$MEDIA_DIR"
 [[ "$MEDIA_PATH" == /* ]] || MEDIA_PATH="$ROOT_DIR/$MEDIA_PATH"
+
+# Capture previous deployed SHA before checkout/pull for honest manual recovery
+# guidance only (never triggers automatic git checkout or pnpm install on rollback).
+if [[ -f "$ROOT_DIR/data/deployed-sha" ]]; then
+  candidate_prev_sha="$(tr -d '[:space:]' < "$ROOT_DIR/data/deployed-sha")"
+  if [[ "$candidate_prev_sha" =~ ^[0-9a-fA-F]{40}$ ]]; then
+    PREV_SHA="$(printf '%s' "$candidate_prev_sha" | tr 'A-F' 'a-f')"
+  fi
+fi
+if [[ -z "$PREV_SHA" ]] && command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  candidate_prev_sha="$(git rev-parse HEAD 2>/dev/null || true)"
+  if [[ "$candidate_prev_sha" =~ ^[0-9a-fA-F]{40}$ ]]; then
+    PREV_SHA="$(printf '%s' "$candidate_prev_sha" | tr 'A-F' 'a-f')"
+  fi
+fi
 
 if [[ -n "$DEPLOY_REF" ]]; then
   command -v git >/dev/null 2>&1 || die "git is required for --ref"
@@ -262,18 +292,23 @@ pnpm payload migrate
 MIGRATION_RAN=true
 
 if [[ -n "$ARTIFACT_PATH" ]]; then
-  log "Atomically swapping verified .next.staging into .next"
+  log "Swapping verified .next.staging into .next"
   rm -rf "$PREV_NEXT_DIR"
+  # Single-directory two-mv swap; guarded against INT/TERM/HUP via SWAP_IN_PROGRESS
+  # (SIGKILL/power-loss remains a single-directory limit addressed in PR #27).
+  SWAP_IN_PROGRESS=true
   if [[ -d "$ROOT_DIR/.next" ]]; then
     mv "$ROOT_DIR/.next" "$PREV_NEXT_DIR"
     HAD_PREV_NEXT=true
   fi
   if ! mv "$STAGING_DIR" "$ROOT_DIR/.next"; then
-    if [[ "$HAD_PREV_NEXT" == true && -d "$PREV_NEXT_DIR" ]]; then
+    if [[ "$HAD_PREV_NEXT" == true && -d "$PREV_NEXT_DIR" && ! -d "$ROOT_DIR/.next" ]]; then
       mv "$PREV_NEXT_DIR" "$ROOT_DIR/.next" || true
     fi
+    SWAP_IN_PROGRESS=false
     die "Failed to move .next.staging into .next"
   fi
+  SWAP_IN_PROGRESS=false
   SWAPPED_NEXT=true
 fi
 
@@ -312,12 +347,18 @@ fi
 restart_service() {
   case "$SERVICE_MANAGER" in
     systemd)
-      command -v systemctl >/dev/null 2>&1 || die "systemctl is not available"
+      if ! command -v systemctl >/dev/null 2>&1; then
+        printf '[deploy] ERROR: systemctl is not available\n' >&2
+        return 1
+      fi
       log "Restarting systemd service $SERVICE_NAME"
       restart_systemd
       ;;
     pm2)
-      command -v pm2 >/dev/null 2>&1 || die "pm2 is not available"
+      if ! command -v pm2 >/dev/null 2>&1; then
+        printf '[deploy] ERROR: pm2 is not available\n' >&2
+        return 1
+      fi
       log "Reloading pm2 process $SERVICE_NAME"
       restart_pm2
       ;;
@@ -325,29 +366,32 @@ restart_service() {
       log "No process manager restarted. Start the app with:"
       log "  pnpm start --hostname 127.0.0.1 --port $PORT"
       ;;
-    *) die "Invalid SERVICE_MANAGER: $SERVICE_MANAGER (expected auto, systemd, pm2 or none)" ;;
+    *)
+      printf '[deploy] ERROR: Invalid SERVICE_MANAGER: %s (expected auto, systemd, pm2 or none)\n' "$SERVICE_MANAGER" >&2
+      return 1
+      ;;
   esac
 }
 
-restart_service
+HEALTH_OK=false
+HEALTH_CODE=""
+HEALTH_BODY=""
+CURL_STATUS=""
 
-HEALTH_CONFIRMED=false
-if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
-  log "Waiting for health check at $HEALTH_URL (requires HTTP 200 with top-level \"status\":\"ok\" JSON)"
+probe_health() {
+  local timeout_seconds="$1"
   HEALTH_OK=false
   HEALTH_CODE=""
   HEALTH_BODY=""
   CURL_STATUS=""
-  # Probes fail by design while the app warms up, so silence the ERR trap for
-  # the retry loop (curl failing inside its own command substitution would
-  # otherwise print a trap line on every attempt); re-arm it afterwards.
-  trap - ERR
-  for ((attempt = 1; attempt <= HEALTH_TIMEOUT_SECONDS; attempt++)); do
+  local attempt probe response status
+  for ((attempt = 1; attempt <= timeout_seconds; attempt++)); do
     # Probe in a subshell that reports curl's own exit status: a transport
     # failure (e.g. exit 18 with a partial body) must be rejected, never
-    # parsed as a success.
+    # parsed as a success. Explicit connect/max timeouts prevent a single hung
+    # request from blowing past the configured probe window.
     probe="$(
-      response="$(curl -sS -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null)" && status=0 || status=$?
+      response="$(curl -sS --connect-timeout 2 --max-time 5 -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null)" && status=0 || status=$?
       printf '%s\n__curl_exit__=%s\n' "${response:-}" "$status"
     )"
     CURL_STATUS="${probe##*$'\n__curl_exit__='}"
@@ -358,28 +402,79 @@ if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
     if [[ "$CURL_STATUS" == "0" && "$HEALTH_CODE" == "200" ]] \
       && printf '%s' "$HEALTH_BODY" | pnpm exec node -e 'const b = JSON.parse(require("fs").readFileSync(0)); process.exit(b && b.status === "ok" ? 0 : 1)' 2>/dev/null; then
       HEALTH_OK=true
-      break
+      return 0
     fi
-    sleep 1
+    if (( attempt < timeout_seconds )); then
+      sleep 1
+    fi
   done
+  return 1
+}
+
+rollback_next_bundle() {
+  local reason="$1"
+  # Silence ERR trap inside rollback so no intermediate failure swallows
+  # symlink/health diagnostics or the honest database migration warning.
+  trap - ERR
+
+  local prev_ref="${PREV_SHA:-<previous-sha>}"
+
+  if [[ "$SWAPPED_NEXT" == true && "$HAD_PREV_NEXT" == true && -d "$PREV_NEXT_DIR" ]]; then
+    log "Rollback triggered (${reason}): restoring previous .next bundle from .next.prev"
+    rm -rf "$ROOT_DIR/.next"
+    if ! mv "$PREV_NEXT_DIR" "$ROOT_DIR/.next"; then
+      printf '[deploy] ERROR: Failed to restore .next.prev back to .next; manual intervention required\n' >&2
+    else
+      if pnpm exec node "$ROOT_DIR/scripts/deploy-artifact.ts" check-symlinks \
+        --dir "$ROOT_DIR/.next" \
+        --root-dir "$ROOT_DIR"; then
+        if ! restart_service; then
+          printf '[deploy] ERROR: Rollback service restart failed for %s; manual intervention required\n' "$SERVICE_NAME" >&2
+        elif [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
+          log "Running short rollback health probe (${HEALTH_ROLLBACK_TIMEOUT_SECONDS}s) at $HEALTH_URL"
+          if probe_health "$HEALTH_ROLLBACK_TIMEOUT_SECONDS"; then
+            log "Rollback health probe passed: previous .next bundle is serving healthy responses"
+          else
+            printf '[deploy] WARN: Rollback restart exited 0, but rollback health probe failed after %ss at %s (last HTTP %s, curl exit %s); previous service health is NOT confirmed\n' \
+              "$HEALTH_ROLLBACK_TIMEOUT_SECONDS" "$HEALTH_URL" "${HEALTH_CODE:-<no response>}" "${CURL_STATUS:-<none>}" >&2
+          fi
+        else
+          log "Rollback restart exited 0 (rollback health probe skipped: SERVICE_MANAGER=$SERVICE_MANAGER, HEALTH_URL=${HEALTH_URL:-<empty>})"
+        fi
+      else
+        printf '[deploy] ERROR: Restored .next bundle has broken/dangling symlinks because pnpm install updated node_modules for this release. Previous service health is NOT restored. Re-run CI deploy for previous SHA (%s) or manually run: git checkout %s && pnpm install --frozen-lockfile\n' \
+          "$prev_ref" "$prev_ref" >&2
+      fi
+    fi
+  fi
+
+  if [[ "$MIGRATION_RAN" == true ]]; then
+    if [[ -n "$SNAPSHOT_DIR" ]]; then
+      printf '[deploy] WARN: Database migrations (payload migrate) were NOT automatically rolled back. Manually assess database compatibility against pre-deploy snapshot: %s\n' "$SNAPSHOT_DIR" >&2
+    else
+      printf '[deploy] WARN: Database migrations (payload migrate) were NOT automatically rolled back. No pre-deploy snapshot was created; manually inspect the database before retrying.\n' >&2
+    fi
+  fi
+
+  die "$reason"
+}
+
+trap - ERR
+if ! restart_service; then
+  rollback_next_bundle "Initial service restart failed for $SERVICE_NAME ($SERVICE_MANAGER)"
+fi
+trap 'printf "[deploy] Failed at line %d\n" "$LINENO" >&2' ERR
+
+HEALTH_CONFIRMED=false
+if [[ "$SERVICE_MANAGER" != "none" && -n "$HEALTH_URL" ]]; then
+  log "Waiting for health check at $HEALTH_URL (requires HTTP 200 with top-level \"status\":\"ok\" JSON)"
+  # Probes fail by design while the app warms up, so silence the ERR trap for
+  # the retry loop; re-arm it afterwards.
+  trap - ERR
+  probe_health "$HEALTH_TIMEOUT_SECONDS" || true
   trap 'printf "[deploy] Failed at line %d\n" "$LINENO" >&2' ERR
   if [[ "$HEALTH_OK" != true ]]; then
-    if [[ "$SWAPPED_NEXT" == true && "$HAD_PREV_NEXT" == true && -d "$PREV_NEXT_DIR" ]]; then
-      log "Health check failed; restoring previous .next bundle from .next.prev and restarting service"
-      rm -rf "$ROOT_DIR/.next"
-      mv "$PREV_NEXT_DIR" "$ROOT_DIR/.next"
-      if ! restart_service; then
-        printf '[deploy] ERROR: Rollback service restart failed; manual intervention required\n' >&2
-      fi
-      if [[ "$MIGRATION_RAN" == true ]]; then
-        if [[ -n "$SNAPSHOT_DIR" ]]; then
-          printf '[deploy] WARN: Restored previous .next bundle and restarted %s, but database migrations (payload migrate) were NOT automatically rolled back. Manually assess database state against pre-deploy snapshot: %s\n' "$SERVICE_NAME" "$SNAPSHOT_DIR" >&2
-        else
-          printf '[deploy] WARN: Restored previous .next bundle and restarted %s, but database migrations (payload migrate) were NOT automatically rolled back. No pre-deploy snapshot was created; manually inspect the database before retrying.\n' "$SERVICE_NAME" >&2
-        fi
-      fi
-    fi
-    die "Health check failed after ${HEALTH_TIMEOUT_SECONDS}s: $HEALTH_URL (last HTTP ${HEALTH_CODE:-<no response>}, curl exit ${CURL_STATUS:-<none>}, body: ${HEALTH_BODY:-<empty>})"
+    rollback_next_bundle "Health check failed after ${HEALTH_TIMEOUT_SECONDS}s: $HEALTH_URL (last HTTP ${HEALTH_CODE:-<no response>}, curl exit ${CURL_STATUS:-<none>}, body: ${HEALTH_BODY:-<empty>})"
   fi
   HEALTH_CONFIRMED=true
   log "Health check passed."

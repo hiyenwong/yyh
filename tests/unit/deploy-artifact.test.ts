@@ -78,6 +78,242 @@ async function createFakeBuiltNextDir(
   return nextDir
 }
 
+interface DeployFixtureOptions {
+  deployedShaFile?: string
+  oldNextSymlinks?: Record<string, string>
+  onPnpmInstallHook?: string
+  serviceManager?: 'pm2' | 'systemd'
+  failFirstRestart?: boolean
+  interruptOnFirstMv?: boolean
+}
+
+async function setupDeployFixture(options: DeployFixtureOptions = {}) {
+  const work = await makeTempDir('yyh-deploy-fixture-')
+  const binDir = join(work, 'fake-bin')
+  await mkdir(binDir, { recursive: true })
+  await mkdir(join(work, 'scripts', 'lib'), { recursive: true })
+  await mkdir(join(work, 'data', 'media'), { recursive: true })
+  await writeFile(join(work, 'data', 'yyh.db'), 'fake-sqlite-db', 'utf8')
+  if (options.deployedShaFile) {
+    await writeFile(join(work, 'data', 'deployed-sha'), `${options.deployedShaFile}\n`, 'utf8')
+  }
+
+  const deployShPath = join(work, 'scripts', 'deploy.sh')
+  await writeFile(deployShPath, await readFile(join(REPO_ROOT, 'scripts', 'deploy.sh'), 'utf8'), 'utf8')
+  await chmod(deployShPath, 0o755)
+  await writeFile(
+    join(work, 'scripts', 'deploy-artifact.ts'),
+    await readFile(join(REPO_ROOT, 'scripts', 'deploy-artifact.ts'), 'utf8'),
+    'utf8',
+  )
+  await writeFile(
+    join(work, 'scripts', 'lib', 'deploy-artifact.ts'),
+    await readFile(join(REPO_ROOT, 'scripts', 'lib', 'deploy-artifact.ts'), 'utf8'),
+    'utf8',
+  )
+  await writeFile(join(work, 'package.json'), JSON.stringify({ name: 'yyh-test', type: 'module' }), 'utf8')
+
+  execFileSync('git', ['init', '-q'], { cwd: work })
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: work })
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: work })
+  execFileSync('git', ['add', 'package.json'], { cwd: work })
+  execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: work })
+  const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: work, encoding: 'utf8' }).trim()
+
+  const artifactWork = await makeTempDir('yyh-deploy-artifact-src-')
+  const newNextDir = await createFakeBuiltNextDir(artifactWork, { basePath: '/yyh', buildId: 'new-build-id' })
+  const tarPath = join(artifactWork, 'new.tar.gz')
+  const manifestPath = join(artifactWork, 'new.manifest.json')
+  const manifest = await packArtifact({
+    nextDir: newNextDir,
+    outputTar: tarPath,
+    outputManifest: manifestPath,
+    gitSha: headSha,
+    basePath: '/yyh',
+    nodeVersion: '24.22.3',
+    pnpmVersion: '10.31.0',
+  })
+  expect(await computeFileSha256(tarPath)).toBe(manifest.tarSha256)
+
+  const sharpPkgDir = join(work, 'node_modules', '.pnpm', 'sharp@0.34.5', 'node_modules', 'sharp')
+  const libsqlPkgDir = join(work, 'node_modules', '.pnpm', '@libsql+client@0.14.0', 'node_modules', '@libsql', 'client')
+  await mkdir(sharpPkgDir, { recursive: true })
+  await mkdir(libsqlPkgDir, { recursive: true })
+  await writeFile(join(sharpPkgDir, 'index.js'), 'module.exports = {}\n', 'utf8')
+  await writeFile(join(libsqlPkgDir, 'index.js'), 'module.exports = {}\n', 'utf8')
+
+  await mkdir(join(work, '.next', 'node_modules'), { recursive: true })
+  await writeFile(join(work, '.next', 'BUILD_ID'), 'old-build-id\n', 'utf8')
+  if (options.oldNextSymlinks) {
+    for (const [relLink, target] of Object.entries(options.oldNextSymlinks)) {
+      const fullLink = join(work, '.next', relLink)
+      await mkdir(resolve(fullLink, '..'), { recursive: true })
+      await symlink(target, fullLink)
+    }
+  } else {
+    await symlink(
+      '../../node_modules/.pnpm/sharp@0.34.5/node_modules/sharp',
+      join(work, '.next', 'node_modules', 'sharp-old'),
+    )
+  }
+
+  const eventLog = join(work, 'events.log')
+  const restartCounter = join(work, 'restart.count')
+  const realNode = process.execPath
+
+  const fakePnpm = `#!/usr/bin/env bash
+set -euo pipefail
+if [[ "\${1:-}" == "exec" && "\${2:-}" == "node" ]]; then
+  shift 2
+  exec "${realNode}" "$@"
+elif [[ "\${1:-}" == "install" ]]; then
+  echo "pnpm:install" >> "${eventLog}"
+  ${options.onPnpmInstallHook ?? ''}
+  exit 0
+elif [[ "\${1:-}" == "archive:backup" && "\${2:-}" == "create" ]]; then
+  mkdir -p "$3"
+  echo "pnpm:backup:$3" >> "${eventLog}"
+  exit 0
+elif [[ "\${1:-}" == "payload" && "\${2:-}" == "migrate" ]]; then
+  echo "pnpm:migrate" >> "${eventLog}"
+  exit 0
+fi
+echo "unexpected pnpm args: $*" >&2
+exit 1
+`
+  await writeFile(join(binDir, 'pnpm'), fakePnpm, 'utf8')
+  await chmod(join(binDir, 'pnpm'), 0o755)
+
+  const failFirstFlag = options.failFirstRestart ? '1' : '0'
+
+  const fakePm2 = `#!/usr/bin/env bash
+set -euo pipefail
+if [[ "\${1:-}" == "describe" ]]; then
+  exit 0
+elif [[ "\${1:-}" == "reload" ]]; then
+  count=0
+  [[ -f "${restartCounter}" ]] && count="$(cat "${restartCounter}")"
+  count=$((count + 1))
+  printf '%s' "$count" > "${restartCounter}"
+  bid="$(cat "${work}/.next/BUILD_ID" 2>/dev/null | tr -d '\\n' || echo missing)"
+  if [[ "${failFirstFlag}" == "1" && "$count" -eq 1 ]]; then
+    echo "pm2:reload:build_id=\${bid}:fail" >> "${eventLog}"
+    exit 1
+  fi
+  echo "pm2:reload:build_id=\${bid}" >> "${eventLog}"
+  exit 0
+fi
+exit 0
+`
+  await writeFile(join(binDir, 'pm2'), fakePm2, 'utf8')
+  await chmod(join(binDir, 'pm2'), 0o755)
+
+  const fakeSudo = `#!/usr/bin/env bash
+set -euo pipefail
+exec "$@"
+`
+  await writeFile(join(binDir, 'sudo'), fakeSudo, 'utf8')
+  await chmod(join(binDir, 'sudo'), 0o755)
+
+  const fakeSystemctl = `#!/usr/bin/env bash
+set -euo pipefail
+if [[ "\${1:-}" == "cat" ]]; then
+  exit 0
+elif [[ "\${1:-}" == "restart" ]]; then
+  count=0
+  [[ -f "${restartCounter}" ]] && count="$(cat "${restartCounter}")"
+  count=$((count + 1))
+  printf '%s' "$count" > "${restartCounter}"
+  bid="$(cat "${work}/.next/BUILD_ID" 2>/dev/null | tr -d '\\n' || echo missing)"
+  if [[ "${failFirstFlag}" == "1" && "$count" -eq 1 ]]; then
+    echo "systemd:restart:build_id=\${bid}:fail" >> "${eventLog}"
+    exit 1
+  fi
+  echo "systemd:restart:build_id=\${bid}" >> "${eventLog}"
+  exit 0
+fi
+exit 0
+`
+  await writeFile(join(binDir, 'systemctl'), fakeSystemctl, 'utf8')
+  await chmod(join(binDir, 'systemctl'), 0o755)
+
+  if (options.interruptOnFirstMv) {
+    const realMv = execFileSync('which', ['mv'], { encoding: 'utf8' }).trim()
+    const fakeMv = `#!/usr/bin/env bash
+set -euo pipefail
+if [[ "\${1:-}" == "${work}/.next" && "\${2:-}" == "${work}/.next.prev" ]]; then
+  "${realMv}" "$@"
+  echo "mv:first_done:sending_sigterm" >> "${eventLog}"
+  kill -TERM "$PPID"
+  sleep 2
+  exit 0
+fi
+exec "${realMv}" "$@"
+`
+    await writeFile(join(binDir, 'mv'), fakeMv, 'utf8')
+    await chmod(join(binDir, 'mv'), 0o755)
+  }
+
+  return {
+    work,
+    binDir,
+    deployShPath,
+    tarPath,
+    manifestPath,
+    manifest,
+    eventLog,
+    headSha,
+    serviceManager: options.serviceManager ?? 'pm2',
+  }
+}
+
+async function runDeployScript(
+  fixture: Awaited<ReturnType<typeof setupDeployFixture>>,
+  port: number,
+  extraEnv: Record<string, string> = {},
+): Promise<{ status: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string }> {
+  return new Promise((resolveRun, rejectRun) => {
+    const child = spawn(
+      'bash',
+      [
+        fixture.deployShPath,
+        '--artifact',
+        fixture.tarPath,
+        '--artifact-manifest',
+        fixture.manifestPath,
+        '--artifact-sha256',
+        fixture.manifest.tarSha256,
+      ],
+      {
+        cwd: fixture.work,
+        env: {
+          ...process.env,
+          PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
+          APP_ENV: 'production',
+          CONTENT_SOURCE: 'payload',
+          DATABASE_URL: 'file:./data/yyh.db',
+          MEDIA_DIR: './data/media',
+          SITE_URL: `http://127.0.0.1:${port}/yyh`,
+          PAYLOAD_SECRET: 'test-payload-secret-0123456789abcdef',
+          PREVIEW_SECRET: 'test-preview-secret-fedcba9876543210',
+          SERVICE_MANAGER: fixture.serviceManager,
+          SERVICE_NAME: 'yyh',
+          HEALTH_URL: `http://127.0.0.1:${port}/yyh/api/health`,
+          HEALTH_TIMEOUT_SECONDS: '2',
+          HEALTH_ROLLBACK_TIMEOUT_SECONDS: '2',
+          ...extraEnv,
+        },
+      },
+    )
+    let stdout = ''
+    let stderr = ''
+    child.stdout?.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8') })
+    child.stderr?.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8') })
+    child.on('error', rejectRun)
+    child.on('close', (code, signal) => resolveRun({ status: code, signal, stdout, stderr }))
+  })
+}
+
 afterEach(async () => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
@@ -120,7 +356,6 @@ describe('zero-leak CI scan', () => {
     await mkdir(unpacked, { recursive: true })
     execFileSync('tar', ['-xzf', tarPath, '-C', unpacked])
 
-    // Cache file containing forbidden dummy secret was excluded from tarball
     const matches = await scanDirectoryForLeaks(unpacked)
     expect(matches).toEqual([])
   })
@@ -212,7 +447,6 @@ describe('five-fold artifact verification', () => {
       pnpmVersion: '10.31.0',
     })
 
-    // Tamper tarball bytes after manifest creation
     const originalBytes = await readFile(tarPath)
     await writeFile(tarPath, Buffer.concat([originalBytes, Buffer.from('tamper')]))
 
@@ -274,7 +508,6 @@ describe('five-fold artifact verification', () => {
       pnpmVersion: '10.31.0',
     })
 
-    // 3a: manifest claims /yyh while host expects root ""
     await expect(
       verifyArtifact({
         tarPath,
@@ -287,7 +520,6 @@ describe('five-fold artifact verification', () => {
       }),
     ).rejects.toThrow(/basePath mismatch/)
 
-    // 3b: manifest forged to claim "" while tarball routes-manifest.json still has "/yyh"
     const forgedManifest = { ...manifest, basePath: '' }
     await writeFile(manifestPath, JSON.stringify(forgedManifest), 'utf8')
     await expect(
@@ -358,109 +590,9 @@ describe('five-fold artifact verification', () => {
   })
 })
 
-describe('Scenario 5: deploy.sh atomic rollback on health check failure', () => {
-  it('restores .next.prev, restarts service, prints honest DB migration warning, cleans staging, and exits non-zero', async () => {
-    const work = await makeTempDir('yyh-deploy-rollback-')
-    const binDir = join(work, 'fake-bin')
-    await mkdir(binDir, { recursive: true })
-    await mkdir(join(work, 'scripts', 'lib'), { recursive: true })
-    await mkdir(join(work, 'data', 'media'), { recursive: true })
-    await writeFile(join(work, 'data', 'yyh.db'), 'fake-sqlite-db', 'utf8')
-
-    // Copy real deploy.sh and deploy-artifact scripts into isolated repo
-    const deployShContent = await readFile(join(REPO_ROOT, 'scripts', 'deploy.sh'), 'utf8')
-    const deployShPath = join(work, 'scripts', 'deploy.sh')
-    await writeFile(deployShPath, deployShContent, 'utf8')
-    await chmod(deployShPath, 0o755)
-    await writeFile(
-      join(work, 'scripts', 'deploy-artifact.ts'),
-      await readFile(join(REPO_ROOT, 'scripts', 'deploy-artifact.ts'), 'utf8'),
-      'utf8',
-    )
-    await writeFile(
-      join(work, 'scripts', 'lib', 'deploy-artifact.ts'),
-      await readFile(join(REPO_ROOT, 'scripts', 'lib', 'deploy-artifact.ts'), 'utf8'),
-      'utf8',
-    )
-    await writeFile(join(work, 'package.json'), JSON.stringify({ name: 'yyh-test', type: 'module' }), 'utf8')
-
-    // Initialize git repo so git rev-parse HEAD returns a real 40-char SHA
-    execFileSync('git', ['init', '-q'], { cwd: work })
-    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: work })
-    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: work })
-    execFileSync('git', ['add', 'package.json'], { cwd: work })
-    execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: work })
-    const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: work, encoding: 'utf8' }).trim()
-
-    // Build a valid prebuilt artifact with NEW build id
-    const artifactWork = await makeTempDir('yyh-deploy-artifact-src-')
-    const newNextDir = await createFakeBuiltNextDir(artifactWork, { basePath: '/yyh', buildId: 'new-build-id' })
-    const tarPath = join(artifactWork, 'new.tar.gz')
-    const manifestPath = join(artifactWork, 'new.manifest.json')
-    const manifest = await packArtifact({
-      nextDir: newNextDir,
-      outputTar: tarPath,
-      outputManifest: manifestPath,
-      gitSha: headSha,
-      basePath: '/yyh',
-      nodeVersion: '24.22.3',
-      pnpmVersion: '10.31.0',
-    })
-    expect(await computeFileSha256(tarPath)).toBe(manifest.tarSha256)
-
-    // Create matching node_modules targets in work and an EXISTING .next with OLD build id
-    const sharpPkgDir = join(work, 'node_modules', '.pnpm', 'sharp@0.34.5', 'node_modules', 'sharp')
-    const libsqlPkgDir = join(work, 'node_modules', '.pnpm', '@libsql+client@0.14.0', 'node_modules', '@libsql', 'client')
-    await mkdir(sharpPkgDir, { recursive: true })
-    await mkdir(libsqlPkgDir, { recursive: true })
-    await writeFile(join(sharpPkgDir, 'index.js'), 'module.exports = {}\n', 'utf8')
-    await writeFile(join(libsqlPkgDir, 'index.js'), 'module.exports = {}\n', 'utf8')
-    await mkdir(join(work, '.next'), { recursive: true })
-    await writeFile(join(work, '.next', 'BUILD_ID'), 'old-build-id\n', 'utf8')
-
-    // Event log to assert strict stage order
-    const eventLog = join(work, 'events.log')
-
-    // Stub pnpm: executes real Node 24 for `pnpm exec node ...`, logs & stubs install/backup/migrate
-    const realNode = process.execPath
-    const fakePnpm = `#!/usr/bin/env bash
-set -euo pipefail
-if [[ "\${1:-}" == "exec" && "\${2:-}" == "node" ]]; then
-  shift 2
-  exec "${realNode}" "$@"
-elif [[ "\${1:-}" == "install" ]]; then
-  echo "pnpm:install" >> "${eventLog}"
-  exit 0
-elif [[ "\${1:-}" == "archive:backup" && "\${2:-}" == "create" ]]; then
-  mkdir -p "$3"
-  echo "pnpm:backup:$3" >> "${eventLog}"
-  exit 0
-elif [[ "\${1:-}" == "payload" && "\${2:-}" == "migrate" ]]; then
-  echo "pnpm:migrate" >> "${eventLog}"
-  exit 0
-fi
-echo "unexpected pnpm args: $*" >&2
-exit 1
-`
-    await writeFile(join(binDir, 'pnpm'), fakePnpm, 'utf8')
-    await chmod(join(binDir, 'pnpm'), 0o755)
-
-    // Stub pm2: logs every reload together with the active .next/BUILD_ID
-    const fakePm2 = `#!/usr/bin/env bash
-set -euo pipefail
-if [[ "\${1:-}" == "describe" ]]; then
-  exit 0
-elif [[ "\${1:-}" == "reload" ]]; then
-  bid="$(cat "${work}/.next/BUILD_ID" 2>/dev/null | tr -d '\\n' || echo missing)"
-  echo "pm2:reload:build_id=\${bid}" >> "${eventLog}"
-  exit 0
-fi
-exit 0
-`
-    await writeFile(join(binDir, 'pm2'), fakePm2, 'utf8')
-    await chmod(join(binDir, 'pm2'), 0o755)
-
-    // Start local HTTP server always returning 503 to simulate failed health gate
+describe('Scenario 5 & Delta Hardening: deploy.sh rollback, symlink check, and swap signal trap', () => {
+  it('restores .next.prev on health failure, runs short rollback probe, prints honest DB migration warning, cleans staging, and exits non-zero', async () => {
+    const fixture = await setupDeployFixture({ serviceManager: 'pm2' })
     const server = createServer((_req, res) => {
       res.writeHead(503, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ status: 'error', database: 'unavailable' }))
@@ -469,60 +601,18 @@ exit 0
     const { port } = server.address() as AddressInfo
 
     try {
-      const result = await new Promise<{ status: number | null; stdout: string; stderr: string }>((resolveRun, rejectRun) => {
-        const child = spawn(
-          'bash',
-          [
-            deployShPath,
-            '--artifact',
-            tarPath,
-            '--artifact-manifest',
-            manifestPath,
-            '--artifact-sha256',
-            manifest.tarSha256,
-          ],
-          {
-            cwd: work,
-            env: {
-              ...process.env,
-              PATH: `${binDir}:${process.env.PATH ?? ''}`,
-              APP_ENV: 'production',
-              CONTENT_SOURCE: 'payload',
-              DATABASE_URL: 'file:./data/yyh.db',
-              MEDIA_DIR: './data/media',
-              SITE_URL: `http://127.0.0.1:${port}/yyh`,
-              PAYLOAD_SECRET: 'test-payload-secret-0123456789abcdef',
-              PREVIEW_SECRET: 'test-preview-secret-fedcba9876543210',
-              SERVICE_MANAGER: 'pm2',
-              SERVICE_NAME: 'yyh',
-              HEALTH_URL: `http://127.0.0.1:${port}/yyh/api/health`,
-              HEALTH_TIMEOUT_SECONDS: '2',
-            },
-          },
-        )
-        let stdout = ''
-        let stderr = ''
-        child.stdout?.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8') })
-        child.stderr?.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8') })
-        child.on('error', rejectRun)
-        child.on('close', (code) => resolveRun({ status: code, stdout, stderr }))
-      })
-
+      const result = await runDeployScript(fixture, port)
       const combinedOutput = `${result.stdout}\n${result.stderr}`
       expect(result.status, combinedOutput).not.toBe(0)
 
-      // .next was restored from .next.prev back to old-build-id
-      expect((await readFile(join(work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
+      expect((await readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
+      await expect(readFile(join(fixture.work, '.next.staging', 'BUILD_ID'), 'utf8')).rejects.toThrow()
 
-      // .next.staging was cleaned up
-      await expect(readFile(join(work, '.next.staging', 'BUILD_ID'), 'utf8')).rejects.toThrow()
-
-      // Honest warning stating DB migrations were NOT automatically rolled back + snapshot path
-      expect(combinedOutput).toContain('database migrations (payload migrate) were NOT automatically rolled back')
+      expect(combinedOutput).toContain('rollback health probe failed')
+      expect(combinedOutput).toMatch(/database migrations \(payload migrate\) were NOT automatically rolled back/i)
       expect(combinedOutput).toContain('pre-deploy-')
 
-      // Strict stage order: install -> backup -> migrate -> pm2 reload(new) -> pm2 reload(old)
-      const events = (await readFile(eventLog, 'utf8')).trim().split('\n')
+      const events = (await readFile(fixture.eventLog, 'utf8')).trim().split('\n')
       expect(events[0]).toBe('pnpm:install')
       expect(events[1]).toMatch(/^pnpm:backup:.*pre-deploy-/)
       expect(events[2]).toBe('pnpm:migrate')
@@ -532,5 +622,143 @@ exit 0
       server.closeAllConnections()
       await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
     }
+  }, 15_000)
+
+  it.each(['pm2', 'systemd'] as const)(
+    'Delta Fix 1 (%s): rolls back .next, triggers second restart, probes health, and warns on DB migration when initial restart_service fails',
+    async (serviceManager) => {
+      const fixture = await setupDeployFixture({ serviceManager, failFirstRestart: true })
+      const server = createServer((_req, res) => {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ status: 'ok', database: 'ok' }))
+      })
+      await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+      const { port } = server.address() as AddressInfo
+
+      try {
+        const result = await runDeployScript(fixture, port)
+        const combinedOutput = `${result.stdout}\n${result.stderr}`
+        expect(result.status, combinedOutput).not.toBe(0)
+
+        expect((await readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
+        await expect(readFile(join(fixture.work, '.next.staging', 'BUILD_ID'), 'utf8')).rejects.toThrow()
+
+        expect(combinedOutput).toContain('Initial service restart failed')
+        expect(combinedOutput).toContain('Rollback health probe passed')
+        expect(combinedOutput).toMatch(/database migrations \(payload migrate\) were NOT automatically rolled back/i)
+        expect(combinedOutput).toContain('pre-deploy-')
+
+        const events = (await readFile(fixture.eventLog, 'utf8')).trim().split('\n')
+        const prefix = serviceManager === 'pm2' ? 'pm2:reload' : 'systemd:restart'
+        expect(events[3]).toBe(`${prefix}:build_id=new-build-id:fail`)
+        expect(events[4]).toBe(`${prefix}:build_id=old-build-id`)
+      } finally {
+        server.closeAllConnections()
+        await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+      }
+    },
+    15_000,
+  )
+
+  it('Delta Fix 2a: reports broken/dangling symlinks in restored .next.prev with manual git checkout + pnpm install guidance instead of claiming healthy', async () => {
+    const fixture = await setupDeployFixture({
+      deployedShaFile: OTHER_SHA,
+      oldNextSymlinks: {
+        'node_modules/old-dep-link': '../../node_modules/.pnpm/old-dep@1.0.0/node_modules/old-dep',
+      },
+      // Simulate pnpm install pruning old-dep@1.0.0 after a lockfile upgrade
+      onPnpmInstallHook: 'rm -rf "$PWD/node_modules/.pnpm/old-dep@1.0.0"',
+    })
+    // Pre-create old-dep before install runs so only install breaks it
+    const oldDepDir = join(fixture.work, 'node_modules', '.pnpm', 'old-dep@1.0.0', 'node_modules', 'old-dep')
+    await mkdir(oldDepDir, { recursive: true })
+    await writeFile(join(oldDepDir, 'index.js'), 'module.exports = {}\n', 'utf8')
+
+    const server = createServer((_req, res) => {
+      res.writeHead(503, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ status: 'error' }))
+    })
+    await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+    const { port } = server.address() as AddressInfo
+
+    try {
+      const result = await runDeployScript(fixture, port)
+      const combinedOutput = `${result.stdout}\n${result.stderr}`
+      expect(result.status, combinedOutput).not.toBe(0)
+
+      expect((await readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
+      expect(combinedOutput).toContain('broken/dangling symlinks')
+      expect(combinedOutput).toContain('Previous service health is NOT restored')
+      expect(combinedOutput).toContain(`git checkout ${OTHER_SHA} && pnpm install --frozen-lockfile`)
+      expect(combinedOutput).not.toContain('Rollback health probe passed')
+      expect(combinedOutput).toMatch(/database migrations \(payload migrate\) were NOT automatically rolled back/i)
+      expect(combinedOutput).toContain('pre-deploy-')
+
+      // Must NOT blindly restart with dangling symlinks
+      const events = (await readFile(fixture.eventLog, 'utf8')).trim().split('\n')
+      expect(events.filter((e) => e.startsWith('pm2:reload:'))).toEqual(['pm2:reload:build_id=new-build-id'])
+    } finally {
+      server.closeAllConnections()
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+    }
+  }, 15_000)
+
+  it('Delta Fix 2b: runs short rollback health probe and honestly reports healthy recovery when symlinks are intact and rollback restart succeeds', async () => {
+    const fixture = await setupDeployFixture({ serviceManager: 'pm2' })
+    const server = createServer((_req, res) => {
+      // Simulate unhealthy new bundle (503) and healthy old bundle (200) once restored
+      readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')
+        .then((raw) => {
+          if (raw.trim() === 'old-build-id') {
+            res.writeHead(200, { 'content-type': 'application/json' })
+            res.end(JSON.stringify({ status: 'ok', database: 'ok' }))
+          } else {
+            res.writeHead(503, { 'content-type': 'application/json' })
+            res.end(JSON.stringify({ status: 'error' }))
+          }
+        })
+        .catch(() => {
+          res.writeHead(500)
+          res.end()
+        })
+    })
+    await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+    const { port } = server.address() as AddressInfo
+
+    try {
+      const result = await runDeployScript(fixture, port, { HEALTH_ROLLBACK_TIMEOUT_SECONDS: '3' })
+      const combinedOutput = `${result.stdout}\n${result.stderr}`
+      expect(result.status, combinedOutput).not.toBe(0)
+
+      expect((await readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
+      expect(combinedOutput).toContain('Running short rollback health probe (3s)')
+      expect(combinedOutput).toContain('Rollback health probe passed: previous .next bundle is serving healthy responses')
+      expect(combinedOutput).toMatch(/database migrations \(payload migrate\) were NOT automatically rolled back/i)
+      expect(combinedOutput).toContain('pre-deploy-')
+
+      const events = (await readFile(fixture.eventLog, 'utf8')).trim().split('\n')
+      expect(events[3]).toBe('pm2:reload:build_id=new-build-id')
+      expect(events[4]).toBe('pm2:reload:build_id=old-build-id')
+    } finally {
+      server.closeAllConnections()
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+    }
+  }, 15_000)
+
+  it('Delta Fix 3: restores .next.prev back to .next and cleans .next.staging when SIGTERM arrives during SWAP_IN_PROGRESS', async () => {
+    const fixture = await setupDeployFixture({ serviceManager: 'pm2', interruptOnFirstMv: true })
+
+    const result = await runDeployScript(fixture, 39999)
+    const combinedOutput = `${result.stdout}\n${result.stderr}`
+
+    expect(result.status, combinedOutput).toBe(143)
+    expect((await readFile(join(fixture.work, '.next', 'BUILD_ID'), 'utf8')).trim()).toBe('old-build-id')
+    await expect(readFile(join(fixture.work, '.next.staging', 'BUILD_ID'), 'utf8')).rejects.toThrow()
+    expect(combinedOutput).toContain('Interrupted during .next swap; restoring .next.prev back to .next')
+
+    const events = (await readFile(fixture.eventLog, 'utf8')).trim().split('\n')
+    expect(events).toContain('mv:first_done:sending_sigterm')
+    // Must not have proceeded to restart_service after SIGTERM
+    expect(events.filter((e) => e.startsWith('pm2:reload:'))).toEqual([])
   }, 15_000)
 })
