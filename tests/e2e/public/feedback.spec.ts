@@ -51,7 +51,7 @@ test('pins navigation and pagination, applies filters immediately and zooms artw
   await expect(footer.getByRole('link', { name: '沪ICP备2026041489号', exact: true })).toBeVisible()
   await expect(footer.getByRole('link', { name: '沪公网安备 31011702892958号', exact: true })).toBeVisible()
   const pagination = page.getByRole('navigation', { name: 'Pagination' })
-  const filterForm = page.locator('[data-archive-page=works] form')
+  const filterForm = page.locator('#works-filter')
   const sortBar = page.getByRole('group', { name: 'Sort by' })
   const beforePag = await pagination.boundingBox()
   const beforeForm = await filterForm.boundingBox()

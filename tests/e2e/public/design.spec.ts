@@ -4,7 +4,7 @@ test('follows the desktop MoDao composition for the catalogue, viewer and readin
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/en/works')
   const catalogue = page.locator('[data-archive-page=works]')
-  const form = await catalogue.locator('form').boundingBox()
+  const form = await catalogue.locator('#works-filter').boundingBox()
   const masthead = await page.getByRole('link', { name: 'YU YOUHAN ARCHIVE', exact: true }).boundingBox()
   expect(form?.x).toBeGreaterThan(720)
   expect(Math.abs((form?.y ?? 0) - (masthead?.y ?? 0))).toBeLessThan(24)

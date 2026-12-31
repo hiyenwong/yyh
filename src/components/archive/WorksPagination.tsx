@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import {
   isPlainLeftClick,
@@ -15,6 +15,7 @@ import styles from './archive.module.css'
 
 export function WorksPagination({
   action,
+  formAction,
   zh,
   draft,
   total,
@@ -23,6 +24,7 @@ export function WorksPagination({
   onPerPageChange,
 }: {
   action: string
+  formAction?: string
   zh: boolean
   draft: WorksControlState
   total: number
@@ -57,13 +59,6 @@ export function WorksPagination({
     if (target !== null && target !== page) onPageChange(target)
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      submitJump()
-    }
-  }
-
   if (total === 0) {
     return (
       <nav aria-label={zh ? '分页' : 'Pagination'} className={styles.pagination}>
@@ -83,25 +78,20 @@ export function WorksPagination({
       </span>
 
       <div className={styles.paginationPager}>
-        {page > 1 ? (
-          <Link
-            href={pageHref(page - 1)}
+          <a
+            href={page > 1 ? `${formAction ?? action}${queryString(worksStateToSearchParams({ ...draft, page: page - 1 }))}` : undefined}
             className={styles.pageButton}
+            role="link"
+            tabIndex={0}
+            aria-disabled={page === 1 ? 'true' : undefined}
             aria-label={zh ? '上一页' : 'Previous page'}
-            onClick={(event) => handlePageLinkClick(event, page - 1)}
+            onClick={(event) => {
+              if (page === 1) event.preventDefault()
+              else handlePageLinkClick(event, page - 1)
+            }}
           >
             <span aria-hidden="true">‹</span>
-          </Link>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className={styles.pageButton}
-            aria-label={zh ? '上一页' : 'Previous page'}
-          >
-            <span aria-hidden="true">‹</span>
-          </button>
-        )}
+          </a>
 
         <div className={styles.pageNumbers}>
           {items.map((item, index) => (
@@ -126,25 +116,20 @@ export function WorksPagination({
           {page} / {totalPages}
         </span>
 
-        {page < totalPages ? (
-          <Link
-            href={pageHref(page + 1)}
+          <a
+            href={page < totalPages ? `${formAction ?? action}${queryString(worksStateToSearchParams({ ...draft, page: page + 1 }))}` : undefined}
             className={styles.pageButton}
+            role="link"
+            tabIndex={0}
+            aria-disabled={page === totalPages ? 'true' : undefined}
             aria-label={zh ? '下一页' : 'Next page'}
-            onClick={(event) => handlePageLinkClick(event, page + 1)}
+            onClick={(event) => {
+              if (page === totalPages) event.preventDefault()
+              else handlePageLinkClick(event, page + 1)
+            }}
           >
             <span aria-hidden="true">›</span>
-          </Link>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className={styles.pageButton}
-            aria-label={zh ? '下一页' : 'Next page'}
-          >
-            <span aria-hidden="true">›</span>
-          </button>
-        )}
+          </a>
       </div>
 
       <label className={styles.perPageWrap}>
@@ -165,10 +150,17 @@ export function WorksPagination({
         </select>
       </label>
 
-      <div className={styles.pageJump}>
+      <form action={formAction ?? action} className={styles.pageJump} onSubmit={(event) => {
+        event.preventDefault()
+        submitJump()
+      }}>
+        {Object.entries(worksStateToSearchParams(draft)).flatMap(([name, value]) =>
+          (Array.isArray(value) ? value : value === undefined ? [] : [value]).map((part) => <input key={`${name}:${part}`} type="hidden" name={name} value={part} />),
+        )}
         <label htmlFor="works-go-to-page">{zh ? '跳至第' : 'Go to Page'}</label>
         <input
           id="works-go-to-page"
+          name="goToPage"
           type="text"
           inputMode="numeric"
           enterKeyHint="go"
@@ -176,17 +168,15 @@ export function WorksPagination({
           value={jumpValue}
           aria-label={zh ? '跳至页码' : 'Go to Page'}
           onChange={(event) => setEdited({ page, value: event.target.value })}
-          onKeyDown={handleKeyDown}
         />
         {zh && <span aria-hidden="true">页</span>}
         <button
-          type="button"
+          type="submit"
           className={styles.pageJumpGo}
-          onClick={submitJump}
         >
           {zh ? '前往' : 'Go'}
         </button>
-      </div>
+      </form>
     </nav>
   )
 }

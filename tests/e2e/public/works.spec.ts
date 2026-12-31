@@ -53,10 +53,10 @@ test('recovers invalid catalogue query bounds and keeps sort/perPage when cleari
   await expect(page.getByRole('link', { name: /Abstract painting/ })).toBeVisible()
 
   // All clears filters while keeping sort and perPage.
-  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await page.getByRole('link', { name: 'All', exact: true }).click()
   await expect(page).toHaveURL(/\/en\/works\?sort=title-asc&perPage=40$/)
   await expect(page.getByRole('checkbox', { name: 'Abstract', exact: true })).not.toBeChecked()
-  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('link', { name: 'All', exact: true })).toHaveAttribute('aria-current', 'true')
 
   // Clear Filter also clears filters while keeping sort and perPage.
   await page.getByRole('checkbox', { name: 'Figure', exact: true }).check()
@@ -70,7 +70,7 @@ test('recovers invalid catalogue query bounds and keeps sort/perPage when cleari
 test('matches MoDao works filters, Years linkage, rapid clicks, focus retention and pagination rules (PROD-05)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/en/works')
-  const filterForm = page.locator('[data-archive-page=works] form')
+  const filterForm = page.locator('#works-filter')
   await expect(filterForm.getByText('works search by', { exact: true })).toBeVisible()
   await expect(filterForm.getByRole('link', { name: /Clear Filter/ })).toBeVisible()
   // No visible Apply filters button, no From/To year inputs, no XL, no Unknown, no fabricated medium/support.
@@ -81,7 +81,7 @@ test('matches MoDao works filters, Years linkage, rapid clicks, focus retention 
   await expect(filterForm.getByRole('checkbox', { name: 'Acrylic', exact: true })).toHaveCount(0)
 
   // Present genres, decades, S/M/L are visible.
-  await expect(filterForm.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(filterForm.getByRole('link', { name: 'All', exact: true })).toHaveAttribute('aria-current', 'true')
   for (const label of ['Figure', 'Abstract', 'landscape', '70s', '80s', '90s', '00s', '10s', 'S', 'M', 'L']) {
     await expect(filterForm.getByRole('checkbox', { name: label, exact: true })).toBeAttached()
   }
@@ -163,7 +163,7 @@ test('does not resurrect stale optimistic filters after navigating back via head
   await page.getByRole('banner').getByRole('link', { name: 'Works', exact: true }).click()
   await expect(page).toHaveURL(/\/en\/works$/)
   await expect(abstractBox).not.toBeChecked()
-  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('link', { name: 'All', exact: true })).toHaveAttribute('aria-current', 'true')
 
   // Next filter click must NOT replay the old Abstract filter.
   await figureBox.check()
@@ -272,7 +272,7 @@ test('invalidates in-flight optimistic filter when clicking header Works link du
   // Click header Works before the 1.5s RSC response settles.
   await page.getByRole('banner').getByRole('link', { name: 'Works', exact: true }).click()
   await expect(abstractBox).not.toBeChecked()
-  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('link', { name: 'All', exact: true })).toHaveAttribute('aria-current', 'true')
   // Wait beyond the delayed RSC timeout to confirm Abstract is not resurrected.
   await page.waitForTimeout(2000)
   await expect(page).toHaveURL(/\/en\/works$/)
@@ -351,7 +351,7 @@ test('switches decades and overrides an active year when JavaScript is disabled 
 
 test('restores scroll position after closing an artwork opened from out-of-bounds ?page=99 (QA-06)', async ({ page }) => {
   await page.setViewportSize({ width: 540, height: 500 })
-  await page.goto('/en/works?page=99', { waitUntil: 'networkidle' })
+  await page.goto('/en/works?perPage=40&page=99', { waitUntil: 'networkidle' })
   const work = page.getByRole('link', { name: /Trees/ })
   await work.scrollIntoViewIfNeeded()
   await page.evaluate(() => {
@@ -365,7 +365,7 @@ test('restores scroll position after closing an artwork opened from out-of-bound
   expect(previousScroll).toBeGreaterThan(300)
   await expect(page.getByRole('navigation', { name: 'Artwork navigation' })).toHaveAttribute('data-keyboard-ready', 'true')
   await page.keyboard.press('Escape')
-  await expect(page).toHaveURL(/\/en\/works$/)
+  await expect(page).toHaveURL(/\/en\/works\?perPage=40$/)
   await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - previousScroll)).toBeLessThan(5)
 })
 

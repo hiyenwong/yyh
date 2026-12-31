@@ -48,7 +48,7 @@ export default async function Timeline({ params, searchParams }: {
   return <section data-archive-page="timeline" className={styles.history}>
     <h1 className="sr-only">{zh ? '年表' : 'Timeline'}</h1>
     <div className={styles.historyFilters}>
-      <div className={styles.filterHeading}><span>{zh ? '年代筛选' : 'search by'}</span><Link href={route}>{zh ? '清除筛选' : 'Clear Filter'} ×</Link></div>
+      <div className={styles.filterHeading}><span>{zh ? '年代筛选' : 'search by'}</span><Link href={route}><span>{zh ? '清除筛选' : 'Clear Filter'}</span><span aria-hidden="true">×</span></Link></div>
       <div className={styles.decades}>
         {[[undefined, 1969], [1970, 1979], [1980, 1989], [1990, 1999], [2000, 2009], [2010, 2019], [2020, undefined]].map(([from, to]) => {
           const active = values(state, 'from')[0] === from?.toString() && values(state, 'to')[0] === to?.toString()
