@@ -155,6 +155,43 @@ export async function createMfaApiContext(
   })
 }
 
+// Enrolls a newly created user via the real MFA endpoints (/login -> /enroll-begin -> /enroll-verify)
+// using a real TOTP code (zero backdoors) and installs their session cookie on the Playwright page.
+export async function enrollAndSignInNewUser(
+  page: Page,
+  baseURL: string,
+  email: string,
+  password: string,
+): Promise<void> {
+  const loginRes = await fetch(`${baseURL}/api/users/mfa/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: baseURL },
+    body: JSON.stringify({ email, password }),
+  })
+  const loginBody = (await loginRes.json()) as { mfaRequired?: boolean; enrollmentToken?: string }
+  if (loginRes.status !== 200 || loginBody.mfaRequired !== false || !loginBody.enrollmentToken) {
+    throw new Error(`Expected enrollmentToken for ${email} (${loginRes.status}): ${JSON.stringify(loginBody)}`)
+  }
+  const beginRes = await fetch(`${baseURL}/api/users/mfa/enroll-begin`, {
+    method: 'GET',
+    headers: { Authorization: `MFA ${loginBody.enrollmentToken}`, Origin: baseURL },
+  })
+  const beginBody = (await beginRes.json()) as { secret?: string }
+  if (beginRes.status !== 200 || !beginBody.secret) {
+    throw new Error(`enroll-begin failed for ${email} (${beginRes.status}): ${JSON.stringify(beginBody)}`)
+  }
+  const verifyRes = await fetch(`${baseURL}/api/users/mfa/enroll-verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `MFA ${loginBody.enrollmentToken}`, Origin: baseURL },
+    body: JSON.stringify({ code: totp(beginBody.secret, Date.now() - 30_000) }),
+  })
+  if (verifyRes.status !== 200) {
+    throw new Error(`enroll-verify failed for ${email} (${verifyRes.status}): ${await verifyRes.text()}`)
+  }
+  const token = parseSessionToken(verifyRes.headers.get('set-cookie') ?? '')
+  await page.context().addCookies([{ name: 'payload-token', value: token, url: baseURL, httpOnly: true, sameSite: 'Lax' }])
+}
+
 // Drives the real two-step /admin/login UI (credentials -> TOTP or one-time recovery code).
 export async function signInViaMfaUi(page: Page, role: E2eRole): Promise<void> {
   const factor = await nextMfaFactor(role)

@@ -14,7 +14,7 @@ beforeAll(async () => { cms = await getPayloadClient() })
 afterAll(async () => { await cms?.destroy() })
 
 it('adds only an empty child table, preserves legacy user rows, and rolls back without modifying them', async () => {
-  await cms.db.migrate({ migrations: migrations.slice(0, position) })
+  await cms.db.migrate({ migrations: [...migrations.slice(0, position), ...migrations.slice(position + 1)] })
   await run("INSERT INTO users (id, email, role, hash, salt) VALUES (101, 'legacy-editor@example.test', 'editor', 'existing-hash', 'existing-salt'), (102, 'legacy-admin@example.test', 'admin', 'admin-hash', 'admin-salt')")
   const before = await rows('SELECT * FROM users ORDER BY id')
   await cms.db.migrate()

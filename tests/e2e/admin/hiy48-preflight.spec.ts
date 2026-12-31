@@ -1,14 +1,11 @@
 import { expect } from '@playwright/test'
 import { test } from './archive-fixtures'
+import { signInPageWithMfaSession } from './mfa-helpers'
 
 for (const status of [403, 423, 500]) {
   test(`HIY-48 preflight 6 (${status}): refused immediate save preserves text and permits retry`, async ({ page }, testInfo) => {
     test.setTimeout(180_000)
-    await page.goto('/admin/login')
-    await page.getByLabel('Email').fill('editor@example.test')
-    await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_EDITOR_PASSWORD ?? '')
-    await page.getByRole('button', { name: 'Login', exact: true }).click()
-    await expect(page).toHaveURL(/\/admin\/?$/)
+    await signInPageWithMfaSession(page, 'editor')
     await page.goto('/admin/globals/aboutPage?locale=zh')
     const title = page.locator('#field-title')
     await expect(title).toBeVisible({ timeout: 60_000 })
@@ -40,8 +37,7 @@ for (const status of [403, 423, 500]) {
   test(`HIY-48 preflight 6 (${status}): refused publication preserves text and permits retry`, async ({ cms, page }, testInfo) => {
     test.setTimeout(120_000)
     const id = await cms.create('quotes', { text: 'Before publishing' }, '?draft=true&locale=zh')
-    const login = await page.request.post('/api/users/login', { data: { email: 'editor@example.test', password: process.env.E2E_EDITOR_PASSWORD } })
-    expect(login.ok()).toBeTruthy()
+    await signInPageWithMfaSession(page, 'editor')
     await page.goto(`/admin/collections/quotes/${id}?locale=zh`)
     await page.waitForLoadState('networkidle')
     const text = page.locator('#field-text')
