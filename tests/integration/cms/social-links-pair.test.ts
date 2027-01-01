@@ -27,6 +27,16 @@ const row = (id: number | string | undefined, zh: string, en: string | undefined
   url,
   _sbase_url: openedUrl,
 })
+// The real form has no _sbase_url input, so url travels bare; the copies otherwise match what the
+// form sends back after any save.
+const formRow = (id: number | string | undefined, zh: string, en: string | undefined, openedZh: string, openedEn: string | undefined, url: string): Row => ({
+  ...(id !== undefined ? { id } : {}),
+  label: zh,
+  _other_label: en,
+  _orig_label: openedZh,
+  _base_label: openedEn,
+  url,
+})
 const save = (rows: Row[]) => cms.updateGlobal({ slug: 'siteSettings', locale: 'zh', data: { socialLinks: rows } as never }) as Promise<Answer>
 const saved = async () => ((await cms.findGlobal({ slug: 'siteSettings', locale: 'all', fallbackLocale: false, depth: 0 })) as unknown as { socialLinks?: SavedRow[] }).socialLinks ?? []
 const view = (rows: SavedRow[]) => rows.map((entry) => [entry.id, entry.label.zh ?? null, entry.label.en ?? null, entry.url])
@@ -128,5 +138,40 @@ describe('the social links saved from the Chinese page', () => {
     const second = await save([row(opened.id as string, '一改', 'One', opened._orig_label!, opened._base_label, 'https://one.example', opened._sbase_url)])
     expect(second.socialLinks?.[0]).toMatchObject({ _other_label: 'One', _base_label: 'One', _orig_label: '一改' })
     expect((await saved())[0].label).toEqual({ zh: '一改', en: 'One' })
+  })
+
+  it('P1: editing only the English label with the real form payload (no _sbase_url) keeps the url', async () => {
+    // The form row carries url bare. The other-language write must carry it too, so a save that
+    // touches only the English copy can never drop the shared url, whatever the adapter does with
+    // unspecified columns.
+    const created = await save([formRow(undefined, '微博', 'Weibo', '', undefined, 'https://weibo.example')])
+    const opened = created.socialLinks![0]
+    const edited = await save([formRow(opened.id as string, '微博', 'Weibo Official', opened._orig_label!, opened._base_label!, 'https://weibo.example')])
+    expect(edited.socialLinks?.[0]).toMatchObject({ _other_label: 'Weibo Official', _base_label: 'Weibo Official' })
+    const after = await saved()
+    expect(after[0].label).toEqual({ zh: '微博', en: 'Weibo Official' })
+    expect(after[0].url).toBe('https://weibo.example')
+  })
+
+  it('P2: after duplicating a row, editing only its English label saves without a 409 and keeps the pairing', async () => {
+    await save([formRow(undefined, '微博', 'Weibo', '', undefined, 'https://weibo.example')])
+    const source = (await saved())[0]
+    const duplicateSave = await save([
+      formRow(source.id, '微博', 'Weibo', source.label.zh ?? '', source.label.en ?? undefined, source.url),
+      formRow('65b1c2d3e4f5061728394a5b6', '微博', 'Weibo', source.label.zh ?? '', source.label.en ?? undefined, source.url),
+    ])
+    expect(duplicateSave.socialLinks).toHaveLength(2)
+    const copy = (await saved())[1]
+    // Only the English copy of the duplicated row changes.
+    const edited = await save([
+      formRow(source.id, '微博', 'Weibo', source.label.zh ?? '', source.label.en ?? undefined, source.url),
+      formRow(copy.id, '微博', 'Weibo Copy', copy.label.zh ?? '', copy.label.en ?? undefined, copy.url),
+    ])
+    expect(edited.socialLinks?.[1]).toMatchObject({ _other_label: 'Weibo Copy', _base_label: 'Weibo Copy' })
+    const after = await saved()
+    expect(after.map((entry) => [entry.label.zh, entry.label.en, entry.url])).toEqual([
+      ['微博', 'Weibo', 'https://weibo.example'],
+      ['微博', 'Weibo Copy', 'https://weibo.example'],
+    ])
   })
 })

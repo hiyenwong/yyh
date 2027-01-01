@@ -49,6 +49,16 @@ function splitRow(row: Doc): SubmittedArrayRow {
   }
   const main = Object.fromEntries(Object.keys(orig).map((name) => [name, row[name]]))
   for (const name of Object.keys(sharedBase)) shared[name] = row[name]
+  // Plain keys no pair marker covers are the row's shared fields. The form only sends a _sbase_
+  // baseline when trackShared is on, so url usually arrives bare; it still rides the
+  // other-language write, and the write never depends on the adapter leaving unspecified columns
+  // alone. A paired text always has an _other_ copy in the form, so it is never taken for shared.
+  for (const [key, value] of Object.entries(row)) {
+    if (key === 'id' || value === undefined) continue
+    if ([pairPrefix, baselinePrefix, originalPrefix, sharedBaselinePrefix].some((marker) => key.startsWith(marker))) continue
+    if (key in other || key in base || key in orig || key in shared) continue
+    shared[key] = value
+  }
   return { id: rowId(row), other, base, orig, main, shared, sharedBase }
 }
 

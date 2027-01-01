@@ -32,6 +32,16 @@ describe('collectSubmittedArrays', () => {
     expect(entry.rows[1].base).toEqual({})
   })
 
+  it('sees a bare shared value (no _sbase_ baseline, as the real form sends) as shared', () => {
+    // The social-links form has no _sbase_url input: url arrives plain. It must still ride the
+    // other-language write, and a paired text with its _other_ copy must never be taken for shared.
+    const row: Row = { id: '1', label: '甲', _other_label: 'A', _orig_label: '甲', _base_label: 'A', url: 'https://x.example' }
+    const [entry] = collectSubmittedArrays({ socialLinks: [row] })
+    expect(entry.rows[0].shared).toEqual({ url: 'https://x.example' })
+    expect(entry.rows[0].sharedBase).toEqual({})
+    expect('label' in entry.rows[0].shared).toBe(false)
+  })
+
   it('finds arrays nested in groups, by path', () => {
     const [entry] = collectSubmittedArrays({ group: { socialLinks: [formRow(1, '甲', 'A', '甲', 'A')] } })
     expect(entry.path).toBe('group.socialLinks')
