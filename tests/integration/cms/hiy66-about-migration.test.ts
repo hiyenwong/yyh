@@ -38,13 +38,15 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     await cms?.destroy()
   })
 
-  it('links the 23rd migration snapshot prevId to the 21st migration (current main chain tail)', () => {
+  it('links the 23rd migration snapshot prevId to the 22nd migration (current main chain tail)', () => {
     expect(position).toBeGreaterThanOrEqual(1)
-    expect(migrations[position - 1]?.name).toBe('20270101_011923_artwork_body_merge')
+    expect(migrations[position - 1]?.name).toBe('20270101_084858_publication_gallery_body_merge')
 
-    const prev = JSON.parse(readFileSync(resolve('src/migrations/20270101_011923_artwork_body_merge.json'), 'utf8')) as { id: string }
+    const prev = JSON.parse(readFileSync(resolve('src/migrations/20270101_084858_publication_gallery_body_merge.json'), 'utf8')) as { id: string; prevId: string }
     const next = JSON.parse(readFileSync(resolve(`src/migrations/${migrationName}.json`), 'utf8')) as { id: string; prevId: string }
-    expect(prev.id).toBe('2bbf64da-bff6-4372-bf2e-a2e71ec9fa55')
+    // 第 22 号（publication_gallery_body_merge，HIY-64 #49 已合入 main）是链尾。
+    expect(prev.id).toBe('17c48b18-1852-4996-b7cd-3d7f7615df00')
+    expect(prev.prevId).toBe('2bbf64da-bff6-4372-bf2e-a2e71ec9fa55')
     expect(next.prevId).toBe(prev.id)
     expect(next.id).toBe('35e256c6-b97d-48bb-a7d6-1d961e146a2f')
   })

@@ -13,7 +13,7 @@ import { type MigrateUpArgs, type MigrateDownArgs, sql } from '@payloadcms/db-sq
 // up() 幂等：重复执行不重复建记录、不重复分流。down() 保护：任何迁移后的人为改动（重填 quote、增删金句引用、
 // 收藏图被换/增/移回）都会让 down() 拒绝执行并提示恢复迁移前快照；干净状态下 down() 还原 quote 文本、
 // 撤回引用、把 collectionPhotos 移回 photos，且绝不修改或删除任何 quotes 行。迁移快照经 payload migrate:create
-// 自动接链：prevId = 当时 main 链尾 20270101_011923_artwork_body_merge 的 id；HIY-51/HIY-64 合入后 rebase 重新接链。
+// 自动接链：prevId = 当时 main 链尾 20270101_084858_publication_gallery_body_merge（第 22 号，HIY-64 #49）的 id。
 
 type Db = MigrateUpArgs['db']
 type Row = Record<string, unknown>
