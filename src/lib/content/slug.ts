@@ -22,6 +22,13 @@ export type SlugSource = {
   titleZh?: Title
   // A year, or a stored date that starts with one ('1993', '1993-05-01', an ISO timestamp).
   date?: string | number | null
+  // The stored kind of a taxonomy term. Required for terms: it selects their year (a term has
+  // no date, so the creation year stands in) and applies the genre lock.
+  termKind?: string | null
+  // When the term was saved. Left out for a new one, which counts as now.
+  createdAt?: string | null
+  // The collection slug. Required for biography events, whose addresses are page anchors.
+  collection?: string
   taken: TakenSlugs
   randomSuffix?: RandomSuffix
 }
@@ -35,11 +42,9 @@ export type SlugRequest = SlugSource & {
   published?: boolean
   // The editor asks for a new address from the present title and date.
   regenerate?: boolean
-  // The stored kind of a taxonomy term. Required for terms, or the genre lock does not apply.
-  termKind?: string | null
 }
 
-export type SlugResult = { ok: true; slug: string } | { ok: false; error: 'invalid' | 'taken' | 'locked' }
+export type SlugResult = { ok: true; slug: string } | { ok: false; error: 'invalid' | 'reserved' | 'taken' | 'locked' }
 
 const shortRandom: RandomSuffix = () => crypto.randomUUID().slice(0, 8)
 
@@ -60,6 +65,18 @@ function titleSlug(title: Title): string {
 // The home page, the work filters and their order name these genres in code.
 function isCodeReferenced(termKind: Title, slug: string): boolean {
   return termKind === 'genre' && (homeGenres as readonly string[]).includes(slug)
+}
+
+// Whether a stored term may be deleted or saved with this change of kind. A genre the code
+// names keeps both; its address is locked by resolveSlug.
+export function allowsTermChange(stored: { kind: string; slug: string }, change: 'delete' | { kind?: string | null }): boolean {
+  if (!isCodeReferenced(stored.kind, stored.slug)) return true
+  return change !== 'delete' && (change.kind === undefined || change.kind === stored.kind)
+}
+
+// "#content" is the skip link's target, and a biography event's address is its timeline anchor.
+function reservedSlugs(collection: string | undefined): string[] {
+  return collection === 'biographyEvents' ? ['content'] : []
 }
 
 function allTaken({ main, latestDrafts }: TakenSlugs): Set<string> {
@@ -89,26 +106,28 @@ function freeRandom(prefix: string, taken: Set<string>, randomSuffix: RandomSuff
   return slug
 }
 
-// English title, else the Latin text of the Chinese one, else year and number, else (no year) random.
-export function generateSlug({ titleEn, titleZh, date, taken, randomSuffix = shortRandom }: SlugSource): string {
-  const used = allTaken(taken)
+// English title, else the Latin text of the Chinese one, else year and number, else (no year) a
+// temporary random one, which the editor can regenerate once the date is filled in.
+export function generateSlug({ titleEn, titleZh, date, termKind, createdAt, collection, taken, randomSuffix = shortRandom }: SlugSource): string {
+  const used = new Set([...allTaken(taken), ...reservedSlugs(collection)])
   const base = titleSlug(titleEn) || titleSlug(titleZh)
   if (base) return numbered(base, used)
-  const year = /^(\d{4})(?!\d)/.exec(String(date ?? ''))?.[1]
+  const year = /^(\d{4})(?!\d)/.exec(String((termKind ? createdAt ?? new Date().toISOString() : date) ?? ''))?.[1]
   return year ? yearSlug(year, used) : freeRandom('', used, randomSuffix)
 }
 
 // An existing address never follows the title by itself. A typed one is taken as it is or
 // refused, never renumbered. After the first publication, and for a genre the code names,
 // it cannot change at all.
-export function resolveSlug({ manual, current, published = false, regenerate = false, termKind, ...source }: SlugRequest): SlugResult {
+export function resolveSlug({ manual, current, published = false, regenerate = false, ...source }: SlugRequest): SlugResult {
   const typed = manual?.trim()
   if (current) {
     if (!regenerate && (!typed || typed === current)) return { ok: true, slug: current }
-    if (published || isCodeReferenced(termKind, current)) return { ok: false, error: 'locked' }
+    if (published || isCodeReferenced(source.termKind, current)) return { ok: false, error: 'locked' }
   }
   if (regenerate || !typed) return { ok: true, slug: generateSlug(source) }
   if (!isValidSlug(typed)) return { ok: false, error: 'invalid' }
+  if (reservedSlugs(source.collection).includes(typed)) return { ok: false, error: 'reserved' }
   if (allTaken(source.taken).has(typed)) return { ok: false, error: 'taken' }
   return { ok: true, slug: typed }
 }

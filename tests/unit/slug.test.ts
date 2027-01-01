@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { duplicateSlug, generateSlug, isValidSlug, normalizeSlug, resolveSlug } from '../../src/lib/content/slug'
+import { allowsTermChange, duplicateSlug, generateSlug, isValidSlug, normalizeSlug, resolveSlug } from '../../src/lib/content/slug'
 
 // Addresses of other records: main rows and latest drafts.
 const used = (main: string[] = [], latestDrafts: string[] = []) => ({ main, latestDrafts })
@@ -167,6 +167,67 @@ describe('genre slugs the code refers to', () => {
   it('leaves other genres, other term kinds and other collections free', () => {
     for (const request of [{ termKind: 'genre', current: 'still-life' }, { termKind: 'medium', current: 'figure' }, { current: 'figure' }]) {
       expect(resolveSlug({ ...request, manual: 'other', taken: none })).toEqual({ ok: true, slug: 'other' })
+    }
+  })
+})
+
+describe('taxonomy terms, which have no date', () => {
+  it('numbers a Chinese-only name within its creation year', () => {
+    expect(generateSlug({ termKind: 'medium', titleZh: '油画', createdAt: '2027-01-02T08:00:00.000Z', taken: used(['2027-1']) })).toBe('2027-2')
+  })
+
+  it('takes the present year for a term not saved yet', () => {
+    expect(generateSlug({ termKind: 'support', titleZh: '纸本', taken: none })).toBe(`${new Date().getUTCFullYear()}-1`)
+  })
+
+  it('ignores a date and still prefers the Latin name', () => {
+    expect(generateSlug({ termKind: 'medium', titleEn: 'Ink', date: 1993, taken: none })).toBe('ink')
+    expect(generateSlug({ termKind: 'medium', date: 1993, createdAt: '2027-01-02', taken: none })).toBe('2027-1')
+  })
+
+  it('does not use the creation year for other records', () => {
+    expect(generateSlug({ titleZh: '无题', createdAt: '2027-01-02', taken: none, randomSuffix: suffixes('ab12cd34') })).toBe('ab12cd34')
+  })
+})
+
+describe('a temporary address', () => {
+  it('can be rebuilt by hand once the date is filled in', () => {
+    expect(resolveSlug({ current: 'ab12cd34', regenerate: true, date: '1993', taken: none })).toEqual({ ok: true, slug: '1993-1' })
+  })
+})
+
+describe('the reserved timeline anchor', () => {
+  const collection = 'biographyEvents'
+
+  it('is never generated for a biography event', () => {
+    expect(generateSlug({ collection, titleEn: 'Content', taken: none })).toBe('content-2')
+  })
+
+  it('is refused when typed', () => {
+    expect(resolveSlug({ collection, manual: 'content', taken: none })).toEqual({ ok: false, error: 'reserved' })
+    expect(resolveSlug({ collection, current: '1993-1', manual: 'content', taken: none })).toEqual({ ok: false, error: 'reserved' })
+  })
+
+  it('is left alone where it already exists, and free elsewhere', () => {
+    expect(resolveSlug({ collection, current: 'content', manual: 'content', taken: none })).toEqual({ ok: true, slug: 'content' })
+    expect(resolveSlug({ collection: 'articles', manual: 'content', taken: none })).toEqual({ ok: true, slug: 'content' })
+  })
+})
+
+describe('allowsTermChange', () => {
+  it.each(['figure', 'abstract', 'landscape'])('locks kind and deletion of the genre %s', (slug) => {
+    const stored = { kind: 'genre', slug }
+    expect(allowsTermChange(stored, 'delete')).toBe(false)
+    expect(allowsTermChange(stored, { kind: 'medium' })).toBe(false)
+    expect(allowsTermChange(stored, { kind: null })).toBe(false)
+    expect(allowsTermChange(stored, { kind: 'genre' })).toBe(true)
+    expect(allowsTermChange(stored, {})).toBe(true)
+  })
+
+  it('leaves every other term free', () => {
+    for (const stored of [{ kind: 'genre', slug: 'still-life' }, { kind: 'medium', slug: 'figure' }]) {
+      expect(allowsTermChange(stored, 'delete')).toBe(true)
+      expect(allowsTermChange(stored, { kind: 'support' })).toBe(true)
     }
   })
 })
