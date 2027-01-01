@@ -104,7 +104,7 @@ describe('HIY-61 artwork body merge (A08), snapshot integrity, privacy, HIY-16, 
     // The publication gallery merge (#22) and HIY-66 A26 (#23) append after this one.
     expect(position).toBe(migrations.length - 3)
     expect(migrations[position + 1]?.name).toBe('20270101_084858_publication_gallery_body_merge')
-    expect(migrations[position + 2]?.name).toBe('20270101_084330_hiy66_about_sections')
+    expect(migrations[position + 2]?.name).toBe('20270101_203132_hiy66_about_sections')
     expect(migrationName > '20261231_142056_hiy53_published_at_precision').toBe(true)
 
     const base = JSON.parse(readFileSync(resolve('src/migrations/20261231_142056_hiy53_published_at_precision.json'), 'utf8')) as {

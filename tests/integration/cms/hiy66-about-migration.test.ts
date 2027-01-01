@@ -48,7 +48,7 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     expect(prev.id).toBe('17c48b18-1852-4996-b7cd-3d7f7615df00')
     expect(prev.prevId).toBe('2bbf64da-bff6-4372-bf2e-a2e71ec9fa55')
     expect(next.prevId).toBe(prev.id)
-    expect(next.id).toBe('35e256c6-b97d-48bb-a7d6-1d961e146a2f')
+    expect(next.id).toBe('e9a20850-4cda-4e34-b636-d2c3fb472aa4')
   })
 
   it('splits the quote attribution, never touches quotes id=1, splits photos, and is idempotent', async () => {

@@ -3380,20 +3380,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "summary": {
-          "name": "summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "authors": {
           "name": "authors",
           "type": "text",
@@ -3424,6 +3410,34 @@
         },
         "bibliography": {
           "name": "bibliography",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "search_text": {
+          "name": "search_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "body_backup": {
+          "name": "body_backup",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -3945,20 +3959,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "version_summary": {
-          "name": "version_summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "version_body": {
-          "name": "version_body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "version_authors": {
           "name": "version_authors",
           "type": "text",
@@ -3989,6 +3989,34 @@
         },
         "version_bibliography": {
           "name": "version_bibliography",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version_body": {
+          "name": "version_body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version_summary": {
+          "name": "version_summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version_search_text": {
+          "name": "version_search_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version_body_backup": {
+          "name": "version_body_backup",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -8568,6 +8596,6 @@
   "internal": {
     "indexes": {}
   },
-  "id": "35e256c6-b97d-48bb-a7d6-1d961e146a2f",
+  "id": "e9a20850-4cda-4e34-b636-d2c3fb472aa4",
   "prevId": "17c48b18-1852-4996-b7cd-3d7f7615df00"
 }
