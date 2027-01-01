@@ -54,18 +54,22 @@ function isFilled(value: unknown): value is string {
   return typeof value === 'string' && Boolean(value.trim())
 }
 
-// --- 署名剥离（冻结实现，勿引用运行时代码） ---
+// --- 署名剥离（冻结实现，勿引用运行时代码；评审 L236：已剥过署名的文本绝不二次剥离） ---
 
-function splitAttribution(value: string): { text: string; author: string } {
+// 双破折号优先整体作为分隔符；单破折号取最后一个。尾部按署名处理需通过启发式：
+// 署名应短于正文、不超过 40 字符、不以句读终止（如 "Painting — like life — is beautiful." 的内部
+// 破折号不是署名；"1943–2023" 这类等长区间也不剥离），否则整体视为正文。
+export function splitAttribution(value: string): { text: string; author: string } {
   const trimmed = value.trim()
-  // 双破折号优先整体作为分隔符；单破折号取最后一个（正文里的年份区间等不受影响）。
   const double = trimmed.lastIndexOf('——')
   const single = Math.max(trimmed.lastIndexOf('—'), trimmed.lastIndexOf('–'))
   const cut = double > 0 ? double : single > 0 ? single : -1
   if (cut < 0) return { text: trimmed, author: '' }
   const text = trimmed.slice(0, cut).trim()
   const author = trimmed.slice(cut).replace(/^[—–]+/, '').trim()
-  if (!text || !author) return { text: trimmed, author: '' }
+  if (!text || !author || author.length > 40 || /[.。!！?？]$/.test(author) || text.length <= author.length) {
+    return { text: trimmed, author: '' }
+  }
   return { text, author }
 }
 
@@ -107,7 +111,8 @@ function findReusableQuote(quotes: QuoteRow[], legacy: Partial<Record<'en' | 'zh
     const matches = wanted.every(({ locale, text, author }) => {
       const stored = quote.locales[locale]
       if (!stored || !isFilled(stored.text)) return false
-      return normalizeText(splitAttribution(stored.text).text) === text && normalizeText(stored.author) === author
+      // L236：候选已存文本直接比对（不再二次剥离）；带内嵌署名的候选不算干净记录，不参与复用。
+      return normalizeText(stored.text) === text && normalizeText(stored.author) === author
     })
     if (matches) return quote
   }
@@ -115,13 +120,13 @@ function findReusableQuote(quotes: QuoteRow[], legacy: Partial<Record<'en' | 'zh
 }
 
 // P2（评审 L225）：up() 写入一条哨兵 rel（path='hiy66AboutQuote'，数据行非 schema），quotes_id 记录所链金句、
-// "order" 记录双语规范化正文的 FNV-1a 指纹；down() 据此校验所链记录未被换绑或改文，任一不符 fail-closed 拒绝并报清单。
+// "order" 记录双语规范化正文的 FNV-1a 指纹；down() 据此校验所链记录未被换绑或改文，任一不符 fail-closed 拒绝并报清单。L236：指纹只规范化空白，不二次剥离。
 const sentinelPath = 'hiy66AboutQuote'
 
 function quoteFingerprint(locales: Partial<Record<'en' | 'zh', QuoteLocale>>): number {
-  const en = normalizeText(splitAttribution(locales.en?.text ?? '').text)
-  const zh = normalizeText(splitAttribution(locales.zh?.text ?? '').text)
-  const value = `${en}${zh}`
+  const en = normalizeText(locales.en?.text ?? '')
+  const zh = normalizeText(locales.zh?.text ?? '')
+  const value = `${en} ${zh}`
   let hash = 0x811c9dc5
   for (let index = 0; index < value.length; index += 1) {
     hash ^= value.charCodeAt(index)
@@ -233,7 +238,8 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
         if (!isFilled(legacyValue)) continue
         const expected = splitAttribution(legacyValue)
         const actual = handover[locale]
-        if (!actual || normalizeText(splitAttribution(actual.text).text) !== normalizeText(expected.text)) {
+        // L236：已存文本是已剥一次署名的结果，直接规范化比对，绝不二次剥离。
+        if (!actual || normalizeText(actual.text) !== normalizeText(expected.text)) {
           handoverFailures.push(`${locale} text`)
         } else if (normalizeText(actual.author) !== normalizeText(expected.author)) {
           handoverFailures.push(`${locale} author`)
@@ -335,7 +341,8 @@ export async function down({ db, payload }: MigrateDownArgs): Promise<void> {
         const item = quoteLocales[locale]
         if (!item || !isFilled(item.text)) continue
         const separator = locale === 'zh' ? '——' : ' — '
-        const restored = `${splitAttribution(item.text).text.trim()}${isFilled(item.author) ? `${separator}${item.author.trim()}` : ''}`
+        // L236：已存文本不再二次剥离，原样接回署名后缀。
+        const restored = `${item.text.trim()}${isFilled(item.author) ? `${separator}${item.author.trim()}` : ''}`
         await db.run(sql.raw(`UPDATE about_page_locales SET quote = ${sqlString(restored)} WHERE _parent_id = ${pageId} AND _locale = '${locale}'`))
         quoteRestored = true
       }

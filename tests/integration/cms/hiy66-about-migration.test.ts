@@ -278,4 +278,33 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     await migrations[position].down(upArgs())
     expect(await rows('PRAGMA foreign_key_check')).toEqual([])
   })
+
+  it('keeps dash-rich text intact through the split and the rollback (review L236)', async () => {
+    const DASH_EN = 'Painting — like life — is beautiful. — Yu Youhan'
+    const DASH_ZH = '绘画——如生命——是美丽的。——余友涵'
+    const STRIP_EN = 'Painting — like life — is beautiful.'
+    const STRIP_ZH = '绘画——如生命——是美丽的。'
+    await run(`UPDATE about_page_locales SET quote = '${DASH_EN}' WHERE _parent_id = 1 AND _locale = 'en'`)
+    await run(`UPDATE about_page_locales SET quote = '${DASH_ZH}' WHERE _parent_id = 1 AND _locale = 'zh'`)
+    const before = Number((await rows(`SELECT COUNT(*) AS c FROM quotes`))[0].c)
+    await migrations[position].up(upArgs())
+    expect(await rows(`SELECT COUNT(*) AS c FROM quotes`)).toEqual([{ c: before + 1 }])
+    const dashId = Number((await rows(`SELECT q.id FROM quotes q ORDER BY q.id DESC LIMIT 1`))[0].id)
+    // The stored text keeps its internal dashes; only the attribution is stripped (L236: no double strip).
+    expect(await rows(`SELECT text, author, _locale FROM quotes_locales WHERE _parent_id = ${dashId} ORDER BY _locale`)).toEqual([
+      { text: STRIP_EN, author: 'Yu Youhan', _locale: 'en' },
+      { text: STRIP_ZH, author: '余友涵', _locale: 'zh' },
+    ])
+    expect(await rows(`SELECT path, quotes_id FROM about_page_rels WHERE path = 'quotes'`)).toEqual([{ path: 'quotes', quotes_id: dashId }])
+    // Idempotent re-run leaves a single sentinel row.
+    await migrations[position].up(upArgs())
+    expect(await rows(`SELECT COUNT(*) AS c FROM about_page_rels WHERE path = 'hiy66AboutQuote'`)).toEqual([{ c: 1 }])
+    // A clean down restores the original legacy strings byte-for-byte.
+    await migrations[position].down(upArgs())
+    expect(await rows(`SELECT quote, _locale FROM about_page_locales WHERE _parent_id = 1 ORDER BY _locale`)).toEqual([
+      { quote: DASH_EN, _locale: 'en' },
+      { quote: DASH_ZH, _locale: 'zh' },
+    ])
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+  })
 })
