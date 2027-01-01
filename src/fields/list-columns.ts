@@ -12,3 +12,7 @@ export const exhibitionPeriodColumn = listColumn('period', 'Period', '展期', '
 export const exhibitionStatusColumn = listColumn('exhibitionStatus', 'Status', '状态', 'ExhibitionStatusCell')
 
 export const exhibitionPublicationColumn = listColumn('publicationStatus', 'Publication Status', '发布状态', 'ExhibitionPublicationCell')
+// `mediaThumbnail` (not `thumbnail`): the upload `sizes.thumbnail` group is hoisted to a top-level
+// field of the same name when the list columns are flattened, which would duplicate the column.
+export const mediaThumbnailColumn = listColumn('mediaThumbnail', 'Thumbnail', '缩略图', 'MediaThumbnailCell')
+export const mediaCaptionColumn = listColumn('mediaCaption', 'Caption', '图片说明', 'MediaCaptionCell')

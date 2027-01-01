@@ -43,6 +43,9 @@ import { PublishedAtCell as PublishedAtCell_07f513c68167caf320c51b8dc6c45309 } f
 import { PublishedAtField as PublishedAtField_b9c83caab4b285d24704bf39fd331205 } from '../../../components/admin/PublishedAtField'
 import { RetiredImage as RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819 } from '../../../components/admin/RetiredImage'
 import { BiographyRestore as BiographyRestore_028ba206254045f5a6931a3fb703c0b4 } from '../../../components/admin/BiographyRestore'
+import { MediaThumbnailCell as MediaThumbnailCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
+import { MediaCaptionCell as MediaCaptionCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
+import { MediaUsedInCell as MediaUsedInCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { MediaReferences as MediaReferences_9b767517b1b7a377a9d61f0e1f070d15 } from '../../../components/admin/MediaReferences'
 import { PublishMenu as PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505 } from '../../../components/admin/PublishMenu'
 import { RevertToPublished as RevertToPublished_63cb1cc18249b09dfec7971044c30024 } from '../../../components/admin/RevertToPublished'
@@ -113,6 +116,9 @@ export const importMap = {
   "/components/admin/PublishedAtField#PublishedAtField": PublishedAtField_b9c83caab4b285d24704bf39fd331205,
   "/components/admin/RetiredImage#RetiredImage": RetiredImage_c3b5fb41d8f8217904cb15eacb6dc819,
   "/components/admin/BiographyRestore#BiographyRestore": BiographyRestore_028ba206254045f5a6931a3fb703c0b4,
+  "/components/admin/ListCells#MediaThumbnailCell": MediaThumbnailCell_07f513c68167caf320c51b8dc6c45309,
+  "/components/admin/ListCells#MediaCaptionCell": MediaCaptionCell_07f513c68167caf320c51b8dc6c45309,
+  "/components/admin/ListCells#MediaUsedInCell": MediaUsedInCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/MediaReferences#MediaReferences": MediaReferences_9b767517b1b7a377a9d61f0e1f070d15,
   "/components/admin/PublishMenu#PublishMenu": PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505,
   "/components/admin/RevertToPublished#RevertToPublished": RevertToPublished_63cb1cc18249b09dfec7971044c30024,

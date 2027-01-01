@@ -357,6 +357,9 @@ export interface TaxonomyTerm {
  */
 export interface Media {
   id: number;
+  /**
+   * Briefly describe the image for screen readers and as fallback text if the image fails to load. Required in both Chinese and English.
+   */
   alt: string;
   _other_alt?: string | null;
   _base_alt?:
@@ -421,7 +424,19 @@ export interface Media {
     | boolean
     | null;
   credit?: string | null;
+  /**
+   * Not shown on website. Optional internal copyright note for archive management.
+   */
   copyright?: string | null;
+  usedIn?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1850,6 +1865,7 @@ export interface MediaSelect<T extends boolean = true> {
   _orig_gallerySection?: T;
   credit?: T;
   copyright?: T;
+  usedIn?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

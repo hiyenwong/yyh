@@ -1,0 +1,99 @@
+.thumbnailCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  max-width: 100%;
+  text-decoration: none;
+  color: inherit;
+}
+
+.thumbFrame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--style-radius-s);
+  border: 1px solid var(--theme-elevation-150);
+  background: var(--theme-elevation-50);
+  overflow: hidden;
+}
+
+.thumbImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumbEmpty {
+  color: var(--theme-elevation-450);
+  font-size: 0.85rem;
+}
+
+.filename {
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.captionCell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  max-width: 320px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  color: inherit;
+}
+
+.captionPrimary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.captionSecondary {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--theme-elevation-500);
+  font-size: 0.875em;
+}
+
+.usedIn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sectionPill {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.unused {
+  color: var(--theme-elevation-500);
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .filename {
+    max-width: 110px;
+  }
+
+  .captionCell {
+    max-width: 220px;
+  }
+}
