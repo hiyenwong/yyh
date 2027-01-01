@@ -245,6 +245,7 @@ function zhAltByFilename(): Map<string, string> {
   collect(zh.featuredPortrait)
   collect(zh.studioLogo)
   for (const image of zh.aboutPhotos ?? []) collect(image)
+  for (const image of zh.collectionPhotos ?? []) collect(image)
   return map
 }
 
@@ -421,7 +422,35 @@ export async function importLocalDesign(cms: Payload) {
   for (const [index, image] of (en.aboutPhotos ?? []).entries()) {
     photos.push(await saveImage(image, zh.aboutPhotos?.[index] ?? image))
   }
+  const collectionPhotos: number[] = []
+  for (const [index, image] of (en.collectionPhotos ?? []).entries()) {
+    collectionPhotos.push(await saveImage(image, zh.collectionPhotos?.[index] ?? image))
+  }
   const logo = en.studioLogo && zh.studioLogo && await saveImage(en.studioLogo, zh.studioLogo)
+
+  async function saveAboutQuotes(): Promise<number[]> {
+    const ids: number[] = []
+    const { docs: published } = await cms.find({ collection: 'quotes', locale: 'all', fallbackLocale: false, depth: 0, limit: 0 })
+    for (const [index, quote] of (en.aboutQuotes ?? []).entries()) {
+      const translated = zh.aboutQuotes?.[index]
+      const record = published.find((doc) => {
+        const text = doc.text as unknown as Record<string, string | undefined>
+        return text?.en === quote.text || (translated !== undefined && text?.zh === translated.text)
+      })
+      if (record) {
+        ids.push(record.id)
+        continue
+      }
+      const doc = await cms.create({ collection: 'quotes', locale: 'en', draft: true, data: { text: quote.text, author: quote.author } })
+      await cms.update({
+        collection: 'quotes', id: doc.id, locale: 'zh',
+        data: { text: translated?.text, author: translated?.author, _status: 'published' },
+      })
+      ids.push(doc.id)
+    }
+    return ids
+  }
+  const aboutQuoteIds = await saveAboutQuotes()
 
   const home = await cms.findGlobal({ slug: 'homePage', depth: 0 })
   const hasWorks = Object.values(homeWorkFields).some((field) => home[field]?.length)
@@ -457,9 +486,10 @@ export async function importLocalDesign(cms: Payload) {
         slug: 'aboutPage', locale, data: {
           title: about.title ?? (locale === 'zh' ? '余友涵' : 'Yu Youhan'),
           biography: about.biography ?? (info.bioText ? plainTextBody([info.bioText]) : undefined),
-          quote: about.quote ?? info.quote,
+          quotes: about.quotes?.length ? about.quotes : aboutQuoteIds,
           portrait: about.portrait ?? portrait,
           photos: about.photos?.length ? about.photos : photos,
+          collectionPhotos: about.collectionPhotos?.length ? about.collectionPhotos : collectionPhotos,
         },
       })
     }

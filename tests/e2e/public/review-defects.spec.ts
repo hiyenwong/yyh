@@ -46,14 +46,24 @@ for (const locale of pageLocales) {
     for (const width of [768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 })
       await page.goto(`/${locale}/about`)
-      const quote = (await page.locator('[class*=aboutQuote]').boundingBox())!
-      const photo = (await page.locator('main figure').first().boundingBox())!
-      const collection = (await page.locator('main figure').nth(1).boundingBox())!
+      const quote = (await page.locator('[data-section="quotes"]').boundingBox())!
+      const photo = (await page.locator('[data-section="photograph"]').boundingBox())!
+      const collection = (await page.locator('[data-section="collection"]').boundingBox())!
       expect(Math.abs(photo.width / photo.height - 890 / 790)).toBeLessThan(0.01)
       expect(Math.abs(quote.height - photo.height)).toBeLessThan(2)
       expect(Math.abs(collection.height - photo.height)).toBeLessThan(2)
       expect(Math.abs(quote.y - (photo.y + photo.height / 2))).toBeLessThan(2)
       expect(collection.y).toBeGreaterThanOrEqual(photo.y + photo.height)
+      // DC-010 N=1: the single image sits in a centred 1:1 slot at 45% of the gallery.
+      for (const section of ['photograph', 'collection']) {
+        const frame = page.locator(`[data-section="${section}"] [class*=aboutPhotoFrame]`)
+        await expect(frame).toBeVisible()
+        const box = (await frame.boundingBox())!
+        const gallery = (await page.locator(`[data-section="${section}"] [class*=aboutGallery]`).boundingBox())!
+        expect(Math.abs(box.width / box.height - 1)).toBeLessThan(0.01)
+        expect(Math.abs(box.width / gallery.width - 0.45)).toBeLessThan(0.02)
+        expect(Math.abs(box.x + box.width / 2 - (gallery.x + gallery.width / 2))).toBeLessThan(1)
+      }
     }
   })
   // PROD-01: a label wider than the year column ("Undated", "日期未录", a year range) must never run into the entries.
@@ -153,8 +163,9 @@ test('matches MoDao wording across header, timeline, about and details while pre
   }
 
   await page.goto('/en/about')
-  await expect(page.locator('main figure figcaption').first()).toHaveText('photograph')
-  await expect(page.locator('main figure figcaption').nth(1)).toHaveText('collection')
+  await expect(page.locator('[data-section="photograph"] h2')).toHaveText('photograph')
+  await expect(page.locator('[data-section="collection"] h2')).toHaveText('collection')
+  await expect(page.locator('[data-section="quotes"] h2')).toHaveText('quotes')
 
   await page.goto('/en/articles/yu-youhan-and-his-mountains')
   await expect(page.locator('[class*=detailByline]')).toHaveText('Author: Zhao Chuan, 2004')

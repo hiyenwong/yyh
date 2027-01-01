@@ -1,0 +1,171 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { sql, type SQLiteAdapter } from '@payloadcms/db-sqlite'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { Migration, Payload } from 'payload'
+import { getArchive } from '../../../src/lib/content/archive'
+import { getPayloadClient } from '../../../src/lib/payload/server'
+import { migrations as registered } from '../../../src/migrations'
+
+const migrations = registered as Migration[]
+const position = migrations.findIndex(({ name }) => name.endsWith('hiy66_about_sections'))
+const migrationName = migrations[position]?.name ?? ''
+
+const LEGACY_EN = 'A sorrowful soul’s longing for beauty, this is my painting. — Yu Youhan'
+const LEGACY_ZH = '一个忧伤的灵魂对美的向往，这就是我的绘画。——余友涵'
+const TEXT_EN = 'A sorrowful soul’s longing for beauty, this is my painting.'
+const TEXT_ZH = '一个忧伤的灵魂对美的向往，这就是我的绘画。'
+const POLLUTED_ZH = '__menu_probe_1798636195163'
+
+describe('HIY-66 SQLite migration: quote attribution split and photo split', () => {
+  let cms: Payload
+
+  const run = (statement: string) => (cms.db as unknown as SQLiteAdapter).drizzle.run(sql.raw(statement))
+  const rows = async (statement: string) =>
+    (await (cms.db as unknown as SQLiteAdapter).drizzle.all(sql.raw(statement))) as Record<string, unknown>[]
+  const upArgs = () => ({ db: (cms.db as unknown as SQLiteAdapter).drizzle, payload: cms, req: {} }) as never
+
+  const tableColumns = async (table: string): Promise<string[]> => {
+    const info = await rows(`PRAGMA table_info("${table}")`)
+    return info.map((column) => String(column.name))
+  }
+
+  beforeAll(async () => {
+    cms = await getPayloadClient()
+  })
+
+  afterAll(async () => {
+    await cms?.destroy()
+  })
+
+  it('links the 23rd migration snapshot prevId strictly to the 21st migration snapshot', () => {
+    expect(position).toBeGreaterThanOrEqual(1)
+    expect(migrations[position - 1]?.name).toBe('20270101_011923_artwork_body_merge')
+
+    const next = JSON.parse(readFileSync(resolve(`src/migrations/${migrationName}.json`), 'utf8')) as { id: string; prevId: string }
+    // 第 22 号（artwork_body_merge）与本迁移并行衔接同一第 21 号快照；待 HIY-51/HIY-64 合入后 rebase 刷 prevId。
+    expect(next.prevId).toBe('5fe3177a-7d3f-4f9f-9bd4-b829bb678c05')
+  })
+
+  it('splits the quote attribution, never touches quotes id=1, splits photos, and is idempotent', async () => {
+    await cms.db.migrate({ migrations: migrations.slice(0, position) })
+
+    // Seed a pre-HIY66 about page: legacy quote with attribution, four photos (two are collection images).
+    const stamp = '2027-01-01T00:00:00.000Z'
+    await run(`INSERT INTO about_page (id, created_at, updated_at) VALUES (1, '${stamp}', '${stamp}')`)
+    await run(`INSERT INTO about_page_locales (quote, collections, _locale, _parent_id) VALUES
+      ('${LEGACY_EN}', 'Legacy collection text', 'en', 1),
+      ('${LEGACY_ZH}', '旧馆藏文字', 'zh', 1)`)
+    await run(`INSERT INTO media (id, filename, url, width, height, created_at, updated_at) VALUES
+      (1, 'modao-local-portrait-archive.webp', '/api/media/file/modao-local-portrait-archive.webp', 1200, 834, '${stamp}', '${stamp}'),
+      (2, 'modao-local-collection-study.webp', '/api/media/file/modao-local-collection-study.webp', 785, 1200, '${stamp}', '${stamp}'),
+      (3, 'other-archive.webp', '/api/media/file/other-archive.webp', 800, 600, '${stamp}', '${stamp}'),
+      (4, 'plain-snapshot.webp', '/api/media/file/plain-snapshot.webp', 800, 600, '${stamp}', '${stamp}')`)
+    await run(`INSERT INTO media_locales (alt, _locale, _parent_id) VALUES
+      ('Portrait archive', 'en', 1), ('肖像档案', 'zh', 1),
+      ('Collection study', 'en', 2), ('收藏习作', 'zh', 2),
+      ('collection', 'en', 3), ('藏品', 'zh', 3),
+      ('Snapshot', 'en', 4), ('快照', 'zh', 4)`)
+    await run(`INSERT INTO about_page_rels ("order", parent_id, path, media_id) VALUES
+      (0, 1, 'photos', 1), (1, 1, 'photos', 2), (2, 1, 'photos', 3), (3, 1, 'photos', 4)`)
+    // quotes id=1: en matches the normalized text (would tempt a reuse) but zh is polluted; id=2 is unrelated.
+    await run(`INSERT INTO quotes (id, created_at, updated_at, _status) VALUES
+      (1, '${stamp}', '${stamp}', 'published'), (2, '${stamp}', '${stamp}', 'published')`)
+    await run(`INSERT INTO quotes_locales (text, author, _locale, _parent_id) VALUES
+      ('${TEXT_EN}', NULL, 'en', 1), ('${POLLUTED_ZH}', NULL, 'zh', 1),
+      ('Unrelated quote', 'Someone', 'en', 2), ('无关金句', '某人', 'zh', 2)`)
+
+    await cms.db.migrate()
+    expect(await tableColumns('about_page_rels')).toContain('quotes_id')
+
+    // The polluted quotes id=1 was not reused, modified, or deleted: a new published quote was created instead.
+    expect(await rows(`SELECT text, author FROM quotes_locales WHERE _parent_id = 1 ORDER BY _locale`)).toEqual([
+      { text: TEXT_EN, author: null },
+      { text: POLLUTED_ZH, author: null },
+    ])
+    const created = await rows(`SELECT q.id, q._status FROM quotes q WHERE q.id NOT IN (1, 2)`)
+    expect(created).toHaveLength(1)
+    const createdId = Number(created[0].id)
+    expect(created[0]._status).toBe('published')
+    expect(await rows(`SELECT text, author, _locale FROM quotes_locales WHERE _parent_id = ${createdId} ORDER BY _locale`)).toEqual([
+      { text: TEXT_EN, author: 'Yu Youhan', _locale: 'en' },
+      { text: TEXT_ZH, author: '余友涵', _locale: 'zh' },
+    ])
+
+    // The about page links the new quote first and the retired quote field is cleared.
+    expect(await rows(`SELECT path, quotes_id, "order" FROM about_page_rels WHERE path = 'quotes'`)).toEqual([
+      { path: 'quotes', quotes_id: createdId, order: 0 },
+    ])
+    expect(await rows(`SELECT quote FROM about_page_locales WHERE _parent_id = 1 ORDER BY _locale`)).toEqual([{ quote: null }, { quote: null }])
+
+    // Photo split: filename collection-study (2) and alt 'collection' (3) move; 1 and 4 stay.
+    expect((await rows(`SELECT media_id FROM about_page_rels WHERE path = 'photos' ORDER BY "order"`)).map(({ media_id }) => media_id)).toEqual([1, 4])
+    expect((await rows(`SELECT media_id FROM about_page_rels WHERE path = 'collectionPhotos' ORDER BY "order"`)).map(({ media_id }) => media_id)).toEqual([2, 3])
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+
+    // The archive exposes the new shape in both languages.
+    await expect(getArchive('en')).resolves.toMatchObject({
+      aboutQuotes: [{ key: String(createdId), text: TEXT_EN, author: 'Yu Youhan' }],
+      collections: 'Legacy collection text',
+    })
+    await expect(getArchive('zh')).resolves.toMatchObject({
+      aboutQuotes: [{ key: String(createdId), text: TEXT_ZH, author: '余友涵' }],
+      collections: '旧馆藏文字',
+    })
+    expect((await getArchive('en')).aboutPhotos).toHaveLength(2)
+    expect((await getArchive('en')).collectionPhotos).toHaveLength(2)
+
+    // Idempotency: a direct second up() creates no quote and no duplicate collection rels.
+    await migrations[position].up(upArgs())
+    expect(await rows(`SELECT q.id FROM quotes q WHERE q.id NOT IN (1, 2)`)).toHaveLength(1)
+    expect(await rows(`SELECT COUNT(*) AS total FROM about_page_rels WHERE path = 'collectionPhotos'`)).toEqual([{ total: 2 }])
+    expect(await rows(`SELECT COUNT(*) AS total FROM about_page_rels WHERE path = 'quotes'`)).toEqual([{ total: 1 }])
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+
+    // down() protection: an edited reference list, a refilled quote, or a swapped collection photo all refuse.
+    await run(`INSERT INTO about_page_rels ("order", parent_id, path, quotes_id, media_id) VALUES (1, 1, 'quotes', 2, NULL)`)
+    await expect(migrations[position].down(upArgs())).rejects.toThrow(/about_page\.quotes was edited/)
+    await run(`DELETE FROM about_page_rels WHERE path = 'quotes' AND quotes_id = 2`)
+    await run(`UPDATE about_page_locales SET quote = '${TEXT_EN}' WHERE _parent_id = 1 AND _locale = 'en'`)
+    await expect(migrations[position].down(upArgs())).rejects.toThrow(/retired quote field was refilled/)
+    await run(`UPDATE about_page_locales SET quote = NULL WHERE _parent_id = 1`)
+    await run(`INSERT INTO about_page_rels ("order", parent_id, path, media_id) VALUES (0, 1, 'collectionPhotos', 4)`)
+    await expect(migrations[position].down(upArgs())).rejects.toThrow(/does not match the collection-study filename or alt rule/)
+    await run(`DELETE FROM about_page_rels WHERE path = 'collectionPhotos' AND media_id = 4`)
+
+    // A clean down() restores the legacy quote text and merges collection photos back into photos.
+    await migrations[position].down(upArgs())
+    expect(await rows(`SELECT quote, _locale FROM about_page_locales WHERE _parent_id = 1 ORDER BY _locale`)).toEqual([
+      { quote: LEGACY_EN, _locale: 'en' },
+      { quote: LEGACY_ZH, _locale: 'zh' },
+    ])
+    expect(await rows(`SELECT path FROM about_page_rels WHERE path = 'quotes'`)).toEqual([])
+    expect(await rows(`SELECT path FROM about_page_rels WHERE path = 'collectionPhotos'`)).toEqual([])
+    expect((await rows(`SELECT media_id FROM about_page_rels WHERE path = 'photos' ORDER BY "order"`)).map(({ media_id }) => media_id)).toEqual([1, 2, 3, 4])
+    // No quotes record was deleted by the rollback.
+    expect(await rows(`SELECT id FROM quotes ORDER BY id`)).toEqual([{ id: 1 }, { id: 2 }, { id: createdId }])
+
+    // Re-up after a clean down works.
+    await migrations[position].up(upArgs())
+    expect(await rows(`SELECT COUNT(*) AS total FROM about_page_rels WHERE path = 'quotes'`)).toEqual([{ total: 1 }])
+    expect((await rows(`SELECT media_id FROM about_page_rels WHERE path = 'collectionPhotos' ORDER BY "order"`)).map(({ media_id }) => media_id)).toEqual([2, 3])
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+
+    // Reuse path: with only a matching published quote present, up() links it instead of creating a new record.
+    // (The record created above stands in for pre-existing data; removing it here simulates a copy where the
+    // quote already existed. Migrations never delete quotes rows — this is test setup SQL, not migration code.)
+    await run(`DELETE FROM about_page_rels WHERE path = 'quotes'`)
+    await run(`DELETE FROM quotes_locales WHERE _parent_id = ${createdId}`)
+    await run(`DELETE FROM quotes WHERE id = ${createdId}`)
+    await run(`UPDATE about_page_locales SET quote = '${LEGACY_EN}' WHERE _parent_id = 1 AND _locale = 'en'`)
+    await run(`UPDATE about_page_locales SET quote = '${LEGACY_ZH}' WHERE _parent_id = 1 AND _locale = 'zh'`)
+    await run(`INSERT INTO quotes (id, created_at, updated_at, _status) VALUES (5, '${stamp}', '${stamp}', 'published')`)
+    await run(`INSERT INTO quotes_locales (text, author, _locale, _parent_id) VALUES
+      ('${TEXT_EN}', 'Yu Youhan', 'en', 5), ('${TEXT_ZH}', '余友涵', 'zh', 5)`)
+    await migrations[position].up(upArgs())
+    expect(await rows(`SELECT id FROM quotes ORDER BY id`)).toEqual([{ id: 1 }, { id: 2 }, { id: 5 }])
+    expect(await rows(`SELECT path, quotes_id FROM about_page_rels WHERE path = 'quotes'`)).toEqual([{ path: 'quotes', quotes_id: 5 }])
+    expect(await rows(`SELECT quote FROM about_page_locales WHERE _parent_id = 1 ORDER BY _locale`)).toEqual([{ quote: null }, { quote: null }])
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+  })
+})

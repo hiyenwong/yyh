@@ -318,11 +318,13 @@ export function prototypeArchive(locale: Locale, { includeTestExamples = true }:
     ),
     portrait: image('portrait', local('Yu Youhan in his studio', '工作室中的余友涵')),
     studioLogo: image('studio-logo', local('Yu Youhan Studio', '余友涵工作室')),
-    aboutPhotos: [
-      image('portrait-archive', local('photograph', '照片')),
-      image('collection-study', local('collection', '收藏')),
-    ],
-    quote: local('A sorrowful soul’s longing for beauty, this is my painting. — Yu Youhan', '一个忧伤的灵魂对美的向往，这就是我的绘画。——余友涵'),
+    aboutPhotos: [image('portrait-archive', local('Yu Youhan photographed in his studio archive', '余友涵工作室档案照片'))],
+    collectionPhotos: [image('collection-study', local('Study work from the collection', '余友涵收藏习作'))],
+    aboutQuotes: [{
+      key: 'about-quote',
+      text: local('A sorrowful soul’s longing for beauty, this is my painting.', '一个忧伤的灵魂对美的向往，这就是我的绘画。'),
+      author: local('Yu Youhan', '余友涵'),
+    }],
     terms: {
       genre: [
         { name: local('Figure', '人物'), slug: 'figure' },

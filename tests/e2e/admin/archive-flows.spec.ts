@@ -89,11 +89,12 @@ test('applies CMS site settings, About content and featured relationships to pub
     },
   })
   expect(home.ok(), await home.text()).toBeTruthy()
+  const aboutQuote = await cms.create('quotes', { text: '来自后台的语录', _status: 'published' }, '?locale=zh')
   const about = await cms.request.post('/api/globals/aboutPage?locale=zh', {
     headers: cms.headers, data: {
       title: '档案馆简介',
       biography: plainTextBody(['生平第一段。', '生平第二段。']),
-      quote: '来自后台的语录',
+      quotes: [aboutQuote],
       collections: '档案馆馆藏',
     },
   })

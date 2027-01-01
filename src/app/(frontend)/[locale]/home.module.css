@@ -46,6 +46,7 @@
   font: clamp(1rem, 1.42vw, 1.75rem)/1.24 var(--home-serif);
   text-wrap: pretty;
 }
+.heroQuote cite, .heroReprise cite, .mosaicQuote cite, .literatureQuote cite { display: block; margin-top: .4em; font-size: .62em; font-style: normal; color: var(--muted); }
 .heroQuote { position: absolute; inset: 30.8vw auto auto 63.4%; }
 .heroReprise { position: absolute; inset: 50.2vw auto auto 11.8%; }
 .heroExcerpt {

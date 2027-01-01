@@ -94,7 +94,7 @@ export const Quotes: CollectionConfig = {
     // The write lock ends after the pair-language save; a failed publish releases it in afterError or releaseLockOnError.
     afterChange: [oneLanguage.afterChange, releaseLockOnError(savePairedLanguage('shared-status')), oneLanguage.releaseLock],
     afterError: [oneLanguage.afterErrorHook],
-    beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }])],
+    beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }, { global: 'aboutPage', fields: ['quotes'] }])],
   },
   fields: languagePairs([
     {
