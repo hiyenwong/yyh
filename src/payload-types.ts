@@ -2391,6 +2391,25 @@ export interface SiteSetting {
   socialLinks?:
     | {
         label?: string | null;
+        _other_label?: string | null;
+        _base_label?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        _orig_label?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
         url?: string | null;
         id?: string | null;
       }[]
@@ -2540,6 +2559,9 @@ export interface SiteSettingsSelect<T extends boolean = true> {
     | T
     | {
         label?: T;
+        _other_label?: T;
+        _base_label?: T;
+        _orig_label?: T;
         url?: T;
         id?: T;
       };

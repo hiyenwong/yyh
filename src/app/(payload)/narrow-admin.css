@@ -390,6 +390,35 @@ form:has([data-language-switching]) .rs__input {
   }
 }
 
+/* The array of a form (HIY-51 D5): rows and their actions are pressed with a finger up to 768px. */
+@media (max-width: 768px) {
+  .array-field__row-header {
+    min-height: 48px;
+  }
+
+  .array-field__header-actions > li > button,
+  .array-field__add-row,
+  .array-actions,
+  .array-field__header-action {
+    min-height: 44px;
+  }
+
+  .popup__content .array-actions__action,
+  .popup__content .array-actions__action .btn {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  /* The drag handle and the collapse chevron share the row header's height. */
+  .collapsible__drag,
+  .collapsible__toggle {
+    min-width: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}
+
 /* HIY-118: keep long exhibition and publication titles readable without horizontal overflow. */
 .yyh-artwork-relations .rs__multi-value {
   max-width: 100%;

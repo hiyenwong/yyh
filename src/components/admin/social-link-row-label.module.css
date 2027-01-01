@@ -1,0 +1,23 @@
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.title {
+  white-space: nowrap;
+}
+
+.missing {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--theme-warning-500, #cc9a06);
+  border: 1px solid currentColor;
+  border-radius: var(--style-radius-s, 2px);
+  padding: 2px 6px;
+  white-space: nowrap;
+}

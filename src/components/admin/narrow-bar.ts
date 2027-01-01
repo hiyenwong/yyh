@@ -4,6 +4,51 @@ const GAP = 8
 const ROOM = 160
 const NARROW = '(max-width: 767px)'
 const actions = '.form-submit, #take-over, .doc-controls__popup'
+// Payload scrolls a freshly added or duplicated array row into view with a fixed 100px offset
+// (scrollToID in @payloadcms/ui). On a phone the sticky area is taller than that, so the row's
+// heading would slide under it; the measured offset replaces the fixed one.
+const ROW_SCROLL_OFFSET = 100
+const rowScrollId = /^scroll-.+-row-\d+$/
+
+// The row a scrollBy({top}) with Payload's fixed offset was aimed at, as an id: the row whose top
+// edge sits exactly ROW_SCROLL_OFFSET below where the scroll would leave it.
+export function findScrollRow(entries: { id: string; top: number }[], top: number): string | null {
+  const expected = top + ROW_SCROLL_OFFSET
+  let found: string | null = null
+  for (const entry of entries) {
+    if (rowScrollId.test(entry.id) && Math.abs(entry.top - expected) <= 1) found = entry.id
+  }
+  return found
+}
+
+// What a row scroll becomes with the measured sticky offset: the row's heading stops GAP below the
+// sticky area. Nothing else about the scroll changes. Null: pass the scroll through untouched.
+export function adjustedRowScroll(options: ScrollToOptions, offset: number, rowTop: number): ScrollToOptions | null {
+  if (typeof options.top !== 'number' || !Number.isFinite(options.top) || typeof options.left === 'number') return null
+  if (offset === ROW_SCROLL_OFFSET) return null
+  return { ...options, top: rowTop - offset }
+}
+
+let arrayScrollWatched = false
+function watchArrayScroll(): void {
+  if (arrayScrollWatched) return
+  arrayScrollWatched = true
+  const original = window.scrollBy.bind(window)
+  window.scrollBy = ((options?: ScrollToOptions | number, y?: number) => {
+    const narrow = window.matchMedia(NARROW).matches
+    if (narrow && typeof options === 'object' && options !== null) {
+      const offset = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--jump-offset')) || 0
+      const entries = [...document.querySelectorAll<HTMLElement>('[id^="scroll-"]')]
+        .filter((element) => rowScrollId.test(element.id))
+        .map((element) => ({ id: element.id, top: element.getBoundingClientRect().top }))
+      const id = findScrollRow(entries, options.top ?? 0)
+      const row = id ? document.getElementById(id) : null
+      const adjusted = row ? adjustedRowScroll(options, offset, row.getBoundingClientRect().top) : null
+      if (adjusted) return original(adjusted)
+    }
+    return typeof options === 'number' ? original(options, y ?? 0) : original(options)
+  }) as typeof window.scrollBy
+}
 
 const properties = ['--bar-top', '--bar-height'] as const
 
@@ -49,6 +94,7 @@ export function watchBar(bar: HTMLElement): () => void {
 
 // Watches every action area on the page, now and as drawers and pages come and go.
 export function watchAllBars(): () => void {
+  watchArrayScroll()
   const watched = new Map<Element, () => void>()
   const scan = () => {
     for (const [bar, stop] of watched) {

@@ -43,6 +43,8 @@ export const SiteSettings: GlobalConfig = {
     {
       name: 'socialLinks',
       label: adminLabel('Social Links', '社交链接'), type: 'array',
+      labels: { singular: adminLabel('Social Link', '社交链接'), plural: adminLabel('Social Links', '社交链接') },
+      admin: { components: { RowLabel: '/components/admin/SocialLinkRowLabel#SocialLinkRowLabel' } },
       fields: [{ name: 'label', label: adminLabel('Label', '名称'), type: 'text', localized: true }, { name: 'url', label: adminLabel('URL', '网址'), type: 'text' }],
     },
     seoField,
