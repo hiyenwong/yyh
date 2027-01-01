@@ -4,8 +4,8 @@ import { type MigrateUpArgs, type MigrateDownArgs, sql } from '@payloadcms/db-sq
 //   - about_page_rels 增加 quotes_id 列（aboutPage.quotes 多选已发布金句）
 //   - about_page.quote 剥离署名后缀，拆入 Quotes.author；复用既有已发布金句须双语言正文与署名各自精确匹配
 //     （P1 收紧，绝不匹配/修改/删除 id=1，其 zh 已被污染，恢复另立 HIY-123），否则新建一条独立已发布双语
-//     quotes 记录；清空 legacy 前先回读校验新记录完整承接两语与署名，随后挂入 about_page.quotes 首位并写入
-//     迁移哨兵（P2），最后清空旧 quote 栏（双语言）
+//     quotes 记录（同一事务写版本行，否则后台草稿读取看不到它）；清空 legacy 前先回读校验新记录完整承接两语
+//     与署名，随后挂入 about_page.quotes 首位并写入迁移哨兵（P2），最后清空旧 quote 栏（双语言）
 //   - about_page.photos 按媒体文件名含 collection-study 或 alt 精确等于 collection 分流去重进 collectionPhotos
 //     （绝不硬编码 media.id；已迁不重复；未识别留 photos），同步从 photos 移除防双显
 //   - 旧 quoteBody / collections 保留原栏（retiredAdmin/NoField），前台继续兼容显示，本迁移不动其数据
@@ -56,18 +56,16 @@ function isFilled(value: unknown): value is string {
 
 // --- 署名剥离（冻结实现，勿引用运行时代码；评审 L236：已剥过署名的文本绝不二次剥离） ---
 
-// 双破折号优先整体作为分隔符；单破折号取最后一个。尾部按署名处理需通过启发式：
-// 署名应短于正文、不超过 40 字符、不以句读终止（如 "Painting — like life — is beautiful." 的内部
-// 破折号不是署名；"1943–2023" 这类等长区间也不剥离），否则整体视为正文。
+// 只认旧栏位实际用过的两种写法：` — `（英文）与 `——`（中文），取最后一处；且分隔符须接在完整句子
+// 之后、尾部短于正文、不超过 40 字符、不以句读终止。漏剥只是保留原文，误剥会改坏语录，所以宁可不剥
+// （"1943–2023"、"my whole life — nothing else" 都整体视为正文）。
 export function splitAttribution(value: string): { text: string; author: string } {
   const trimmed = value.trim()
-  const double = trimmed.lastIndexOf('——')
-  const single = Math.max(trimmed.lastIndexOf('—'), trimmed.lastIndexOf('–'))
-  const cut = double > 0 ? double : single > 0 ? single : -1
-  if (cut < 0) return { text: trimmed, author: '' }
-  const text = trimmed.slice(0, cut).trim()
-  const author = trimmed.slice(cut).replace(/^[—–]+/, '').trim()
-  if (!text || !author || author.length > 40 || /[.。!！?？]$/.test(author) || text.length <= author.length) {
+  const separator = [...trimmed.matchAll(/——|\s—\s/g)].at(-1)
+  if (!separator) return { text: trimmed, author: '' }
+  const text = trimmed.slice(0, separator.index).trim()
+  const author = trimmed.slice(separator.index + separator[0].length).trim()
+  if (!/[.。!！?？…”’"』」]$/.test(text) || !author || author.length > 40 || /[.。!！?？]$/.test(author) || text.length <= author.length) {
     return { text: trimmed, author: '' }
   }
   return { text, author }
@@ -119,9 +117,23 @@ function findReusableQuote(quotes: QuoteRow[], legacy: Partial<Record<'en' | 'zh
   return undefined
 }
 
-// P2（评审 L225）：up() 写入一条哨兵 rel（path='hiy66AboutQuote'，数据行非 schema），quotes_id 记录所链金句、
-// "order" 记录双语规范化正文的 FNV-1a 指纹；down() 据此校验所链记录未被换绑或改文，任一不符 fail-closed 拒绝并报清单。L236：指纹只规范化空白，不二次剥离。
-const sentinelPath = 'hiy66AboutQuote'
+// P2（评审 L225）：up() 写入迁移哨兵（所链金句 id + 双语规范化正文的 FNV-1a 指纹）；down() 据此校验所链记录
+// 未被换绑或改文，任一不符 fail-closed 拒绝并报清单。L236：指纹只规范化空白，不二次剥离。
+// 哨兵存 payload_kv：它不能带 quotes 外键，否则金句从简介页移除后仍删不掉（或随删除消失、让 down() 静默放行）。
+const linkageKey = 'hiy66:about-quote'
+
+type Linkage = { quoteId: number; fingerprint: number }
+
+async function readLinkage(db: Db): Promise<Linkage | undefined> {
+  const found = await row(db, `SELECT data FROM payload_kv WHERE key = '${linkageKey}'`)
+  return found ? JSON.parse(String(found.data)) as Linkage : undefined
+}
+
+async function writeLinkage(db: Db, linkage: Linkage): Promise<void> {
+  await db.run(sql.raw(
+    `INSERT INTO payload_kv (key, data) VALUES ('${linkageKey}', ${sqlString(JSON.stringify(linkage))}) ON CONFLICT (key) DO UPDATE SET data = excluded.data`,
+  ))
+}
 
 function quoteFingerprint(locales: Partial<Record<'en' | 'zh', QuoteLocale>>): number {
   const en = normalizeText(locales.en?.text ?? '')
@@ -186,9 +198,9 @@ async function hasColumn(db: Db, table: string, column: string): Promise<boolean
 
 export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
   if (!(await hasColumn(db, 'about_page_rels', 'quotes_id'))) {
-    await db.run(sql`ALTER TABLE \`about_page_rels\` ADD \`quotes_id\` integer REFERENCES quotes(id);`)
-    await db.run(sql`CREATE INDEX \`about_page_rels_quotes_id_idx\` ON \`about_page_rels\` (\`quotes_id\`);`)
+    await db.run(sql`ALTER TABLE \`about_page_rels\` ADD \`quotes_id\` integer REFERENCES quotes(id) ON UPDATE no action ON DELETE cascade;`)
   }
+  await db.run(sql`CREATE INDEX IF NOT EXISTS \`about_page_rels_quotes_id_idx\` ON \`about_page_rels\` (\`quotes_id\`);`)
 
   await atomically(db, async () => {
     if (!(await aboutPageExists(db))) {
@@ -228,6 +240,15 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
             `INSERT INTO quotes_locales (text, author, _locale, _parent_id) VALUES (${sqlString(value.text)}, ${sqlString(value.author)}, '${locale}', ${quoteId})`,
           ))
         }
+        // Quotes keeps drafts: the admin list and relationship fields read the versions table only.
+        await db.run(sql.raw(
+          `INSERT INTO _quotes_v (parent_id, version_updated_at, version_created_at, version__status, created_at, updated_at, latest) VALUES (${quoteId}, ${stamp}, ${stamp}, 'published', ${stamp}, ${stamp}, 1)`,
+        ))
+        const version = await row(db, 'SELECT last_insert_rowid() AS id') as { id: number }
+        await db.run(sql.raw(
+          `INSERT INTO _quotes_v_locales (version_text, version_author, _locale, _parent_id)
+           SELECT text, author, _locale, ${Number(version.id)} FROM quotes_locales WHERE _parent_id = ${quoteId}`,
+        ))
         payload.logger.info(`hiy66 about sections: created published quotes/${quoteId} from the about page quote.`)
       }
       // P1：清空 legacy 前回读校验——新记录（复用或新建）必须完整承接 legacy 各语言的正文与署名，任一不符即中止回滚。
@@ -248,11 +269,8 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
       if (handoverFailures.length) {
         throw new Error(`hiy66 about sections: quotes/${quoteId} does not fully take over the legacy quote (${handoverFailures.join(', ')}); the legacy field was not cleared.`)
       }
-      const sentinelExists = Boolean(await row(db, `SELECT id FROM about_page_rels WHERE parent_id = ${pageId} AND path = '${sentinelPath}' AND quotes_id = ${quoteId}`))
       await db.run(sql.raw(`INSERT INTO about_page_rels ("order", parent_id, path, quotes_id, media_id) VALUES (0, ${pageId}, 'quotes', ${quoteId}, NULL)`))
-      if (!sentinelExists) {
-        await db.run(sql.raw(`INSERT INTO about_page_rels ("order", parent_id, path, quotes_id, media_id) VALUES (${quoteFingerprint(handover)}, ${pageId}, '${sentinelPath}', ${quoteId}, NULL)`))
-      }
+      await writeLinkage(db, { quoteId, fingerprint: quoteFingerprint(handover) })
       await db.run(sql.raw(`UPDATE about_page_locales SET quote = NULL WHERE _parent_id = ${pageId}`))
     }
 
@@ -279,31 +297,29 @@ export async function down({ db, payload }: MigrateDownArgs): Promise<void> {
 
     // 守卫 1：金句引用与迁移哨兵（quote id + 双语规范化正文指纹）。
     // P2（评审 L277）：区分「本无语录」状态——legacy 本就空的库 up() 不写引用与哨兵，
-    // 0 引用 + 0 哨兵即跳过 quote 链校验；其余任何组合（外部新增引用、引用被删、哨兵缺失/重复）一律违例。
+    // 0 引用 + 0 哨兵即跳过 quote 链校验；其余任何组合（外部新增引用、引用被删、哨兵缺失）一律违例。
     const linked = await rows(db, `SELECT r.quotes_id, q._status FROM about_page_rels r JOIN quotes q ON q.id = r.quotes_id WHERE r.parent_id = ${pageId} AND r.path = 'quotes'`)
-    const sentinels = await rows(db, `SELECT quotes_id, "order" AS fp FROM about_page_rels WHERE parent_id = ${pageId} AND path = '${sentinelPath}'`)
+    const linkage = await readLinkage(db)
     if (linked.length > 1) violations.push(`about_page.quotes was edited after the migration (${linked.length} references, expected 1)`)
-    if (sentinels.length > 1) violations.push(`migration linkage record count is ${sentinels.length} (expected 1); the about page was saved or its references were edited`)
-    if (linked.length === 1 && sentinels.length === 0) {
+    if (linked.length === 1 && !linkage) {
       violations.push('about_page.quotes holds a reference without the migration linkage record (added or replaced after the migration)')
     }
-    if (linked.length === 0 && sentinels.length === 1) {
+    if (linked.length === 0 && linkage) {
       violations.push('the migration linkage record remains but the about page quote reference was removed after the migration')
     }
     let quoteId = 0
     let quoteLocales: Partial<Record<'en' | 'zh', QuoteLocale>> = {}
-    if (linked.length === 1 && sentinels.length === 1) {
+    if (linked.length === 1 && linkage) {
       quoteId = Number(linked[0].quotes_id)
       if (String(linked[0]._status) !== 'published') violations.push(`quotes/${quoteId} is no longer published`)
       quoteLocales = quoteLocalesOf(await rows(db, `SELECT text, author, _locale FROM quotes_locales WHERE _parent_id = ${quoteId}`))
       if (!isFilled(quoteLocales.en?.text) && !isFilled(quoteLocales.zh?.text)) {
         violations.push(`quotes/${quoteId} no longer holds any language text`)
       }
-      const sentinel = sentinels[0]
-      if (Number(sentinel.quotes_id) !== quoteId) {
-        violations.push(`about page quote was re-linked to quotes/${quoteId}, but the migration wrote quotes/${Number(sentinel.quotes_id)}`)
+      if (linkage.quoteId !== quoteId) {
+        violations.push(`about page quote was re-linked to quotes/${quoteId}, but the migration wrote quotes/${linkage.quoteId}`)
       }
-      if ((isFilled(quoteLocales.en?.text) || isFilled(quoteLocales.zh?.text)) && quoteFingerprint(quoteLocales) !== Number(sentinel.fp)) {
+      if ((isFilled(quoteLocales.en?.text) || isFilled(quoteLocales.zh?.text)) && quoteFingerprint(quoteLocales) !== linkage.fingerprint) {
         violations.push(`quotes/${quoteId} text was edited after the migration (bilingual normalized text fingerprint mismatch)`)
       }
     }
@@ -346,7 +362,8 @@ export async function down({ db, payload }: MigrateDownArgs): Promise<void> {
         await db.run(sql.raw(`UPDATE about_page_locales SET quote = ${sqlString(restored)} WHERE _parent_id = ${pageId} AND _locale = '${locale}'`))
         quoteRestored = true
       }
-      await db.run(sql.raw(`DELETE FROM about_page_rels WHERE parent_id = ${pageId} AND path IN ('quotes', '${sentinelPath}')`))
+      await db.run(sql.raw(`DELETE FROM about_page_rels WHERE parent_id = ${pageId} AND path = 'quotes'`))
+      await db.run(sql.raw(`DELETE FROM payload_kv WHERE key = '${linkageKey}'`))
       payload.logger.info(`hiy66 about sections rollback: unlinked quotes/${quoteId}; the quotes record itself is never deleted by a migration (HIY-123 rules).`)
     }
     for (const rel of collection) {

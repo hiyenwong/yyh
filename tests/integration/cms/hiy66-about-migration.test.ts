@@ -30,6 +30,13 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     return info.map((column) => String(column.name))
   }
 
+  const linkageRows = () => rows(`SELECT COUNT(*) AS total FROM payload_kv WHERE key = 'hiy66:about-quote'`)
+  // Test setup only: put the database back to "the about page quote was never linked".
+  const unlinkQuote = async () => {
+    await run(`DELETE FROM about_page_rels WHERE path = 'quotes'`)
+    await run(`DELETE FROM payload_kv WHERE key = 'hiy66:about-quote'`)
+  }
+
   beforeAll(async () => {
     cms = await getPayloadClient()
   })
@@ -158,7 +165,7 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     // Reuse path: with only a matching published quote present, up() links it instead of creating a new record.
     // (The record created above stands in for pre-existing data; removing it here simulates a copy where the
     // quote already existed. Migrations never delete quotes rows — this is test setup SQL, not migration code.)
-    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await unlinkQuote()
     await run(`DELETE FROM quotes_locales WHERE _parent_id = ${createdId}`)
     await run(`DELETE FROM quotes WHERE id = ${createdId}`)
     await run(`UPDATE about_page_locales SET quote = '${LEGACY_EN}' WHERE _parent_id = 1 AND _locale = 'en'`)
@@ -175,7 +182,7 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     // P1: a published quote whose Chinese alone matches (the English differs) is NOT reused; a new bilingual
     // record is created and both legacy texts move into it whole. (Quote 5 from the reuse scenario still
     // matches fully, so remove it first to isolate the partial-match case.)
-    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await unlinkQuote()
     await run(`DELETE FROM quotes_locales WHERE _parent_id = 5`)
     await run(`DELETE FROM quotes WHERE id = 5`)
     await run(`UPDATE about_page_locales SET quote = '${LEGACY_EN}' WHERE _parent_id = 1 AND _locale = 'en'`)
@@ -195,7 +202,7 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
 
     // P1: both texts matching but the attribution differing also creates a new record instead of reusing.
     // (The bilingual record created by the zh-only scenario still matches fully, so remove it first.)
-    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await unlinkQuote()
     await run(`DELETE FROM quotes_locales WHERE _parent_id = ${zhOnlyId}`)
     await run(`DELETE FROM quotes WHERE id = ${zhOnlyId}`)
     await run(`UPDATE about_page_locales SET quote = '${LEGACY_EN}' WHERE _parent_id = 1 AND _locale = 'en'`)
@@ -221,12 +228,13 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
 
     // The final state is still clean: a full down() works and removes the references and the sentinel.
     await migrations[position].down(upArgs())
-    expect(await rows(`SELECT COUNT(*) AS total FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)).toEqual([{ total: 0 }])
+    expect(await rows(`SELECT COUNT(*) AS total FROM about_page_rels WHERE path = 'quotes'`)).toEqual([{ total: 0 }])
+    expect(await linkageRows()).toEqual([{ total: 0 }])
     expect(await rows('PRAGMA foreign_key_check')).toEqual([])
 
     // P1 (thread L219): an attribution present in only one language stays in that language; nothing is
     // copied across, and the read-back handover check passes so the migration does not abort.
-    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await unlinkQuote()
     await run(`DELETE FROM quotes_locales WHERE _parent_id = ${authorMismatchId}`)
     await run(`DELETE FROM quotes WHERE id = ${authorMismatchId}`)
     await run(`UPDATE about_page_locales SET quote = '${TEXT_EN} — Yu Youhan' WHERE _parent_id = 1 AND _locale = 'en'`)
@@ -242,7 +250,7 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
 
     // Adjacent edge: a monolingual legacy quote (Chinese only) creates a Chinese-only record, and an
     // unrelated quote row added to the collection afterwards does not block a clean rollback.
-    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await unlinkQuote()
     await run(`DELETE FROM quotes_locales WHERE _parent_id = ${oneAuthorId}`)
     await run(`DELETE FROM quotes WHERE id = ${oneAuthorId}`)
     await run(`UPDATE about_page_locales SET quote = NULL WHERE _parent_id = 1 AND _locale = 'en'`)
@@ -264,10 +272,11 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
 
     // P2 (thread L277): an about page that never had a quote migrates and rolls back cleanly
     // (no reference and no sentinel is written, and the empty-linkage state skips the quote checks).
-    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await unlinkQuote()
     await run(`UPDATE about_page_locales SET quote = NULL WHERE _parent_id = 1`)
     await migrations[position].up(upArgs())
-    expect(await rows(`SELECT COUNT(*) AS total FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)).toEqual([{ total: 0 }])
+    expect(await rows(`SELECT COUNT(*) AS total FROM about_page_rels WHERE path = 'quotes'`)).toEqual([{ total: 0 }])
+    expect(await linkageRows()).toEqual([{ total: 0 }])
 
     // A quote reference added without the migration linkage record is refused (reference tampering).
     await run(`INSERT INTO about_page_rels ("order", parent_id, path, quotes_id, media_id) VALUES (0, 1, 'quotes', 2, NULL)`)
@@ -277,6 +286,37 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     // The never-had-quote state rolls back cleanly.
     await migrations[position].down(upArgs())
     expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+  })
+
+  // Review B1/B2: the quote the migration creates must be a normal quote — listed by the admin (draft reads
+  // come from the versions table) and deletable once the about page no longer references it.
+  it('creates the quote with a version row and leaves it deletable after it is removed from the about page', async () => {
+    await run(`UPDATE about_page_locales SET quote = 'A quote only the admin test uses. — Reviewer' WHERE _parent_id = 1 AND _locale = 'en'`)
+    await run(`UPDATE about_page_locales SET quote = '只给后台测试用的语录。——评审' WHERE _parent_id = 1 AND _locale = 'zh'`)
+    await migrations[position].up(upArgs())
+    const id = Number((await rows(`SELECT quotes_id FROM about_page_rels WHERE path = 'quotes'`))[0].quotes_id)
+
+    for (const [locale, text, author] of [['en', 'A quote only the admin test uses.', 'Reviewer'], ['zh', '只给后台测试用的语录。', '评审']] as const) {
+      const listed = await cms.find({ collection: 'quotes', draft: true, locale, pagination: false })
+      expect(listed.docs.find((doc) => doc.id === id)).toMatchObject({ text, author, _status: 'published' })
+    }
+    expect((await cms.countVersions({ collection: 'quotes', where: { parent: { equals: id } } })).totalDocs).toBe(1)
+
+    await expect(cms.delete({ collection: 'quotes', id })).rejects.toThrow(/aboutPage/)
+    await cms.updateGlobal({ slug: 'aboutPage', data: { quotes: [] }, locale: 'en' })
+    await cms.delete({ collection: 'quotes', id })
+    expect(await rows(`SELECT id FROM quotes WHERE id = ${id}`)).toEqual([])
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+
+    // The column matches the declared snapshot.
+    expect((await rows(`PRAGMA foreign_key_list('about_page_rels')`)).find((key) => key.from === 'quotes_id')).toMatchObject({ table: 'quotes', on_delete: 'CASCADE' })
+
+    // The linkage record outlives the quote, so down() still refuses rather than reading this as "never had a quote".
+    await expect(migrations[position].down(upArgs())).rejects.toThrow(/quote reference was removed after the migration/)
+
+    // Hand the next case a rolled-back database.
+    await unlinkQuote()
+    await migrations[position].down(upArgs())
   })
 
   it('keeps dash-rich text intact through the split and the rollback (review L236)', async () => {
@@ -296,9 +336,9 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
       { text: STRIP_ZH, author: '余友涵', _locale: 'zh' },
     ])
     expect(await rows(`SELECT path, quotes_id FROM about_page_rels WHERE path = 'quotes'`)).toEqual([{ path: 'quotes', quotes_id: dashId }])
-    // Idempotent re-run leaves a single sentinel row.
+    // Idempotent re-run leaves a single linkage record.
     await migrations[position].up(upArgs())
-    expect(await rows(`SELECT COUNT(*) AS c FROM about_page_rels WHERE path = 'hiy66AboutQuote'`)).toEqual([{ c: 1 }])
+    expect(await linkageRows()).toEqual([{ total: 1 }])
     // A clean down restores the original legacy strings byte-for-byte.
     await migrations[position].down(upArgs())
     expect(await rows(`SELECT quote, _locale FROM about_page_locales WHERE _parent_id = 1 ORDER BY _locale`)).toEqual([
