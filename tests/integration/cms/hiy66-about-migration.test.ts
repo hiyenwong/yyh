@@ -38,13 +38,15 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     await cms?.destroy()
   })
 
-  it('links the 23rd migration snapshot prevId strictly to the 21st migration snapshot', () => {
+  it('links the 23rd migration snapshot prevId to the 21st migration (current main chain tail)', () => {
     expect(position).toBeGreaterThanOrEqual(1)
     expect(migrations[position - 1]?.name).toBe('20270101_011923_artwork_body_merge')
 
+    const prev = JSON.parse(readFileSync(resolve('src/migrations/20270101_011923_artwork_body_merge.json'), 'utf8')) as { id: string }
     const next = JSON.parse(readFileSync(resolve(`src/migrations/${migrationName}.json`), 'utf8')) as { id: string; prevId: string }
-    // 第 22 号（artwork_body_merge）与本迁移并行衔接同一第 21 号快照；待 HIY-51/HIY-64 合入后 rebase 刷 prevId。
-    expect(next.prevId).toBe('5fe3177a-7d3f-4f9f-9bd4-b829bb678c05')
+    expect(prev.id).toBe('2bbf64da-bff6-4372-bf2e-a2e71ec9fa55')
+    expect(next.prevId).toBe(prev.id)
+    expect(next.id).toBe('35e256c6-b97d-48bb-a7d6-1d961e146a2f')
   })
 
   it('splits the quote attribution, never touches quotes id=1, splits photos, and is idempotent', async () => {
