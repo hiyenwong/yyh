@@ -101,4 +101,70 @@ test.describe('HIY-51 social links, director review regressions', () => {
     ])
     await expect(field(page, 1, 'url')).toHaveValue('https://weibo.example')
   })
+
+  test('P2 (QA sequence) duplicating a saved row and renaming the copy English in one save keeps the copy', async ({ page, baseURL }) => {
+    page.setDefaultTimeout(15_000)
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await signIn(page, baseURL!)
+    await openSettings(page)
+    await resetRows(page, baseURL!)
+    await page.reload()
+
+    await page.getByRole('button', { name: '+ 添加社交链接' }).click()
+    await field(page, 0, 'label').fill('微博')
+    await field(page, 0, '_other_label').fill('Weibo')
+    await field(page, 0, 'url').fill('https://weibo.example')
+    await saveAndPublish(page)
+    await page.reload()
+
+    // Duplicate and rename the copy's English in the same breath: no save of the copy first.
+    await page.locator('.array-field__row').nth(0).locator('.array-actions').click()
+    await page.locator('.popup__content').getByRole('button', { name: /^复制$/ }).click()
+    await expect(page.getByText('社交链接 02', { exact: true })).toBeVisible()
+    await field(page, 1, '_other_label').fill('Weibo Copy')
+    await saveAndPublish(page)
+    await page.reload()
+
+    expect(await apiRows(page)).toMatchObject([
+      { label: { zh: '微博', en: 'Weibo' }, url: 'https://weibo.example' },
+      { label: { zh: '微博', en: 'Weibo Copy' }, url: 'https://weibo.example' },
+    ])
+  })
+
+  test('the row-action button is a 44x44 thumb target at 390/767px, and desktop at 768px', async ({ page, baseURL }) => {
+    page.setDefaultTimeout(15_000)
+    await signIn(page, baseURL!)
+    await openSettings(page)
+    await resetRows(page, baseURL!)
+    await page.reload()
+    await page.getByRole('button', { name: '+ 添加社交链接' }).click()
+    await expect(page.getByText('社交链接 01', { exact: true })).toBeVisible()
+
+    const buttonBox = async (width: number) => {
+      await page.setViewportSize({ width, height: 844 })
+      await page.waitForTimeout(400)
+      return page.locator('.array-field__row').nth(0).locator('.array-actions__button').boundingBox()
+    }
+
+    // 390 and 767: the button itself is at least 44x44, and its very bottom edge still opens the menu.
+    for (const width of [390, 767]) {
+      const box = await buttonBox(width)
+      expect(box).not.toBeNull()
+      expect(box!.width).toBeGreaterThanOrEqual(44)
+      expect(box!.height).toBeGreaterThanOrEqual(44)
+      await page.keyboard.press('Escape')
+      await page.locator('.array-field__row').nth(0).locator('.array-actions__button').click({ position: { x: box!.width / 2, y: box!.height - 2 } })
+      await expect(page.locator('.popup__content').getByRole('button', { name: /^复制$/ })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.popup__content')).toHaveCount(0)
+    }
+
+    // 768: the narrow rules are off and the button matches the desktop reference size.
+    const desktop = await buttonBox(1024)
+    const at768 = await buttonBox(768)
+    expect(desktop).not.toBeNull()
+    expect(at768).not.toBeNull()
+    expect(Math.abs(at768!.height - desktop!.height)).toBeLessThan(0.5)
+    expect(at768!.height).toBeLessThan(44)
+  })
 })

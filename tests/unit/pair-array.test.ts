@@ -145,6 +145,16 @@ describe('the other language checked per row', () => {
     const submitted = collectSubmittedArrays({ socialLinks: [formRow(1, '甲', 'A', '甲', 'A'), formRow(2, '乙', 'Mine', '乙', 'B')] })[0].rows
     expect(changedArrayOther('socialLinks', submitted, saved, 'en')).toEqual([])
   })
+
+  it('never flags a row this save creates, even when its English is renamed (the QA duplicate sequence)', () => {
+    // Duplicating a saved link copies its baseline; renaming only the copy in the same save has
+    // no saved copy to clash with, so it must not 409.
+    const saved = [savedRow(1, '微博', 'Weibo')]
+    const submitted = collectSubmittedArrays({
+      socialLinks: [formRow(1, '微博', 'Weibo', '微博', 'Weibo'), formRow('65b1c2d3e4f5061728394a5b6', '微博', 'Weibo Copy', '微博', 'Weibo')],
+    })[0].rows
+    expect(changedArrayOther('socialLinks', submitted, saved, 'en')).toEqual([])
+  })
 })
 
 describe('the other-language write planned per row', () => {

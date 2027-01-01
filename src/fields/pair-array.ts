@@ -249,6 +249,9 @@ export function changedArrayOther(
   const changed: string[] = []
   submitted.forEach((sent, index) => {
     const savedRow = matchSavedRow(sent, savedRows)
+    // A row this save creates has no saved other-language text: nothing there can clash with what
+    // the page sends. Duplicating a link and renaming only the copy must save, not 409.
+    if (!savedRow) return
     for (const [name, value] of Object.entries(sent.other)) {
       const savedValue = rowValue(savedRow, name, language)
       const edited = name in sent.base ? !sameText(sent.base[name], value) : !sameText(savedValue, value)

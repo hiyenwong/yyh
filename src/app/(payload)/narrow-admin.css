@@ -404,6 +404,14 @@ form:has([data-language-switching]) .rs__input {
     min-height: 44px;
   }
 
+  /* The menu opens from the button inside the container: the pressed area is the button, and it
+     must be a thumb's size on its own, not only its wrapper. */
+  .array-actions__button {
+    min-width: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
   .popup__content .array-actions__action,
   .popup__content .array-actions__action .btn {
     min-height: 44px;

@@ -174,4 +174,21 @@ describe('the social links saved from the Chinese page', () => {
       ['微博', 'Weibo Copy', 'https://weibo.example'],
     ])
   })
+
+  it('P2 (QA sequence): duplicating a saved row and renaming the copy English in the same save keeps the copy', async () => {
+    await save([formRow(undefined, '微博', 'Weibo', '', undefined, 'https://weibo.example')])
+    const source = (await saved())[0]
+    // One save: the source row echoed back, plus the duplicate — created and renamed before its
+    // first save. This is the sequence that used to 409 and drop the copy.
+    const answer = await save([
+      formRow(source.id, '微博', 'Weibo', source.label.zh ?? '', source.label.en ?? undefined, source.url),
+      formRow('65b1c2d3e4f5061728394a5b6', '微博', 'Weibo Copy', source.label.zh ?? '', source.label.en ?? undefined, source.url),
+    ])
+    expect(answer.socialLinks).toHaveLength(2)
+    const after = await saved()
+    expect(after.map((entry) => [entry.label.zh, entry.label.en, entry.url])).toEqual([
+      ['微博', 'Weibo', 'https://weibo.example'],
+      ['微博', 'Weibo Copy', 'https://weibo.example'],
+    ])
+  })
 })
