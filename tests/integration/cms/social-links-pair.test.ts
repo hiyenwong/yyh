@@ -175,6 +175,16 @@ describe('the social links saved from the Chinese page', () => {
     ])
   })
 
+  it('still refuses when the saved English differs from the baseline and the page’s own text', async () => {
+    // The with-baseline counterpart of the case above: someone else saved the English after the
+    // page opened, and the page changed it too — a real row conflict, refused like the scalar texts.
+    await save([formRow(undefined, '微博', 'Weibo', '', undefined, 'https://weibo.example')])
+    const opened = (await saved())[0]
+    await cms.updateGlobal({ slug: 'siteSettings', locale: 'en', data: { socialLinks: [{ id: opened.id, label: 'Elsewhere' }] } as never })
+    await expect(save([{ id: opened.id, label: '微博', _other_label: 'Mine', _base_label: 'Weibo', _orig_label: '微博', url: opened.url } as Row])).rejects.toMatchObject({ status: 409 })
+    expect((await saved())[0].label.en).toBe('Elsewhere')
+  })
+
   it('an API update that sends the English copy without its baseline does not 409', async () => {
     // Not every writer is the form: a script that sends only _other_label carries no baseline,
     // and the row-conflict check must leave it alone, the way the scalar texts do.

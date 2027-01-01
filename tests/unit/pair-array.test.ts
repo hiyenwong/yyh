@@ -213,6 +213,18 @@ describe('the other-language write planned per row', () => {
     expect(plan.changedPaths).toEqual([])
   })
 
+  it('writes a copy that has no baseline instead of dropping it (the API-writer path)', () => {
+    // No _base_label on the row: the planner compares against the saved text and writes the
+    // submitted copy. A baseline-less write is an intentional replacement, never a silent skip.
+    const submitted = collected([{ id: 1, label: '甲', _other_label: 'Mine', _orig_label: '甲', url: 'https://x.example' }])
+    const saved = [savedRow(1, '甲', 'Someone Else')]
+    const doc = { socialLinks: saved }
+    const plan = planArrayOtherWrite('socialLinks', submitted, doc, saved, 'en')!
+    expect(plan.rows).toEqual([{ id: 1, label: 'Mine', url: 'https://x.example' }])
+    expect(plan.changedPaths).toEqual(['socialLinks.0.label'])
+    expect(plan.changedRows).toEqual([{ rowId: '1', name: 'label', value: 'Mine' }])
+  })
+
   it('returns nothing for an array the form did not send', () => {
     expect(planArrayOtherWrite('socialLinks', [], { socialLinks: [] }, [], 'en')).toBeUndefined()
   })
