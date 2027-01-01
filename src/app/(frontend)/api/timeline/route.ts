@@ -11,7 +11,7 @@ export async function GET(request: Request): Promise<Response> {
   }
   const { entries } = await getArchive(locale)
   const rows = new Map<number, { type: string; title: string; dateValue: string; summary?: string; href: string }[]>()
-  for (const entry of timelineEntries(entries, paramsFromUrl(url))) {
+  for (const entry of timelineEntries(entries, paramsFromUrl(url), locale)) {
     const year = Number(entry.date.slice(0, 4))
     if (!year) continue
     const row = rows.get(year) ?? []

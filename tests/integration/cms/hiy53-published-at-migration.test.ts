@@ -38,8 +38,8 @@ describe('HIY-53 SQLite migration, 64-table snapshot, and rollback guard', () =>
   })
 
   it('links 20th migration snapshot prevId to HIY-118 baseline with strictly 4 added columns across 64 tables', () => {
-    expect(migrations).toHaveLength(20)
-    expect(position).toBe(migrations.length - 1)
+    expect(position).toBeGreaterThanOrEqual(1)
+    expect(migrations[position - 1]?.name).toBe('20261231_043841_hiy118_artwork_relations')
     expect(migrationName > '20261231_043841_hiy118_artwork_relations').toBe(true)
 
     const base = JSON.parse(readFileSync(resolve('src/migrations/20261231_043841_hiy118_artwork_relations.json'), 'utf8')) as {

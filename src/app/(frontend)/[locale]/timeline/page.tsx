@@ -35,7 +35,7 @@ export default async function Timeline({ params, searchParams }: {
     : { biography: 'biography', artwork: 'works', exhibition: 'exhibition', article: 'literature and news', publication: 'publication' }
   const undated = zh ? '日期未录' : 'Undated'
   const rows = new Map<string, ArchiveEntry[]>()
-  for (const entry of timelineEntries(archive.entries, state)) {
+  for (const entry of timelineEntries(archive.entries, state, locale)) {
     if (entry.type === 'article' && articleKind && entry.category !== articleKind) continue
     const year = entry.date.slice(0, 4) || undated
     const row = rows.get(year) ?? []

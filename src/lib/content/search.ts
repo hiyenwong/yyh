@@ -24,8 +24,8 @@ function termNames(values: Artwork['genre']): string[] {
   return (values ?? []).flatMap((value) => (typeof value === 'number' || !value?.name ? [] : [value.name]))
 }
 
-function articleExcerpt(body: unknown, summary: string | null | undefined): string | undefined {
-  // 文章的摘要已并入正文（A16）：优先从正文提取纯文字，旧摘要列只在正文空白时兜底。
+function richTextExcerpt(body: unknown, summary: string | null | undefined): string | undefined {
+  // A08 / A16: summary merged into body; derive plain-text excerpt from body and fall back to legacy summary only when body is blank.
   const fromBody = excerptFromRichText(body)
   if (fromBody) return fromBody
   const legacy = summary?.trim()
@@ -53,8 +53,10 @@ async function searchPublished(locale: Locale, query: string, categories: readon
   const [works, exhibitions, articles, publications] = await Promise.all([
     active.has('work')
       ? cms.find({
-          ...options, collection: 'artworks', where: criteria(query, ['title', 'summary']),
-          select: { ...searchFields, dateValue: true, images: true, medium: true, support: true, height: true, width: true, depth: true, unit: true },
+          // A08: artwork summary merged into body; query private localized searchText with overrideAccess: true,
+          // strictly scoped to draft: false, single locale, fallbackLocale: false, and _status = published.
+          ...options, overrideAccess: true, collection: 'artworks', where: criteria(query, ['title', 'searchText']),
+          select: { ...searchFields, body: true, dateValue: true, images: true, medium: true, support: true, height: true, width: true, depth: true, unit: true },
         })
       : Promise.resolve({ docs: [] }),
     active.has('exhibition')
@@ -83,7 +85,7 @@ async function searchPublished(locale: Locale, query: string, categories: readon
     type: 'article',
     slug: doc.slug,
     title: doc.title,
-    summary: articleExcerpt(doc.body, doc.summary),
+    summary: richTextExcerpt(doc.body, doc.summary),
     date: formatPublishedAt(doc.publishedAt, doc.publishedAtPrecision) ?? '',
     author: doc.author ?? undefined,
     category: doc.type ?? 'literature',
@@ -102,7 +104,7 @@ async function searchPublished(locale: Locale, query: string, categories: readon
         type: 'artwork',
         slug: doc.slug,
         title: doc.title,
-        summary: doc.summary ?? undefined,
+        summary: richTextExcerpt(doc.body, doc.summary),
         date: doc.dateValue ?? '',
         images: images(doc.images?.[0]),
         details: details.length ? details : undefined,

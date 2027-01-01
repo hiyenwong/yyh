@@ -51,6 +51,7 @@ it('keeps published works public in both languages, drafts private, and can be u
   await cms.update({ collection: 'artworks', id: 1, locale: 'en', data: { _status: 'draft' } })
   expect(await rows('PRAGMA foreign_key_check')).toEqual([])
 
+  await run(`UPDATE payload_migrations SET batch = (SELECT MIN(batch) FROM payload_migrations) WHERE name LIKE '%artwork_body_merge'`)
   await preservePrefaceMigration(cms)
   await cms.db.migrateDown()
   // Published in Chinese only, which the earlier version cannot show without the English text.
@@ -62,6 +63,7 @@ it('keeps published works public in both languages, drafts private, and can be u
   await run(`UPDATE artworks SET _status = 'published' WHERE id = 1`)
   await cms.db.migrate({ migrations: migrations.filter(({ name }) => !name.endsWith('exhibition_preface')) })
   expect((await getArchive('zh')).entries.map(({ slug }) => slug)).toContain('public')
+  await run(`UPDATE payload_migrations SET batch = (SELECT MIN(batch) FROM payload_migrations) WHERE name LIKE '%artwork_body_merge'`)
   await preservePrefaceMigration(cms)
   await cms.db.migrateDown()
   expect(await rows('SELECT _status FROM artworks WHERE id = 1')).toEqual([{ _status: 'published' }])

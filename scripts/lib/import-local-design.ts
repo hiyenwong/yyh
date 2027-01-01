@@ -318,7 +318,10 @@ export async function importLocalDesign(cms: Payload) {
     const createDraft = async () => {
       switch (entry.type) {
         case 'artwork':
-          return cms.create({ ...options, collection: 'artworks', data: { ...data, genre, images, displayOrder: entry.displayOrder } })
+          return cms.create({ ...options, collection: 'artworks', data: {
+            ...data, genre, images, displayOrder: entry.displayOrder,
+            body: entry.body ?? (entry.summary ? plainTextBody([entry.summary]) : undefined),
+          } })
         case 'exhibition':
           return cms.create({ ...options, collection: 'exhibitions', data: {
             ...data, body: entry.body ?? plainTextBody([entry.summary ?? '']), startDate: entry.date, endDate: entry.details?.[2], venue: entry.details?.[0],
@@ -343,6 +346,9 @@ export async function importLocalDesign(cms: Payload) {
       collection, id: doc.id, locale: 'zh', draft: true,
       data: {
         title: localized.title, summary: localized.summary,
+        ...(entry.type === 'artwork'
+          ? { body: localized.body ?? (localized.summary ? plainTextBody([localized.summary]) : undefined) }
+          : {}),
         ...(entry.type === 'article'
           ? { author: localized.author, body: localized.body ?? (localized.summary ? plainTextBody([localized.summary]) : undefined) }
           : {}),

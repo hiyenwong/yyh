@@ -226,7 +226,10 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
         .sort((left, right) => compareRelatedByYearDesc(left, right, locale))
       return {
         type: 'artwork', slug: work.slug, title: work.title, date: work.dateValue ?? '',
-        summary: work.summary ?? undefined, body: work.body, images: images(...(work.images ?? [])),
+        // A08: summary merged into body; derive plain-text excerpt from body (legacy summary only as fallback while body is blank).
+        summary: excerptFromRichText(work.body) ?? work.summary ?? undefined,
+        body: isBlank(work.body) ? null : work.body,
+        images: images(...(work.images ?? [])),
         genre: termSlugs(work.genre), medium: termSlugs(work.medium), support: termSlugs(work.support),
         size: work.sizeBucket ?? 'unknown', area: (work.width ?? 0) * (work.height ?? 0),
         details: compact([...termNames(work.medium), ...termNames(work.support)]), dimensions,
