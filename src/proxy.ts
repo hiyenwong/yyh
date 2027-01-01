@@ -32,10 +32,19 @@ async function probeCatalogue(basePath: string): Promise<void> {
 export async function proxy(request: NextRequest) {
   const production = process.env.APP_ENV === 'production'
   const enforceLimits = production || (process.env.APP_ENV === 'test' && process.env.TEST_RATE_LIMIT === 'true')
-  if (!enforceLimits) return NextResponse.next()
-
   const { pathname } = request.nextUrl
   const basePath = request.nextUrl.basePath || siteBasePath()
+  // The public header renders inside a Suspense boundary whose fallback cannot read the URL through
+  // client hooks, so the request carries the locale-page location for the server-rendered fallback
+  // (language switch and current-page markers) to use before hydration.
+  const requestHeaders = new Headers(request.headers)
+  const withoutBasePath = basePath && pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname
+  if (/^\/(en|zh)(\/|$)/.test(withoutBasePath)) {
+    requestHeaders.set('x-yyh-pathname', withoutBasePath)
+    requestHeaders.set('x-yyh-search', request.nextUrl.searchParams.toString())
+  }
+  if (!enforceLimits) return NextResponse.next({ request: { headers: requestHeaders } })
+
   const isApi = pathname === '/api' || pathname.startsWith('/api/')
   const isSearchApi = /^\/api\/search\/?$/.test(pathname)
   // A search page counts only when it carries a search term; opening it blank, or prefetching a link to it, costs nothing.
@@ -75,7 +84,6 @@ export async function proxy(request: NextRequest) {
   const nonce = randomBytes(16).toString('base64')
   // The admin shows the home page draft in a frame. No other page may be framed.
   const csp = publicCsp(nonce, /^\/(en|zh)\/preview\/home\/?$/.test(pathname) ? "'self'" : "'none'")
-  const requestHeaders = new Headers(request.headers)
   requestHeaders.set('x-nonce', nonce)
   requestHeaders.set('Content-Security-Policy', csp)
   const response = NextResponse.next({ request: { headers: requestHeaders } })

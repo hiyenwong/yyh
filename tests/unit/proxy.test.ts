@@ -65,6 +65,22 @@ it('issues a distinct CSP nonce for each production document and leaves API and 
   expect((await visit('/zh')).headers.get('content-security-policy')).toBeNull()
 })
 
+it('carries the locale-page location on the request for the header Suspense fallback', async () => {
+  vi.stubEnv('APP_ENV', 'development')
+  const visit = await load()
+  const detail = await visit('/en/works/figure-study?genre=figure&sort=date-desc')
+  expect(detail.headers.get('x-middleware-request-x-yyh-pathname')).toBe('/en/works/figure-study')
+  expect(detail.headers.get('x-middleware-request-x-yyh-search')).toBe('genre=figure&sort=date-desc')
+  const bare = await visit('/zh')
+  expect(bare.headers.get('x-middleware-request-x-yyh-pathname')).toBe('/zh')
+  expect(bare.headers.get('x-middleware-request-x-yyh-search')).toBe('')
+  expect((await visit('/api/health')).headers.get('x-middleware-request-x-yyh-pathname')).toBeNull()
+  vi.stubEnv('SITE_URL', 'http://203.0.113.10/yyh')
+  const based = await visit('/yyh/zh/search?q=%E5%A2%A8&in=work')
+  expect(based.headers.get('x-middleware-request-x-yyh-pathname')).toBe('/zh/search')
+  expect(based.headers.get('x-middleware-request-x-yyh-search')).toBe('q=%E5%A2%A8&in=work')
+})
+
 it('enforces separate production API and search quotas with a minute reset', async () => {
   vi.stubEnv('APP_ENV', 'production')
   vi.stubEnv('TRUST_REVERSE_PROXY', 'true')

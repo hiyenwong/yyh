@@ -36,8 +36,7 @@ test('translates the catalogue and keeps its filters when switching languages', 
   test.skip(!bilingual, 'bilingual group: needs the Chinese public pages')
   await page.goto('/en/works?genre=figure&sort=title-asc')
   await expect(page.getByRole('heading', { name: 'Works', exact: true })).toBeVisible()
-  // The SSR Suspense fallback renders the language switch without the current
-  // path/query; wait for hydration to replace its href before clicking.
+  // The href is already correct in the served HTML (HIY-114); hydration keeps it unchanged.
   await expect(page.getByRole('link', { name: '中', exact: true })).toHaveAttribute('href', '/zh/works?genre=figure&sort=title-asc')
   await page.getByRole('link', { name: '中', exact: true }).click()
   await expect(page).toHaveURL(/\/zh\/works\?genre=figure&sort=title-asc$/)
