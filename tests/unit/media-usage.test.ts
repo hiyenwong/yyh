@@ -60,10 +60,28 @@ describe('media usage helpers', () => {
           { type: 'upload', relationTo: 'media', value: 7 },
           { type: 'upload', relationTo: 'media', value: { id: '8' } },
           { type: 'upload', relationTo: 'artworks', value: 9 },
+          { type: 'relationship', relationTo: 'media', value: { id: 10 } },
+          { type: 'relationship', relationTo: 'media', value: 11 },
+          { type: 'relationship', relationTo: 'artworks', value: 12 },
+          {
+            type: 'link',
+            fields: { linkType: 'internal', doc: { relationTo: 'media', value: 13 } },
+            children: [{ type: 'text', text: 'file' }],
+          },
+          {
+            type: 'autolink',
+            fields: { linkType: 'internal', doc: { relationTo: 'media', value: { id: '14' } } },
+            children: [],
+          },
+          {
+            type: 'link',
+            fields: { linkType: 'internal', doc: { relationTo: 'artworks', value: 15 } },
+            children: [{ type: 'upload', relationTo: 'media', value: 16 }],
+          },
           { type: 'text', text: '10' },
         ],
       },
-    }, true)]).toEqual([7, 8])
+    }, true)]).toEqual([7, 8, 10, 11, 13, 14, 16])
   })
 
   it('validates media sections and traverses nested arrays/objects', () => {

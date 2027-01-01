@@ -104,8 +104,16 @@ export function collectMediaIds(value: unknown, rich = true, out = new Set<numbe
     return out
   }
   const record = value as Record<string, unknown>
-  if (rich && record.type === 'upload' && record.relationTo === 'media') {
+  if (rich && (record.type === 'upload' || record.type === 'relationship') && record.relationTo === 'media') {
     return collectMediaIds(record.value, false, out)
+  }
+  if (rich && (record.type === 'link' || record.type === 'autolink')) {
+    // Keep scanning the children; only the embedded media doc is collected here (same rule as references.ts containsMedia).
+    const fields = record.fields
+    const doc = fields && typeof fields === 'object' ? (fields as Record<string, unknown>).doc : undefined
+    if (doc && typeof doc === 'object' && (doc as Record<string, unknown>).relationTo === 'media') {
+      collectMediaIds((doc as Record<string, unknown>).value, false, out)
+    }
   }
   if (!rich && 'id' in record) {
     const id = parseMediaId(record.id)
