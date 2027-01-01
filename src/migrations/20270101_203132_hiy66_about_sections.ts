@@ -213,10 +213,11 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
         quoteId = Number(created.id)
         const en = legacy.en ? splitAttribution(legacy.en) : undefined
         const zh = legacy.zh ? splitAttribution(legacy.zh) : undefined
-        const authorOf = (own: string | undefined, fallback: string | undefined) => own || fallback || ''
+        // P1（评审 L219）：各语只保留自己的署名（空就空），绝不把一语署名复制到另一语——
+        // 否则回读承接校验必然失败使迁移中止。
         const localeRows: [string, QuoteLocale][] = []
-        if (en) localeRows.push(['en', { text: en.text, author: authorOf(en.author, zh?.author) }])
-        if (zh) localeRows.push(['zh', { text: zh.text, author: authorOf(zh.author, en?.author) }])
+        if (en) localeRows.push(['en', { text: en.text, author: en.author }])
+        if (zh) localeRows.push(['zh', { text: zh.text, author: zh.author }])
         for (const [locale, value] of localeRows) {
           await db.run(sql.raw(
             `INSERT INTO quotes_locales (text, author, _locale, _parent_id) VALUES (${sqlString(value.text)}, ${sqlString(value.author)}, '${locale}', ${quoteId})`,
@@ -271,27 +272,33 @@ export async function down({ db, payload }: MigrateDownArgs): Promise<void> {
     const violations: string[] = []
 
     // 守卫 1：金句引用与迁移哨兵（quote id + 双语规范化正文指纹）。
+    // P2（评审 L277）：区分「本无语录」状态——legacy 本就空的库 up() 不写引用与哨兵，
+    // 0 引用 + 0 哨兵即跳过 quote 链校验；其余任何组合（外部新增引用、引用被删、哨兵缺失/重复）一律违例。
     const linked = await rows(db, `SELECT r.quotes_id, q._status FROM about_page_rels r JOIN quotes q ON q.id = r.quotes_id WHERE r.parent_id = ${pageId} AND r.path = 'quotes'`)
     const sentinels = await rows(db, `SELECT quotes_id, "order" AS fp FROM about_page_rels WHERE parent_id = ${pageId} AND path = '${sentinelPath}'`)
     if (linked.length > 1) violations.push(`about_page.quotes was edited after the migration (${linked.length} references, expected 1)`)
-    if (sentinels.length !== 1) violations.push(`migration linkage record count is ${sentinels.length} (expected 1); the about page was saved or its references were edited`)
+    if (sentinels.length > 1) violations.push(`migration linkage record count is ${sentinels.length} (expected 1); the about page was saved or its references were edited`)
+    if (linked.length === 1 && sentinels.length === 0) {
+      violations.push('about_page.quotes holds a reference without the migration linkage record (added or replaced after the migration)')
+    }
+    if (linked.length === 0 && sentinels.length === 1) {
+      violations.push('the migration linkage record remains but the about page quote reference was removed after the migration')
+    }
     let quoteId = 0
     let quoteLocales: Partial<Record<'en' | 'zh', QuoteLocale>> = {}
-    if (linked.length === 1) {
+    if (linked.length === 1 && sentinels.length === 1) {
       quoteId = Number(linked[0].quotes_id)
       if (String(linked[0]._status) !== 'published') violations.push(`quotes/${quoteId} is no longer published`)
       quoteLocales = quoteLocalesOf(await rows(db, `SELECT text, author, _locale FROM quotes_locales WHERE _parent_id = ${quoteId}`))
-      if (!isFilled(quoteLocales.en?.text) || !isFilled(quoteLocales.zh?.text)) {
-        violations.push(`quotes/${quoteId} no longer holds both languages`)
+      if (!isFilled(quoteLocales.en?.text) && !isFilled(quoteLocales.zh?.text)) {
+        violations.push(`quotes/${quoteId} no longer holds any language text`)
       }
-      if (sentinels.length === 1) {
-        const sentinel = sentinels[0]
-        if (Number(sentinel.quotes_id) !== quoteId) {
-          violations.push(`about page quote was re-linked to quotes/${quoteId}, but the migration wrote quotes/${Number(sentinel.quotes_id)}`)
-        }
-        if (isFilled(quoteLocales.en?.text) && isFilled(quoteLocales.zh?.text) && quoteFingerprint(quoteLocales) !== Number(sentinel.fp)) {
-          violations.push(`quotes/${quoteId} text was edited after the migration (bilingual normalized text fingerprint mismatch)`)
-        }
+      const sentinel = sentinels[0]
+      if (Number(sentinel.quotes_id) !== quoteId) {
+        violations.push(`about page quote was re-linked to quotes/${quoteId}, but the migration wrote quotes/${Number(sentinel.quotes_id)}`)
+      }
+      if ((isFilled(quoteLocales.en?.text) || isFilled(quoteLocales.zh?.text)) && quoteFingerprint(quoteLocales) !== Number(sentinel.fp)) {
+        violations.push(`quotes/${quoteId} text was edited after the migration (bilingual normalized text fingerprint mismatch)`)
       }
     }
 

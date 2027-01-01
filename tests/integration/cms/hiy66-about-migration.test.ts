@@ -223,5 +223,59 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     await migrations[position].down(upArgs())
     expect(await rows(`SELECT COUNT(*) AS total FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)).toEqual([{ total: 0 }])
     expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+
+    // P1 (thread L219): an attribution present in only one language stays in that language; nothing is
+    // copied across, and the read-back handover check passes so the migration does not abort.
+    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await run(`DELETE FROM quotes_locales WHERE _parent_id = ${authorMismatchId}`)
+    await run(`DELETE FROM quotes WHERE id = ${authorMismatchId}`)
+    await run(`UPDATE about_page_locales SET quote = '${TEXT_EN} — Yu Youhan' WHERE _parent_id = 1 AND _locale = 'en'`)
+    await run(`UPDATE about_page_locales SET quote = '${TEXT_ZH}' WHERE _parent_id = 1 AND _locale = 'zh'`)
+    await migrations[position].up(upArgs())
+    const oneAuthor = await rows(`SELECT q.id FROM quotes q WHERE q.id NOT IN (1, 2, 7, 20) ORDER BY q.id`)
+    expect(oneAuthor).toHaveLength(1)
+    const oneAuthorId = Number(oneAuthor[0].id)
+    expect(await rows(`SELECT author, _locale FROM quotes_locales WHERE _parent_id = ${oneAuthorId} ORDER BY _locale`)).toEqual([
+      { author: 'Yu Youhan', _locale: 'en' },
+      { author: '', _locale: 'zh' },
+    ])
+
+    // Adjacent edge: a monolingual legacy quote (Chinese only) creates a Chinese-only record, and an
+    // unrelated quote row added to the collection afterwards does not block a clean rollback.
+    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await run(`DELETE FROM quotes_locales WHERE _parent_id = ${oneAuthorId}`)
+    await run(`DELETE FROM quotes WHERE id = ${oneAuthorId}`)
+    await run(`UPDATE about_page_locales SET quote = NULL WHERE _parent_id = 1 AND _locale = 'en'`)
+    await run(`UPDATE about_page_locales SET quote = '${LEGACY_ZH}' WHERE _parent_id = 1 AND _locale = 'zh'`)
+    await migrations[position].up(upArgs())
+    const monoCreated = await rows(`SELECT q.id FROM quotes q WHERE q.id NOT IN (1, 2, 7, 20) ORDER BY q.id`)
+    expect(monoCreated).toHaveLength(1)
+    const monoId = Number(monoCreated[0].id)
+    expect(await rows(`SELECT _locale FROM quotes_locales WHERE _parent_id = ${monoId}`)).toEqual([{ _locale: 'zh' }])
+    await run(`INSERT INTO quotes (id, created_at, updated_at, _status) VALUES (30, '${stamp}', '${stamp}', 'published')`)
+    await run(`INSERT INTO quotes_locales (text, author, _locale, _parent_id) VALUES ('Unrelated external quote', NULL, 'en', 30)`)
+    await migrations[position].down(upArgs())
+    expect(await rows(`SELECT quote, _locale FROM about_page_locales WHERE _parent_id = 1 ORDER BY _locale`)).toEqual([
+      { quote: null, _locale: 'en' },
+      { quote: LEGACY_ZH, _locale: 'zh' },
+    ])
+    await run(`DELETE FROM quotes_locales WHERE _parent_id = 30`)
+    await run(`DELETE FROM quotes WHERE id = 30`)
+
+    // P2 (thread L277): an about page that never had a quote migrates and rolls back cleanly
+    // (no reference and no sentinel is written, and the empty-linkage state skips the quote checks).
+    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await run(`UPDATE about_page_locales SET quote = NULL WHERE _parent_id = 1`)
+    await migrations[position].up(upArgs())
+    expect(await rows(`SELECT COUNT(*) AS total FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)).toEqual([{ total: 0 }])
+
+    // A quote reference added without the migration linkage record is refused (reference tampering).
+    await run(`INSERT INTO about_page_rels ("order", parent_id, path, quotes_id, media_id) VALUES (0, 1, 'quotes', 2, NULL)`)
+    await expect(migrations[position].down(upArgs())).rejects.toThrow(/without the migration linkage record/)
+    await run(`DELETE FROM about_page_rels WHERE path = 'quotes'`)
+
+    // The never-had-quote state rolls back cleanly.
+    await migrations[position].down(upArgs())
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([])
   })
 })
