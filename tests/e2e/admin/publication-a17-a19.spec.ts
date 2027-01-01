@@ -114,6 +114,9 @@ test('A18 places About the Publication below Back Cover with FixedToolbar, keeps
   // HIY-16 待办 1/2: the fixed-subheading fields explain the empty-hides rule.
   const unfoldField = page.locator('div.field-type', { has: page.getByText('Unfold', { exact: true }) }).first()
   await expect(unfoldField).toContainText('an empty section stays hidden')
+  // Same wording on Back Cover and About the Publication (body).
+  await expect(page.locator('div.field-type', { has: page.getByText('Back Cover', { exact: true }) }).first()).toContainText('an empty section stays hidden')
+  await expect(bodyPair).toContainText('an empty section stays hidden')
   await assertNoHorizontalOverflow(page)
 
   // Mobile admin form (390px): zero horizontal overflow.
@@ -128,6 +131,8 @@ test('A18 places About the Publication below Back Cover with FixedToolbar, keeps
   await expect(bodyPair).toContainText('出版物简介 — 中文')
   await expect(bodyPair).toContainText('出版物简介 — 英文')
   await expect(page.locator('div.field-type', { has: page.getByText('展开状态', { exact: true }) }).first()).toContainText('留空则前台隐藏该区块')
+  await expect(page.locator('div.field-type', { has: page.getByText('封底', { exact: true }) }).first()).toContainText('留空则前台隐藏该区块')
+  await expect(bodyPair).toContainText('留空则前台隐藏该区块')
 })
 
 test('A19 renders the six fixed subheadings in order, hides empty sections, tucks contents text under Contents, ignores the retired gallery, and guards media usage', async ({ cms, page, request, baseURL }) => {

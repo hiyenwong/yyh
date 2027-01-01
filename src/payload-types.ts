@@ -904,7 +904,13 @@ export interface Publication {
     | number
     | boolean
     | null;
+  /**
+   * Shown on the publication page under its fixed subheading; an empty section stays hidden.
+   */
   backCover?: (number | null) | Media;
+  /**
+   * Shown on the publication page under its fixed subheading; an empty section stays hidden.
+   */
   body?: {
     root: {
       type: string;

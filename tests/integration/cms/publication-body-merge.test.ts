@@ -369,7 +369,7 @@ describe('HIY-64 publication gallery/body merge (A17/A18/A19), snapshot integrit
       { path: 'gallery', rich: false, localized: false },
       { path: 'seo.image', rich: false, localized: false },
     ])
-    for (const name of ['unfoldImages', 'contentsImages', 'insidePagesImages', 'publicationInfoImages']) {
+    for (const name of ['unfoldImages', 'contentsImages', 'insidePagesImages', 'publicationInfoImages', 'backCover']) {
       const field = Publications.fields.find((item) => 'name' in item && item.name === name) as { admin?: { description?: unknown } }
       expect(field?.admin?.description).toEqual({
         en: 'Shown on the publication page under its fixed subheading; an empty section stays hidden.',

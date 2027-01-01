@@ -19,9 +19,9 @@ const localizedText = (name: string, en: string, zh: string): Field => ({ name, 
 // The paired virtual copy uses its own Field component. A display condition also hides that
 // copy, while leaving both localized fields in the publication/restore paths (no admin.hidden).
 const prefaceBackupAdmin = { ...retiredAdmin, condition: () => false }
-const media = (name: string, en: string, zh: string, hasMany = false, retired = false): Field =>
-  ({ name, label: adminLabel(en, zh), type: 'upload', relationTo: 'media', hasMany, ...(retired && { admin: retiredImageAdmin }) })
-// HIY-16 待办 1/2：六个固定小标题图集字段的统一说明（留空区块前台隐藏）。
+const media = (name: string, en: string, zh: string, hasMany = false, retired = false, description?: { en: string; zh: string }): Field =>
+  ({ name, label: adminLabel(en, zh), type: 'upload', relationTo: 'media', hasMany, ...(retired ? { admin: retiredImageAdmin } : description ? { admin: { description } } : {}) })
+// HIY-16 待办 1/2：固定小标题图集字段、封底与正文的统一说明（留空区块前台隐藏）。
 const sectionImageDescription = adminLabel(
   'Shown on the publication page under its fixed subheading; an empty section stays hidden.',
   '显示在出版物详情页对应固定小标题下；留空则前台隐藏该区块。',
@@ -196,13 +196,14 @@ export const Publications = bilingualCollection({
     { name: 'insidePagesImages', label: adminLabel('Inside pages', '内页'), type: 'upload', relationTo: 'media', hasMany: true, admin: { description: sectionImageDescription } },
     { name: 'publicationInfoImages', label: adminLabel('Publication Information', '出版信息'), type: 'upload', relationTo: 'media', hasMany: true, admin: { description: sectionImageDescription } },
     { name: 'bibliography', label: adminLabel('Bibliography', '书目信息'), type: 'textarea', localized: true },
-    media('backCover', 'Back Cover', '封底'),
+    media('backCover', 'Back Cover', '封底', false, false, sectionImageDescription),
     // A18：正文（出版物简介）置于封底下方、SEO 上方，FixedToolbar 常显、可选非必填。
     {
       name: 'body',
       label: adminLabel('About the Publication', '出版物简介'),
       type: 'richText',
       localized: true,
+      admin: { description: sectionImageDescription },
       editor: lexicalEditor({
         features: ({ defaultFeatures }) => [...defaultFeatures, FixedToolbarFeature()],
       }),
