@@ -45,7 +45,7 @@ test('keeps the filters and the page of the list when it moves to Chinese', asyn
 
 test('lists the Chinese text in the list an image field opens to choose a picture', async ({ cms, page }) => {
   const image = await cms.upload('list-language-plate.webp', 'List language plate')
-  await cms.update(`/api/media/${image}?locale=zh`, { alt: '选图中文说明' })
+  await cms.update(`/api/media/${image}?locale=zh`, { caption: '选图中文说明' })
   await page.goto('/admin/collections/artworks/create?locale=en')
   await expect(page).toHaveURL(/locale=zh/)
   await page.locator('#field-images').getByRole('button', { name: /Choose from existing|从现有|选择/ }).first().click()
@@ -53,9 +53,9 @@ test('lists the Chinese text in the list an image field opens to choose a pictur
   await expect(drawer).toBeVisible()
   await expect(drawer.locator('table tbody tr', { hasText: 'list-language-plate' }).first()).toBeVisible()
   const heads = await drawer.locator('table thead th').allInnerTexts()
-  const index = heads.findIndex((head) => /Alt|替代/.test(head) && /Chinese|中文/.test(head))
+  const index = heads.findIndex((head) => /Caption|图片说明/.test(head))
   expect(index, heads.join(' | ')).toBeGreaterThan(-1)
-  await expect(drawer.locator('table tbody tr', { hasText: 'list-language-plate' }).first().locator('td').nth(index)).toHaveText('选图中文说明')
+  await expect(drawer.locator('table tbody tr', { hasText: 'list-language-plate' }).first().locator('td').nth(index)).toContainText('选图中文说明')
 })
 
 // The bulk edit offers each title in both languages. Each must be written into the language of its own column.

@@ -12,6 +12,8 @@ const row = (page: Page, title: string) => page.locator('table tbody tr', { hasT
 test('lists show the columns the editors asked for', async ({ cms, page }) => {
   test.setTimeout(120_000)
   const image = await cms.upload('batch1-lists.webp', 'Batch one plate')
+  await cms.update(`/api/media/${image}?locale=en`, { caption: 'B1 Media Caption' })
+  await cms.update(`/api/media/${image}?locale=zh`, { caption: 'B1 媒体说明' })
   await cms.publish('artworks', { title: 'B1 Column Work', dateValue: '2062', datePrecision: 'year', height: 25, width: 40, depth: 2, images: [image] }, 'B1 栏目作品')
   await cms.publish('exhibitions', { title: 'B1 Past Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2020-02-01T00:00:00.000Z', venue: 'Past Hall', poster: image }, 'B1 过去', { venue: '过去厅' })
   await cms.publish('exhibitions', { title: 'B1 Running Show', startDate: '2020-01-01T00:00:00.000Z', endDate: '2099-01-01T00:00:00.000Z', venue: 'Running Hall', poster: image }, 'B1 进行', { venue: '进行厅' })
@@ -54,6 +56,11 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
   await expect(row(page, 'B1 Event')).toContainText('1989')
   await expect(headers(page).filter({ hasText: /Image|Sort Order/ })).toHaveCount(0)
 
+  await expectColumns('media', ['Thumbnail', 'Caption', 'Used in'])
+  await expect(row(page, 'batch1-lists').locator('img').first()).toBeVisible()
+  await expect(row(page, 'batch1-lists')).toContainText('B1 Media Caption')
+  await expect(row(page, 'batch1-lists')).toContainText('Artworks')
+
   // The same lists in Chinese.
   await page.goto('/admin/collections/exhibitions')
   await page.getByRole('combobox', { name: 'Interface language' }).selectOption('zh')
@@ -63,6 +70,13 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
   await expect(row(page, 'B1 Running Show')).toContainText('展出中')
   await expect(row(page, 'B1 Coming Show')).toContainText('即将展出')
   await expect(row(page, 'B1 Draft Show')).toContainText('展出中')
+
+  await page.goto('/admin/collections/media')
+  await expect(headers(page).first()).toBeVisible()
+  const zhMediaHeaders = (await headers(page).allInnerTexts()).map((text) => text.trim()).filter(Boolean)
+  expect(zhMediaHeaders.slice(0, 3)).toEqual(['缩略图', '图片说明', '已关联板块'])
+  await expect(row(page, 'batch1-lists')).toContainText('B1 媒体说明')
+  await expect(row(page, 'batch1-lists')).toContainText('作品')
 })
 
 test('forms no longer ask for what was hidden, and keep what is stored', async ({ cms, page }) => {

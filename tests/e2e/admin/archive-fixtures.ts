@@ -43,7 +43,9 @@ export const test = base.extend<{ cms: {
             headers,
             multipart: {
               file: { name, mimeType: 'image/webp', buffer },
-              _payload: JSON.stringify({ alt, credit: 'Test studio', copyright: 'Test studio' }),
+              // `_other_alt` fills the Chinese alt next to the English one, so a later update of one
+              // language alone does not trip the bilingual required check on alt.
+              _payload: JSON.stringify({ alt, _other_alt: alt, credit: 'Test studio', copyright: 'Test studio' }),
             },
           }))
         },
