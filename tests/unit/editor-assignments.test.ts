@@ -20,6 +20,7 @@ describe('explicit editor assignments', () => {
     expect(containsMedia({ type: 'upload', relationTo: 'media', value: { id: 8, width: 9 } }, 9)).toBe(false)
     expect(mediaPaths([{ type: 'tabs', tabs: [{ label: 'Text', fields: [{ name: 'body', type: 'richText' }] }] }])).toEqual([{ path: 'body', rich: true, localized: false }])
     expect(mediaPaths([{ name: 'body', type: 'richText', localized: true }])).toEqual([{ path: 'body', rich: true, localized: true }])
+    expect(mediaPaths([{ type: 'tabs', tabs: [{ name: 'translated', localized: true, fields: [{ name: 'caption', type: 'richText' }] }] }])).toEqual([{ path: 'translated.caption', rich: true, localized: true }])
     expect(containsMedia({ type: 'relationship', relationTo: 'media', value: 9 }, 9)).toBe(true)
     expect(containsMedia({ type: 'relationship', relationTo: 'media', value: { id: 9 } }, 9)).toBe(true)
     expect(containsMedia({ type: 'relationship', relationTo: 'artworks', value: 9 }, 9)).toBe(false)

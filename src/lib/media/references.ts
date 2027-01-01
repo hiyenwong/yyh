@@ -12,7 +12,13 @@ export function mediaPaths(fields: Field[], parent = '', inheritedLocalized = fa
     const path = 'name' in field ? `${parent}${field.name}` : parent.replace(/\.$/, '')
     if (field.type === 'richText') return [{ path, rich: true, localized }]
     if ((field.type === 'upload' || field.type === 'relationship') && field.relationTo === 'media') return [{ path, rich: false, localized }]
-    if (field.type === 'tabs') return field.tabs.flatMap((tab) => mediaPaths(tab.fields, 'name' in tab && tab.name ? `${parent}${tab.name}.` : parent, localized))
+    if (field.type === 'tabs') {
+      return field.tabs.flatMap((tab) => mediaPaths(
+        tab.fields,
+        'name' in tab && tab.name ? `${parent}${tab.name}.` : parent,
+        localized || Boolean('localized' in tab && tab.localized),
+      ))
+    }
     if ('fields' in field) return mediaPaths(field.fields, 'name' in field ? `${path}.` : parent, localized)
     if (field.type === 'blocks') return field.blocks.flatMap((block) => mediaPaths(block.fields, `${path}.`, localized))
     return []
@@ -44,7 +50,8 @@ function at(value: unknown, parts: string[]): unknown {
 }
 
 function restrictToLocales(value: unknown, locales: readonly string[]): unknown {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  if (Array.isArray(value)) return value.map((item) => restrictToLocales(item, locales))
+  if (!value || typeof value !== 'object') return value
   const record = value as Record<string, unknown>
   return Object.fromEntries(locales.filter((locale) => locale in record).map((locale) => [locale, record[locale]]))
 }
