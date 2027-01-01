@@ -4,7 +4,7 @@
 // what is saved. Rows are matched by id: a row whose id is a number is one the document already
 // had, a row without one (the form gives new rows a temporary text id) was created by this save.
 import { pairPrefix, baselinePrefix, originalPrefix, sharedBaselinePrefix } from './pair-name'
-import { readPath, sameValue, type Language } from '../lib/content/languages'
+import { readPath, sameValue, isBlank as isBlankText, type Language } from '../lib/content/languages'
 
 type Doc = Record<string, unknown>
 
@@ -78,10 +78,17 @@ export function collectSubmittedArrays(data: Doc, from = ''): SubmittedArray[] {
   })
 }
 
-const isBlank = (value: unknown) => value === null || value === undefined || value === ''
+// An empty text and a missing one are the same thing here. Exported for the pair hooks: one
+// implementation of the blank check and the text comparison, so a text compares the same way in
+// every hook. The comparison is the canonical one: key order means nothing (rich texts), and an
+// empty or whitespace-only text equals a missing one (the content blank check).
+export const isBlank = (value: unknown) => value === null || value === undefined || value === ''
+
+const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, inner]) => [key, canonical(inner)])) : value
 
 export function sameText(left: unknown, right: unknown): boolean {
-  return (isBlank(left) && isBlank(right)) || sameValue(left, right)
+  return (isBlankText(left) && isBlankText(right)) || sameValue(canonical(left), canonical(right))
 }
 
 function rowValue(row: Doc | undefined, name: string, language: Language): unknown {

@@ -2,9 +2,8 @@
 
 import { useFormFields, useRowLabel, useTranslation } from '@payloadcms/ui'
 import { adminMessage } from '../../i18n/admin'
+import { needsEnglishLabel } from '../../lib/content/languages'
 import styles from './social-link-row-label.module.css'
-
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 
 // The heading of a social-link row: the field's name and the row number, plus a reminder when the
 // Chinese name is filled and the English one is not. The row keeps both languages, so the reminder
@@ -20,7 +19,7 @@ export function SocialLinkRowLabel() {
   }))
   const ui = i18n.language
   const number = String((rowNumber ?? 0) + 1).padStart(2, '0')
-  const needsEnglish = Boolean(text(row?.label) && !text(row?.other))
+  const needsEnglish = needsEnglishLabel(row?.label, row?.other)
   return (
     <span className={styles.label} data-social-link-row-label>
       <span className={styles.title}>

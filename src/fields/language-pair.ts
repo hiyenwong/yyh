@@ -5,11 +5,11 @@ import type {
 } from 'payload'
 import { APIError, isolateObjectProperty, NotFound, ValidationError } from 'payload'
 import { adminMessage } from '../i18n/admin'
-import { asLanguage, isBlank as isBlankText, otherLanguage, plainValue, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
+import { asLanguage, otherLanguage, plainValue, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
 import { normalizeSlug } from '../lib/content/slug'
 import {
-  changedArrayOther, collectSubmittedArrays, freshRowIndex, keepNewerArrayMain, keepNewerArrayShared, mergeKeptRows,
-  planArrayOtherWrite, replaceArrayRows, rowId, rowValueAt, savedArrayRows, type SubmittedArray,
+  changedArrayOther, collectSubmittedArrays, freshRowIndex, isBlank, keepNewerArrayMain, keepNewerArrayShared, mergeKeptRows,
+  planArrayOtherWrite, replaceArrayRows, rowId, rowValueAt, sameText, savedArrayRows, type SubmittedArray,
 } from './pair-array'
 import {
   adapterDatabasePath, evictSqliteClient, isDatabaseOrUnknownError, quoteIdent, releaseWriteLock,
@@ -155,13 +155,6 @@ const sentPair = (req: PayloadRequest): Doc => (req.context.pairSubmitted ?? {})
 const sentBaseline = (req: PayloadRequest): Doc => (req.context.pairBaseline ?? {}) as Doc
 // The arrays whose rows carry pair copies, one entry per array.
 const sentArrays = (req: PayloadRequest): SubmittedArray[] => (req.context.pairArrays ?? []) as SubmittedArray[]
-
-// An empty text and a missing one are the same thing here.
-const isBlank = (value: unknown) => value === null || value === undefined || value === ''
-// A rich text with no words is empty, and the order of the keys of a rich text means nothing.
-const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
-  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, inner]) => [key, canonical(inner)])) : value
-const sameText = (left: unknown, right: unknown) => (isBlankText(left) && isBlankText(right)) || sameValue(canonical(left), canonical(right))
 
 // Whether the editor changed the copy of a text since the page was opened. Without a baseline, the saved text decides.
 const isEdited = (req: PayloadRequest, path: string, value: unknown, saved?: unknown): boolean => {

@@ -390,8 +390,9 @@ form:has([data-language-switching]) .rs__input {
   }
 }
 
-/* The array of a form (HIY-51 D5): rows and their actions are pressed with a finger up to 768px. */
-@media (max-width: 768px) {
+/* The array of a form (HIY-51 D5): rows and their actions are pressed with a finger wherever the
+   narrow layout holds (same 767px breakpoint as the D1/D2 bar above). */
+@media (max-width: 767px) {
   .array-field__row-header {
     min-height: 48px;
   }

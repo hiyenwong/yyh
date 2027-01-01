@@ -131,6 +131,12 @@ export function isBlank(value: unknown): boolean {
   return root ? isEmptyNode(root) : plainValue(value) === null
 }
 
+// The social-link reminder: the Chinese name is filled and the English one is not. A row with
+// nothing in it yet raises no reminder.
+export function needsEnglishLabel(main: unknown, other: unknown): boolean {
+  return !isBlank(main) && isBlank(other)
+}
+
 function isEmptyNode(node: unknown): boolean {
   const children = read(node, 'children')
   if (Array.isArray(children)) return children.every(isEmptyNode)
