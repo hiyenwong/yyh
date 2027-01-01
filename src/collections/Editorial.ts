@@ -1,3 +1,4 @@
+import { FixedToolbarFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import { canManage } from '../access/collections'
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
@@ -20,6 +21,11 @@ const localizedText = (name: string, en: string, zh: string): Field => ({ name, 
 const prefaceBackupAdmin = { ...retiredAdmin, condition: () => false }
 const media = (name: string, en: string, zh: string, hasMany = false, retired = false): Field =>
   ({ name, label: adminLabel(en, zh), type: 'upload', relationTo: 'media', hasMany, ...(retired && { admin: retiredImageAdmin }) })
+// HIY-16 待办 1/2：六个固定小标题图集字段的统一说明（留空区块前台隐藏）。
+const sectionImageDescription = adminLabel(
+  'Shown on the publication page under its fixed subheading; an empty section stays hidden.',
+  '显示在出版物详情页对应固定小标题下；留空则前台隐藏该区块。',
+)
 const relatedArtworks = (name: string): Field => ({
   name, label: adminLabel(name === 'artworks' ? 'Artworks' : 'Related Artworks', '相关作品'), type: 'relationship', relationTo: 'artworks', hasMany: true,
   validate: (value: unknown, { req }) => !Array.isArray(value) || new Set(value).size === value.length
@@ -130,14 +136,48 @@ export const Articles = bilingualCollection({
   ],
 }, [{ path: 'body', label: adminLabel('body', '正文') }])
 
+// 搜索文字列（Stitch 正式稿口径 2，与作品一致）：系统从正文自动取纯文字写入，公开搜索只查 live 已发布行，
+// 草稿文字经版本表隔离，零草稿泄漏。正文改了它就跟着改。
+const maintainPublicationSearchText: CollectionBeforeChangeHook = ({ data, operation, req }) => {
+  if (!data) return data
+  if (req.locale === 'all') {
+    if (data.body !== undefined) {
+      if (data.body && typeof data.body === 'object') {
+        const bodyMap = data.body as Record<string, unknown>
+        const searchMap: Record<string, string> = {}
+        for (const locale of ['en', 'zh'] as const) {
+          if (locale in bodyMap) searchMap[locale] = plainTextOfRichText(bodyMap[locale]).trim()
+        }
+        return { ...data, searchText: searchMap }
+      }
+      return { ...data, searchText: { en: '', zh: '' } }
+    }
+    if (operation === 'create') return { ...data, searchText: { en: '', zh: '' } }
+    const next = { ...data }
+    delete next.searchText
+    return next
+  }
+  if (data.body !== undefined) {
+    return { ...data, searchText: plainTextOfRichText(data.body).trim() }
+  }
+  if (operation === 'create') {
+    return { ...data, searchText: '' }
+  }
+  const next = { ...data }
+  delete next.searchText
+  return next
+}
+
 export const Publications = bilingualCollection({
   slug: 'publications', isPaired: true,
   labels: { singular: adminLabel('Publication', '出版物'), plural: adminLabel('Publications', '出版物') },
   defaultColumns: ['cover', 'title', 'publisher', 'authors', 'publishedAt', 'isbn', '_status'],
+  // 摘要已并入正文（A18）：后台只编辑「出版物简介」正文，摘要列退役保留数据；正文列在下方 fields 里按 A19 区块顺序放置。
+  contentFields: editorialFields.filter((field) => !('name' in field) || !['summary', 'body'].includes(field.name)),
   hooks: {
     beforeValidate: [({ data }) => typeof data?.isbn === 'string'
       ? { ...data, isbn: data.isbn.replace(/[\s-]+/g, '').toUpperCase() || null } : data],
-    beforeChange: [checkPublishedAt],
+    beforeChange: [checkPublishedAt, maintainPublicationSearchText],
     beforeDelete: [protectReferences([
       { collection: 'artworks', fields: ['relatedPublications'] },
     ])],
@@ -148,9 +188,46 @@ export const Publications = bilingualCollection({
     ...publishedAtFields,
     localizedText('authors', 'Authors', '作者'), localizedText('publisher', 'Publisher', '出版社'),
     localizedText('publicationPlace', 'Publication place', '出版地点'),
-    media('cover', 'Cover', '封面'), media('gallery', 'Gallery', '图片集', true), media('backCover', 'Back Cover', '封底'),
+    media('cover', 'Cover', '封面'),
+    // A19：六个固定小标题区块。留空的区块前台自动隐藏（HIY-16 待办 1/2：字段说明）。
+    { name: 'unfoldImages', label: adminLabel('Unfold', '展开状态'), type: 'upload', relationTo: 'media', hasMany: true, admin: { description: sectionImageDescription } },
+    { name: 'contentsImages', label: adminLabel('Contents', '目录'), type: 'upload', relationTo: 'media', hasMany: true, admin: { description: sectionImageDescription } },
     { name: 'contentsText', label: adminLabel('Contents Text', '目录正文'), type: 'textarea', localized: true },
+    { name: 'insidePagesImages', label: adminLabel('Inside pages', '内页'), type: 'upload', relationTo: 'media', hasMany: true, admin: { description: sectionImageDescription } },
+    { name: 'publicationInfoImages', label: adminLabel('Publication Information', '出版信息'), type: 'upload', relationTo: 'media', hasMany: true, admin: { description: sectionImageDescription } },
     { name: 'bibliography', label: adminLabel('Bibliography', '书目信息'), type: 'textarea', localized: true },
+    media('backCover', 'Back Cover', '封底'),
+    // A18：正文（出版物简介）置于封底下方、SEO 上方，FixedToolbar 常显、可选非必填。
+    {
+      name: 'body',
+      label: adminLabel('About the Publication', '出版物简介'),
+      type: 'richText',
+      localized: true,
+      editor: lexicalEditor({
+        features: ({ defaultFeatures }) => [...defaultFeatures, FixedToolbarFeature()],
+      }),
+    },
+    // Retired via NoField (never admin.hidden) so bilingual publish/unpublish isolation still covers draft summaries.
+    { name: 'summary', label: adminLabel('Summary', '摘要'), type: 'textarea', localized: true, admin: retiredAdmin },
+    {
+      name: 'searchText',
+      label: adminLabel('Search Text', '搜索文字'),
+      type: 'text',
+      localized: true,
+      admin: { ...retiredAdmin, custom: { system: true } },
+      access: { read: () => false, create: () => false, update: () => false },
+    },
+    {
+      name: 'bodyBackup',
+      label: adminLabel('Body Backup', '正文备份'),
+      type: 'json',
+      localized: true,
+      admin: { ...retiredAdmin, custom: { system: true } },
+      access: { read: () => false, create: () => false, update: () => false },
+    },
+    // A19：旧图集按 Media.gallerySection 白名单映射进上方六个区块（第 22 号迁移）。字段退役保留数据一周期，
+    // 严禁删 Media.gallerySection（HIY-64 上线核对后另清 A04）。
+    media('gallery', 'Gallery', '图片集', true, true),
     relatedArtworks('relatedArtworks'), seoField,
   ],
 })

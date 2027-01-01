@@ -41,6 +41,10 @@ it('keeps published records public, lists text that disappears, and can be undon
     ('Title', NULL, 'en', 4), ('标题', NULL, 'zh', 4), ('Essay', '${essay}', 'en', 5), ('文章', '${essay}', 'zh', 5)`)
   await run(`UPDATE publications_locales SET body = '${essay}' WHERE _parent_id = 1 AND _locale = 'en'`)
   await run(`UPDATE publications_locales SET body = '${blank}' WHERE _parent_id = 1 AND _locale = 'zh'`)
+  // HIY-64 (#22) 的摘要并入正文预检是 fail-closed：本套种子数据只测语言迁移，
+  // 将出版物摘要（live 与 draft）置空，避免与第 22 号迁移的人工裁决冲突面相交。
+  await run(`UPDATE publications_locales SET summary = NULL`)
+  await run(`UPDATE _publications_v_locales SET version_summary = NULL`)
   await run(`UPDATE exhibitions_locales SET body = '${essay}' WHERE _parent_id = 1 AND _locale = 'en'`)
   const before = await rows('SELECT * FROM exhibitions_rels')
 
