@@ -390,6 +390,44 @@ form:has([data-language-switching]) .rs__input {
   }
 }
 
+/* The array of a form (HIY-51 D5): rows and their actions are pressed with a finger wherever the
+   narrow layout holds (same 767px breakpoint as the D1/D2 bar above). */
+@media (max-width: 767px) {
+  .array-field__row-header {
+    min-height: 48px;
+  }
+
+  .array-field__header-actions > li > button,
+  .array-field__add-row,
+  .array-actions,
+  .array-field__header-action {
+    min-height: 44px;
+  }
+
+  /* The menu opens from the button inside the container: the pressed area is the button, and it
+     must be a thumb's size on its own, not only its wrapper. */
+  .array-actions__button {
+    min-width: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  .popup__content .array-actions__action,
+  .popup__content .array-actions__action .btn {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  /* The drag handle and the collapse chevron share the row header's height. */
+  .collapsible__drag,
+  .collapsible__toggle {
+    min-width: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}
+
 /* HIY-118: keep long exhibition and publication titles readable without horizontal overflow. */
 .yyh-artwork-relations .rs__multi-value {
   max-width: 100%;

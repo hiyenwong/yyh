@@ -60,7 +60,12 @@ export default buildConfig({
     },
     importMap: { baseDir: resolve('src') },
   },
-  i18n: { supportedLanguages: { en, zh }, fallbackLanguage: 'en' },
+  i18n: {
+    supportedLanguages: { en, zh },
+    fallbackLanguage: 'en',
+    // The add button of an array names what it adds: "+ 添加社交链接" reads as the design has it.
+    translations: { zh: { fields: { addLabel: '+ 添加{{label}}' } } },
+  },
   localization: {
     locales: [{ code: 'en', label: 'English' }, { code: 'zh', label: '简体中文' }],
     defaultLocale: 'en',

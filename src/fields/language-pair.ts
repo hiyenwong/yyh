@@ -5,8 +5,12 @@ import type {
 } from 'payload'
 import { APIError, isolateObjectProperty, NotFound, ValidationError } from 'payload'
 import { adminMessage } from '../i18n/admin'
-import { asLanguage, isBlank as isBlankText, otherLanguage, plainValue, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
+import { asLanguage, otherLanguage, plainValue, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
 import { normalizeSlug } from '../lib/content/slug'
+import {
+  changedArrayOther, collectSubmittedArrays, freshRowIndex, isBlank, keepNewerArrayMain, keepNewerArrayShared, mergeKeptRows,
+  planArrayOtherWrite, replaceArrayRows, rowId, rowValueAt, sameText, savedArrayRows, type SubmittedArray,
+} from './pair-array'
 import {
   adapterDatabasePath, evictSqliteClient, isDatabaseOrUnknownError, quoteIdent, releaseWriteLock,
   sqliteBaseName, sqliteTableName, verifyOnDisk, withSerializedWrite, writeTargetKey, type DiskCheck,
@@ -110,6 +114,10 @@ export type LanguagePairsOptions = { trackShared?: boolean }
 export function languagePairs(fields: Field[], options?: LanguagePairsOptions): Field[] {
   return fields.flatMap((field): Field[] => {
     if (field.type === 'tabs') return [{ ...field, tabs: field.tabs.map((tab) => ({ ...tab, fields: languagePairs(tab.fields, options) })) }]
+    // An array pairs inside its rows: each row carries its own copies, so adding, removing,
+    // duplicating or reordering rows moves both languages of a row together and the server
+    // reconciles them by row id (see pair-array.ts).
+    if (field.type === 'array') return [{ ...field, fields: languagePairs(field.fields, options) } as Field]
     if (field.type === 'group' || field.type === 'collapsible') return [{ ...field, fields: languagePairs(field.fields, options) } as Field]
     if (field.type === 'row' && !String(field.admin?.className ?? '').includes('language-pair')) return [{ ...field, fields: languagePairs(field.fields, options) }]
     if (!isPaired(field) || isRetiredField(field)) return options?.trackShared && isTrackableShared(field) ? [field, sharedBaselineField(field.name)] : [field]
@@ -145,13 +153,8 @@ function submittedPair(data: Doc, from = '', marker = prefix): Doc {
 const sentPair = (req: PayloadRequest): Doc => (req.context.pairSubmitted ?? {}) as Doc
 // What the other language held when the page was opened. Missing for a request that is not from the form.
 const sentBaseline = (req: PayloadRequest): Doc => (req.context.pairBaseline ?? {}) as Doc
-
-// An empty text and a missing one are the same thing here.
-const isBlank = (value: unknown) => value === null || value === undefined || value === ''
-// A rich text with no words is empty, and the order of the keys of a rich text means nothing.
-const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
-  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, inner]) => [key, canonical(inner)])) : value
-const sameText = (left: unknown, right: unknown) => (isBlankText(left) && isBlankText(right)) || sameValue(canonical(left), canonical(right))
+// The arrays whose rows carry pair copies, one entry per array.
+const sentArrays = (req: PayloadRequest): SubmittedArray[] => (req.context.pairArrays ?? []) as SubmittedArray[]
 
 // Whether the editor changed the copy of a text since the page was opened. Without a baseline, the saved text decides.
 const isEdited = (req: PayloadRequest, path: string, value: unknown, saved?: unknown): boolean => {
@@ -175,6 +178,8 @@ export const rememberPair: CollectionBeforeOperationHook & GlobalBeforeOperation
     const sharedBaselines = submittedPair(data, '', sharedBaselinePrefix)
     req.context.pairSharedBaselines = sharedBaselines
     req.context.pairSharedSubmitted = Object.fromEntries(Object.keys(sharedBaselines).map((path) => [path, readPath(data, path)]))
+    // The arrays whose rows carry pair copies, one entry per array in the order the rows were sent.
+    req.context.pairArrays = collectSubmittedArrays(data)
     // Publishing one language leaves the other as a draft.
     req.context.pairIsSingleLanguage = Boolean((args as { publishSpecificLocale?: string }).publishSpecificLocale)
   }
@@ -219,15 +224,35 @@ export const refusePairedPublication = (mode: PairMode): CollectionBeforeChangeH
   const id = 'originalDoc' in args ? (args.originalDoc as Doc | undefined)?.id : undefined
   let savedPromise: Promise<Doc> | undefined
   const readSaved = () => (savedPromise ??= readLanguage(req, subject, id, asLanguage(req.locale), true))
-  const main = isGoingBack ? { data: args.data, clashes: [] } : await keepNewerMainLanguage(args, isPublishing, readSaved)
-  // Run shared-field baseline checks before any early return on empty _other_* copies, so shared-only
-  // requests and English-only publish payloads are always checked.
-  const shared = isGoingBack ? { data: main.data, clashes: [] } : await keepNewerSharedFields({ ...args, data: main.data }, isPublishing, readSaved)
+  const arrays = req.context.isPairWrite || isGoingBack ? [] : sentArrays(req)
+  let main = isGoingBack ? { data: args.data, clashes: [] } : await keepNewerMainLanguage(args, isPublishing, readSaved)
+  let shared = isGoingBack ? { data: main.data, clashes: [] } : await keepNewerSharedFields({ ...args, data: main.data }, isPublishing, readSaved)
+  // Array rows are kept and checked by id: a row the page did not touch keeps what is saved, in
+  // whatever position it now is, and a row the page and someone else both changed is a clash.
+  const arrayMainClashes: string[] = []
+  const arraySharedClashes: string[] = []
+  let savedDoc: Doc | undefined
+  if (arrays.length) {
+    savedDoc = await readSaved()
+    // The save of the other language (afterChange) must tell rows this save created from rows that
+    // already existed: only the document as it was before this write says that.
+    req.context.pairSavedBefore = savedDoc
+    for (const entry of arrays) {
+      const savedRows = savedArrayRows(savedDoc, entry.path)
+      const keptMain = keepNewerArrayMain(entry.path, entry.rows, savedRows, asLanguage(req.locale))
+      const keptShared = keepNewerArrayShared(entry.path, entry.rows, savedRows)
+      shared = { data: mergeKeptRows(mergeKeptRows(shared.data, entry.path, keptMain.kept), entry.path, keptShared.kept), clashes: shared.clashes }
+      arrayMainClashes.push(...keptMain.clashes)
+      arraySharedClashes.push(...keptShared.clashes)
+    }
+    main = { data: shared.data, clashes: main.clashes }
+  }
   const data = shared.data
   // The English copy and its baseline: a copy the request leaves out is one the page did not change.
   const baseline = sentBaseline(req)
   const submitted = { ...baseline, ...sentPair(req) }
-  if (!Object.keys(submitted).length) {
+  const isEveryText = isPublishing && !req.context.pairIsSingleLanguage
+  if (!Object.keys(submitted).length && !arrays.length) {
     return refuseChanged(args, [
       { kind: asLanguage(req.locale), paths: main.clashes },
       { kind: 'shared', paths: shared.clashes },
@@ -237,17 +262,23 @@ export const refusePairedPublication = (mode: PairMode): CollectionBeforeChangeH
   // Only a text of the other language that this request changes is refused: Payload's own "go back to the published
   // version" sends the saved copies back as they are, and publishes the language it is clicked on.
   const writesOther = Object.entries(submitted).some(([path, value]) => path in baseline ? !sameText(baseline[path], value) : !isBlank(value))
+    || arrays.some((entry) => entry.rows.some((row) => Object.entries(row.other).some(([name, value]) => name in row.base ? !sameText(row.base[name], value) : !isBlank(value))))
   if (mode === 'language-drafts' && data._status === 'published' && writesOther) {
     throw new APIError(adminMessage(req.i18n.language,
       'Save the draft of both languages first, then publish the languages one by one.',
       '请先保存两种语言的草稿，再逐一发布语言。'), 400)
   }
   // Publishing one language looks at that language only.
-  const other = await changedOtherLanguage(args, submitted, isPublishing && !req.context.pairIsSingleLanguage, readSaved)
+  const other: string[] = isGoingBack ? [] : [
+    ...await changedOtherLanguage(args, submitted, isEveryText, readSaved),
+    ...(savedDoc
+      ? arrays.flatMap((entry) => changedArrayOther(entry.path, entry.rows, savedArrayRows(savedDoc, entry.path), otherLanguage(asLanguage(req.locale))))
+      : []),
+  ]
   refuseChanged(args, [
-    { kind: asLanguage(req.locale), paths: main.clashes },
+    { kind: asLanguage(req.locale), paths: [...main.clashes, ...arrayMainClashes] },
     { kind: otherLanguage(asLanguage(req.locale)), paths: other },
-    { kind: 'shared', paths: shared.clashes },
+    { kind: 'shared', paths: [...shared.clashes, ...arraySharedClashes] },
   ], isPublishing)
   return data
 }
@@ -342,14 +373,18 @@ async function keepNewerSharedFields(args: ChangeArgs, isPublishing: boolean, ge
   return { data: kept, clashes }
 }
 
-// The field a copy stands for, found by the path of its text.
+// The field a copy stands for, found by the path of its text. A number in the path is an array row.
 function findField(fields: Field[], path: string[]): Field | undefined {
+  if (/^\d+$/.test(path[0] ?? '')) return findField(fields, path.slice(1))
   for (const field of fields) {
     if (field.type === 'tabs') {
       const inTab = findField(field.tabs.flatMap((tab) => ('name' in tab && tab.name) ? [{ type: 'group', name: tab.name, fields: tab.fields } as Field] : tab.fields), path)
       if (inTab) return inTab
     } else if (field.type === 'row' || field.type === 'collapsible') {
       const inside = findField(field.fields, path)
+      if (inside) return inside
+    } else if (field.type === 'array' && 'name' in field && field.name === path[0]) {
+      const inside = findField(field.fields, path.slice(1))
       if (inside) return inside
     } else if ('name' in field && field.name === path[0]) {
       if (path.length === 1) return field
@@ -385,8 +420,9 @@ function pairLabel(fields: Field[], path: string, ui: string, language: Language
 export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook & GlobalBeforeChangeHook => async (args) => {
   const { data, req } = args
   const submitted = sentPair(req)
+  const arrays = req.context.isPairWrite ? [] : sentArrays(req)
   const isPublic = mode === 'immediate' || (mode === 'shared-status' && data._status === 'published' && !req.context.pairIsSingleLanguage)
-  if (!isPublic || !Object.keys(submitted).length || req.context.isPairWrite) return data
+  if (!isPublic || (!Object.keys(submitted).length && !arrays.length) || req.context.isPairWrite) return data
   const fields = ('collection' in args ? args.collection?.fields : args.global?.fields) ?? []
   const language = otherLanguage(asLanguage(req.locale))
   const errors: { path: string; label: string; message: string }[] = []
@@ -401,13 +437,38 @@ export const checkPairedLanguage = (mode: PairMode): CollectionBeforeChangeHook 
   // A new record has no English yet. For an old one, a text the request leaves out is the saved one.
   const saved = isNew ? {} : await readLanguage(req, subject, id, language, true)
   const isWritten = ([path, value]: [string, unknown]) => isNew ? !isBlank(value) : path in baseline ? isEdited(req, path, value) : !sameText(readPath(saved, `${path}.${language}`), value)
-  if (!Object.entries(submitted).some(isWritten)) return data
+  const arrayWritten = (entry: SubmittedArray) => entry.rows.some((row) => Object.entries(row.other).some(([name, value]) => {
+    const savedRow = row.id === undefined ? undefined : savedArrayRows(saved, entry.path).find((savedEntry) => rowId(savedEntry) === String(row.id))
+    const savedValue = typeof savedRow?.[name] === 'object' && savedRow[name] !== null ? (savedRow[name] as Doc)[language] : savedRow?.[name]
+    return isNew ? !isBlank(value) : name in row.base ? (name in baseline ? isEdited(req, name, value) : !sameText(row.base[name], value)) : !sameText(savedValue, value)
+  }))
+  if (!Object.entries(submitted).some(isWritten) && !arrays.some(arrayWritten)) return data
   for (const path of pairedPaths(fields)) {
     const value = path in submitted ? submitted[path] : readPath(saved, `${path}.${language}`)
     const field = findField(fields, path.split('.')) as (Field & { validate?: (value: unknown, options: Record<string, unknown>) => unknown | Promise<unknown>; required?: boolean }) | undefined
     if (!field?.validate) continue
     const result = await field.validate(value, { ...field, req, data, siblingData: data, path: path.split('.'), operation: 'update', event: 'submit', required: field.required, id: 'id' in data ? data.id : undefined })
     if (typeof result === 'string') errors.push({ path: path.split('.').map((part, index, parts) => index === parts.length - 1 ? pairName(part) : part).join('.'), label: pairLabel(fields, path, req.i18n.language, language), message: result })
+  }
+  // Array rows validate one by one: the row's own English copy, or the saved one when the page
+  // left the row's copy out.
+  for (const entry of arrays) {
+    const savedRows = savedArrayRows(saved, entry.path)
+    const names = [...new Set(entry.rows.flatMap((row) => Object.keys(row.other)))]
+    for (const name of names) {
+      const field = findField(fields, [...entry.path.split('.'), '0', name]) as (Field & { validate?: (value: unknown, options: Record<string, unknown>) => unknown | Promise<unknown>; required?: boolean }) | undefined
+      if (!field?.validate) continue
+      for (const [index, row] of entry.rows.entries()) {
+        const savedRow = row.id === undefined ? undefined : savedRows.find((savedEntry) => rowId(savedEntry) === String(row.id))
+        const savedValue = typeof savedRow?.[name] === 'object' && savedRow[name] !== null ? (savedRow[name] as Doc)[language] : savedRow?.[name]
+        const value = name in row.other ? row.other[name] : savedValue
+        const result = await field.validate(value, { ...field, req, data, siblingData: data, path: [...entry.path.split('.'), String(index), pairName(name)], operation: 'update', event: 'submit', required: field.required, id: 'id' in data ? data.id : undefined })
+        if (typeof result === 'string') {
+          const path = `${entry.path}.${index}.${name}`
+          errors.push({ path: `${entry.path}.${index}.${pairName(name)}`, label: pairLabel(fields, path, req.i18n.language, language), message: result })
+        }
+      }
+    }
   }
   if (errors.length) {
     const name = languageName(req.i18n.language, language)
@@ -462,7 +523,8 @@ const savePairedText = (mode: PairMode): CollectionAfterChangeHook & GlobalAfter
   if (req.context.isPairWrite) return doc
   const language: Language = otherLanguage(asLanguage(req.locale))
   const submitted = sentPair(req)
-  if (!Object.keys(submitted).length) return doc
+  const arrays = sentArrays(req)
+  if (!Object.keys(submitted).length && !arrays.length) return doc
   // Publishing one language of a record with one status leaves the other language public as it was: its text is saved as a draft.
   const isPublishing = mode === 'shared-status' && data._status === 'published' && !req.context.pairIsSingleLanguage
   const isDraft = mode !== 'immediate' && !isPublishing
@@ -471,11 +533,20 @@ const savePairedText = (mode: PairMode): CollectionAfterChangeHook & GlobalAfter
     const savedAt = (path: string) => readPath(saved, `${path}.${language}`)
     // The texts the editor changed. Publishing also publishes the other language, whatever changed.
     const changed = Object.fromEntries(Object.entries(submitted).filter(([path, value]) => isEdited(req, path, value, savedAt(path)) && !sameText(savedAt(path), value)))
+    // The arrays' other-language rows, matched to the saved document by row id. What a row was
+    // before this write decides whether the row is new; the read after the write has them all.
+    const before = (req.context.pairSavedBefore ?? saved) as Doc
+    const arrayWrites = arrays.map((entry) => ({ entry, plan: planArrayOtherWrite(entry.path, arrays, doc, savedArrayRows(before, entry.path), language) }))
+    const changedArrayPaths = arrayWrites.flatMap(({ plan }) => plan?.changedPaths ?? [])
     let written: Doc | undefined
-    if (Object.keys(changed).length || isPublishing) {
+    if (Object.keys(changed).length || changedArrayPaths.length || isPublishing) {
+      let dataWrites = Object.entries(changed).reduce<Doc>((result, [path, value]) => writePath(result, path, value), {})
+      for (const { entry, plan } of arrayWrites) {
+        if (plan && (plan.changedPaths.length || isPublishing)) dataWrites = writePath(dataWrites, entry.path, plan.rows)
+      }
       const options = {
         locale: language, draft: isDraft, depth: 0, fallbackLocale: false as const, req: nestedPairRequest(req, { isPairWrite: true }),
-        data: { ...Object.entries(changed).reduce<Doc>((result, [path, value]) => writePath(result, path, value), {}), ...(isPublishing && { _status: 'published' }) } as never,
+        data: { ...dataWrites, ...(isPublishing && { _status: 'published' }) } as never,
       }
       // HIY-78: serialize the other-language write per record and read it back on an independent connection before reporting success.
       const target = subject.collection
@@ -486,20 +557,41 @@ const savePairedText = (mode: PairMode): CollectionAfterChangeHook & GlobalAfter
         const result = (subject.collection
           ? await req.payload.update({ ...options, collection: subject.collection.slug as CollectionSlug, id: doc.id })
           : await req.payload.updateGlobal({ ...options, slug: subject.global?.slug as GlobalSlug })) as unknown as Doc
-        await verifyPairedWrite(req, subject, doc.id, language, changed, isDraft, targetKey)
+        await verifyPairedWrite(req, subject, doc.id, language, changed, isDraft, targetKey, arrayWrites.map(({ entry, plan }) => ({ path: entry.path, changes: plan?.changedRows ?? [] })))
         return result
       }, req)
     }
     // The answer shows what is saved, so a text someone else changed is not put back by the form. It also
     // carries what the page needs for its next save: the time of the English write, which came last, and the
     // English text as the new baseline. Both are only reached when the English text was saved or kept as it is.
-    const shown = Object.keys(submitted).reduce<Doc>((result, path) => {
+    let shown = Object.keys(submitted).reduce<Doc>((result, path) => {
       const parts = path.split('.')
       const leaf = parts.at(-1) ?? ''
       const value = (path in changed ? changed[path] : savedAt(path)) ?? null
       const inGroup = parts.slice(0, -1)
       return writePath(writePath(result, [...inGroup, pairName(leaf)].join('.'), value), [...inGroup, baselineName(leaf)].join('.'), value)
     }, doc)
+    // The answer's array rows carry the same for their copies: the other language and its baseline
+    // as now saved, so the next save compares against these and not against what the page opened with.
+    shown = arrayWrites.reduce<Doc>((result, { entry, plan }) => {
+      if (!plan) return result
+      const rows = savedArrayRows(result, entry.path)
+      const merged = rows.map((row, index) => {
+        const sent = entry.rows.find((sentRow) => rowId(row) !== undefined && sentRow.id !== undefined && String(sentRow.id) === rowId(row))
+          ?? entry.rows.filter((sentRow) => sentRow.id === undefined)[freshRowIndex(entry.rows, rows, row)]
+        const savedRow = savedArrayRows(saved, entry.path).find((candidate) => rowId(candidate) === rowId(row))
+        const copies: Doc = {}
+        for (const name of Object.keys(sent?.other ?? {})) {
+          const value = plan.rows[index]?.[name] ?? null
+          copies[pairName(name)] = value
+          copies[baselineName(name)] = value
+        }
+        for (const name of Object.keys(sent?.orig ?? {})) copies[originalName(name)] = rowValueAt(savedRow, name, asLanguage(req.locale)) ?? null
+        for (const name of Object.keys(sent?.sharedBase ?? {})) copies[sharedBaselineName(name)] = rowValueAt(row, name, asLanguage(req.locale)) ?? null
+        return { ...row, ...copies }
+      })
+      return replaceArrayRows(result, entry.path, merged)
+    }, shown)
     const stamped = typeof written?.updatedAt === 'string' ? { ...shown, updatedAt: written.updatedAt } : shown
     // Only one language went public, so the other language's draft text is still unpublished: the page says so at once.
     return req.context.pairIsSingleLanguage && mode === 'shared-status' && hasUnpublishedText(req, submitted, changed, savedAt, language) ? { ...stamped, [UNPUBLISHED_MARK]: true } : stamped
@@ -537,9 +629,10 @@ async function verifyPairedWrite(
   changed: Doc,
   isDraft: boolean,
   targetKey: string,
+  arrayChanged: { path: string; changes: { rowId: string | undefined; name: string; value: unknown }[] }[] = [],
 ): Promise<void> {
   const paths = Object.keys(changed)
-  if (!paths.length) return
+  if (!paths.length && !arrayChanged.some((entry) => entry.changes.length)) return
   const slug = (subject.collection?.slug ?? subject.global?.slug) as string
   const base = sqliteTableName(req.payload.db, sqliteBaseName(slug))
   const locales = `${base}_locales`
@@ -567,6 +660,24 @@ async function verifyPairedWrite(
         : await db.get<{ value: unknown }>(`SELECT ${quoteIdent(col)} AS value FROM ${quoteIdent(locales)} WHERE _locale = ? AND _parent_id = ${parentId}`, [language])
       const actual = decodeDiskValue(row?.value ?? null, changed[path])
       if (!sameText(actual, changed[path])) failures.push(`${path} (${language}) did not match on disk`)
+    }
+    // Array rows: the texts live in the array row's own locales table, one row per array row.
+    for (const entry of arrayChanged) {
+      const table = `${base}_${sqliteBaseName(entry.path.split('.').at(-1) ?? entry.path)}_locales`
+      if (!await tableExists(table)) { failures.push(`${entry.path} (${language}) table ${table} missing on disk`); continue }
+      const rowTable = `${base}_${sqliteBaseName(entry.path.split('.').at(-1) ?? entry.path)}`
+      for (const change of entry.changes) {
+        const col = sqliteBaseName(change.name)
+        const rowColumns = new Set((await db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`)).map((c) => c.name))
+        if (!rowColumns.has(col)) continue
+        const rowIdWhere = change.rowId !== undefined ? ` AND id = ?` : ''
+        const row = await db.get<{ value: unknown }>(
+          `SELECT ${quoteIdent(col)} AS value FROM ${quoteIdent(table)} WHERE _locale = ? AND _parent_id = (SELECT id FROM ${quoteIdent(rowTable)} WHERE _parent_id = ${parentId}${rowIdWhere} ORDER BY _order LIMIT 1)`,
+          change.rowId !== undefined ? [language, change.rowId] : [language],
+        )
+        const actual = decodeDiskValue(row?.value ?? null, change.value)
+        if (!sameText(actual, change.value)) failures.push(`${entry.path}.${change.rowId}.${change.name} (${language}) did not match on disk: expected ${JSON.stringify(change.value)}, found ${JSON.stringify(row?.value ?? null)}`)
+      }
     }
     return failures.length ? failures.join('; ') : null
   }]

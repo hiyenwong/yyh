@@ -57,6 +57,7 @@ import { RetrySaveButton as RetrySaveButton_16adeabe8a30adc77db02bedfdcdedfe } f
 import { HomeSection as HomeSection_5c066b59bcbcb7b4b53837c8a3842195 } from '../../../components/admin/HomeSection'
 import { HomeSelection as HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2 } from '../../../components/admin/HomeSelection'
 import { NarrowPreview as NarrowPreview_47bbcefae4dd71ff8a44104c091c4286 } from '../../../components/admin/NarrowPreview'
+import { SocialLinkRowLabel as SocialLinkRowLabel_4662ce26b7302d583b335eae6f749ade } from '../../../components/admin/SocialLinkRowLabel'
 import { ViewWebsite as ViewWebsite_699597766d4d8137964caafe87585841 } from '../../../components/admin/ViewWebsite'
 import { AdminLanguage as AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b } from '../../../components/admin/AdminLanguage'
 import { NarrowBar as NarrowBar_63b4a34aa865056f85099f81f67073e7 } from '../../../components/admin/NarrowBar'
@@ -131,6 +132,7 @@ export const importMap = {
   "/components/admin/HomeSection#HomeSection": HomeSection_5c066b59bcbcb7b4b53837c8a3842195,
   "/components/admin/HomeSelection#HomeSelection": HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2,
   "/components/admin/NarrowPreview#NarrowPreview": NarrowPreview_47bbcefae4dd71ff8a44104c091c4286,
+  "/components/admin/SocialLinkRowLabel#SocialLinkRowLabel": SocialLinkRowLabel_4662ce26b7302d583b335eae6f749ade,
   "/components/admin/ViewWebsite#ViewWebsite": ViewWebsite_699597766d4d8137964caafe87585841,
   "/components/admin/AdminLanguage#AdminLanguage": AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b,
   "/components/admin/NarrowBar#NarrowBar": NarrowBar_63b4a34aa865056f85099f81f67073e7,

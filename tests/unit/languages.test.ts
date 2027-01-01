@@ -3,7 +3,7 @@ import type { Field } from 'payload'
 import { HomePage } from '../../src/globals/home'
 import { languagePairs } from '../../src/fields/language-pair'
 import { retiredAdmin } from '../../src/fields/retired'
-import { isBlank, plainValue, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath } from '../../src/lib/content/languages'
+import { isBlank, needsEnglishLabel, plainValue, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath } from '../../src/lib/content/languages'
 import { pageMetadata } from '../../src/lib/content/metadata'
 import { bilingual } from './mode'
 
@@ -83,4 +83,21 @@ it('treats rich text without words or images as empty', () => {
   for (const value of ['a', 0, [1], body({ type: 'text', text: 'Essay' }), body({ type: 'upload', value: 1 }), body({ type: 'link', children: [{ type: 'text', text: 'Link' }] })]) {
     expect(isBlank(value), JSON.stringify(value)).toBe(false)
   }
+})
+
+it('raises the missing-English reminder only for a filled Chinese name with no English one', () => {
+  // The reminder is the row-header badge: a row the editor has started (Chinese name filled) but
+  // not finished (English copy still empty). Everything else — a blank new row, a completed row,
+  // an English-only row — raises nothing. The badge lives in the row header, so it stays visible
+  // whether the row is expanded or collapsed.
+  expect(needsEnglishLabel('官方微博', '')).toBe(true)
+  expect(needsEnglishLabel('官方微博', '   ')).toBe(true)
+  expect(needsEnglishLabel('官方微博', null)).toBe(true)
+  expect(needsEnglishLabel('官方微博', undefined)).toBe(true)
+  expect(needsEnglishLabel('', '')).toBe(false)
+  expect(needsEnglishLabel('', 'Official Weibo')).toBe(false)
+  expect(needsEnglishLabel('官方微博', 'Official Weibo')).toBe(false)
+  expect(needsEnglishLabel('  ', '')).toBe(false)
+  expect(needsEnglishLabel(null, '')).toBe(false)
+  expect(needsEnglishLabel('', null)).toBe(false)
 })
