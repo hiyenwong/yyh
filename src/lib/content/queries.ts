@@ -243,7 +243,7 @@ export function listWorks(entries: ArchiveEntry[], params: SearchParams, locale:
       }
       switch (sort) {
         case 'title-asc': return left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug)
-        case 'date-asc': return left.date.localeCompare(right.date) || left.slug.localeCompare(right.slug)
+        case 'date-asc': return left.date.localeCompare(right.date) || left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug)
         case 'size-asc': return (left.area ?? 0) - (right.area ?? 0) || left.slug.localeCompare(right.slug)
         case 'size-desc': return (right.area ?? 0) - (left.area ?? 0) || left.slug.localeCompare(right.slug)
         // Works of the same date follow their titles; there is no hand-set order.
@@ -324,10 +324,10 @@ export function timelineTypes(params: SearchParams) {
   return selected.length ? entryTypes.filter((type) => selected.includes(type)) : ['biography']
 }
 
-export function timelineEntries(entries: ArchiveEntry[], params: SearchParams): ArchiveEntry[] {
+export function timelineEntries(entries: ArchiveEntry[], params: SearchParams, locale = 'en'): ArchiveEntry[] {
   const types = timelineTypes(params)
   return entries.filter((entry) => types.includes(entry.type) && yearMatches(entry.date, params))
-    .sort((left, right) => right.date.localeCompare(left.date) || left.slug.localeCompare(right.slug))
+    .sort((left, right) => right.date.localeCompare(left.date) || left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug))
 }
 
 export function paramsFromUrl(url: URL): SearchParams {

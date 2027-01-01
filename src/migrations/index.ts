@@ -18,6 +18,7 @@ import * as migration_20261230_130803_hiy9_mfa_email from './20261230_130803_hiy
 import * as migration_20261231_040457_article_body_merge from './20261231_040457_article_body_merge';
 import * as migration_20261231_043841_hiy118_artwork_relations from './20261231_043841_hiy118_artwork_relations';
 import * as migration_20261231_142056_hiy53_published_at_precision from './20261231_142056_hiy53_published_at_precision';
+import * as migration_20270101_011923_artwork_body_merge from './20270101_011923_artwork_body_merge';
 
 export const migrations = [
   {
@@ -118,6 +119,11 @@ export const migrations = [
   {
     up: migration_20261231_142056_hiy53_published_at_precision.up,
     down: migration_20261231_142056_hiy53_published_at_precision.down,
-    name: '20261231_142056_hiy53_published_at_precision'
+    name: '20261231_142056_hiy53_published_at_precision',
+  },
+  {
+    up: migration_20270101_011923_artwork_body_merge.up,
+    down: migration_20270101_011923_artwork_body_merge.down,
+    name: '20270101_011923_artwork_body_merge'
   },
 ];

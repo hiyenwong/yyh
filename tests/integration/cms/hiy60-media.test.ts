@@ -298,4 +298,69 @@ describe('HIY-60 B1 Dashboard & Media', () => {
     expect(adminSingle.usedIn).toBeUndefined()
     expect(editorSingle.usedIn).toBeUndefined()
   })
+
+  it('collects usedIn from Lexical relationship and link/autolink media nodes in artwork bodies with draft isolation', async () => {
+    const relImg = await makeImage('hiy60-rel-node')
+    const linkImg = await makeImage('hiy60-link-node')
+    const autoImg = await makeImage('hiy60-autolink-node')
+    const zhDraftImg = await makeImage('hiy60-zh-draft-node')
+
+    // Kept as drafts: publishing bilingual richText that embeds relationship nodes is a
+    // platform-wide guard (same on Articles since HIY-63 A16) and out of scope here.
+    await cms.create({
+      collection: 'artworks',
+      draft: true,
+      locale: 'en',
+      data: {
+        title: 'usedIn node shapes',
+        images: [relImg.id],
+        body: {
+          root: {
+            type: 'root', direction: null, format: '', indent: 0, version: 1,
+            children: [
+              { type: 'relationship', version: 2, relationTo: 'media', value: relImg.id },
+              {
+                type: 'paragraph', version: 1, direction: null, format: '', indent: 0,
+                children: [{
+                  type: 'link', version: 3, direction: null, format: '', indent: 0,
+                  fields: { linkType: 'internal', doc: { relationTo: 'media', value: linkImg.id } },
+                  children: [{ type: 'text', version: 1, text: 'Plate link', detail: 0, format: 0, mode: 'normal', style: '' }],
+                }],
+              },
+              {
+                type: 'autolink', version: 1, fields: { linkType: 'internal', doc: { relationTo: 'media', value: autoImg.id } },
+                children: [{ type: 'text', version: 1, text: 'https://example.test/file', detail: 0, format: 0, mode: 'normal', style: '' }],
+              },
+            ],
+          },
+        } as never,
+      },
+    })
+    await cms.create({
+      collection: 'artworks',
+      draft: true,
+      locale: 'zh',
+      data: { title: '仅草稿作品', body: richUpload(zhDraftImg.id) as never },
+    })
+
+    const mapUsedIn = (docs: Array<{ id: number; usedIn?: unknown }>) =>
+      Object.fromEntries(docs.map((doc) => [doc.id, doc.usedIn]))
+    const where = { filename: { contains: 'hiy60-' }, and: [{ filename: { contains: 'node' } }] }
+
+    const adminList = await cms.find({ collection: 'media', user: admin, overrideAccess: false, limit: 50, where })
+    expect(mapUsedIn(adminList.docs)).toMatchObject({
+      [relImg.id]: ['artworks'],
+      [linkImg.id]: ['artworks'],
+      [autoImg.id]: ['artworks'],
+      [zhDraftImg.id]: ['artworks'],
+    })
+
+    const articlesEditorList = await cms.find({ collection: 'media', user: articlesEditor, overrideAccess: false, limit: 50, where })
+    expect(mapUsedIn(articlesEditorList.docs)).toMatchObject({
+      [relImg.id]: [],
+      [linkImg.id]: [],
+      [autoImg.id]: [],
+      [zhDraftImg.id]: [],
+    })
+  })
 })

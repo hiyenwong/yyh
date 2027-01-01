@@ -171,26 +171,28 @@ export interface Artwork {
     | number
     | boolean
     | null;
-  summary?: string | null;
-  _other_summary?: string | null;
-  _base_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
+  /**
+   * Not shown on website
+   */
+  catalogueNumber?: string | null;
+  dateValue?: string | null;
+  datePrecision?: ('day' | 'month' | 'year') | null;
+  year?: number | null;
+  displayOrder?: number | null;
+  genre?: (number | TaxonomyTerm)[] | null;
+  medium?: (number | TaxonomyTerm)[] | null;
+  support?: (number | TaxonomyTerm)[] | null;
+  height?: number | null;
+  width?: number | null;
+  depth?: number | null;
+  unit?: 'cm' | null;
+  sizeBucket?: ('s' | 'm' | 'l' | 'unknown') | null;
+  images?: (number | Media)[] | null;
   body?: {
     root: {
       type: string;
@@ -239,25 +241,17 @@ export interface Artwork {
     | number
     | boolean
     | null;
-  /**
-   * When published text in this language changes, the published translation is marked for review.
-   */
-  baseLocale?: ('zh' | 'en') | null;
-  publishedOnce?: string | null;
-  catalogueNumber?: string | null;
-  dateValue?: string | null;
-  datePrecision?: ('day' | 'month' | 'year') | null;
-  year?: number | null;
-  displayOrder?: number | null;
-  genre?: (number | TaxonomyTerm)[] | null;
-  medium?: (number | TaxonomyTerm)[] | null;
-  support?: (number | TaxonomyTerm)[] | null;
-  height?: number | null;
-  width?: number | null;
-  depth?: number | null;
-  unit?: 'cm' | null;
-  sizeBucket?: ('s' | 'm' | 'l' | 'unknown') | null;
-  images?: (number | Media)[] | null;
+  summary?: string | null;
+  searchText?: string | null;
+  bodyBackup?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Search exhibition title, venue, or year…
    */
@@ -266,7 +260,13 @@ export interface Artwork {
    * Search publication title, publisher, or year…
    */
   relatedPublications?: (number | Publication)[] | null;
+  /**
+   * Not shown on website
+   */
   seo?: {
+    /**
+     * Not shown on website
+     */
     title?: string | null;
     _other_title?: string | null;
     _base_title?:
@@ -287,6 +287,9 @@ export interface Artwork {
       | number
       | boolean
       | null;
+    /**
+     * Not shown on website
+     */
     description?: string | null;
     _other_description?: string | null;
     _base_description?:
@@ -307,6 +310,9 @@ export interface Artwork {
       | number
       | boolean
       | null;
+    /**
+     * Not shown on website
+     */
     image?: (number | null) | Media;
   };
   /**
@@ -1580,14 +1586,6 @@ export interface ArtworksSelect<T extends boolean = true> {
   _other_title?: T;
   _base_title?: T;
   _orig_title?: T;
-  summary?: T;
-  _other_summary?: T;
-  _base_summary?: T;
-  _orig_summary?: T;
-  body?: T;
-  _other_body?: T;
-  _base_body?: T;
-  _orig_body?: T;
   baseLocale?: T;
   publishedOnce?: T;
   catalogueNumber?: T;
@@ -1604,6 +1602,13 @@ export interface ArtworksSelect<T extends boolean = true> {
   unit?: T;
   sizeBucket?: T;
   images?: T;
+  body?: T;
+  _other_body?: T;
+  _base_body?: T;
+  _orig_body?: T;
+  summary?: T;
+  searchText?: T;
+  bodyBackup?: T;
   relatedExhibitions?: T;
   relatedPublications?: T;
   seo?:

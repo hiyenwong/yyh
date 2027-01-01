@@ -128,6 +128,44 @@ test('credit and copyright are optional when uploading an image', async ({ cms, 
   await expect(page.getByRole('textbox', { name: /^Alternative Text/ }).first()).toBeVisible()
 })
 
+test('usedIn lists artworks whose draft body embeds media via relationship or link nodes', async ({ cms, page }) => {
+  test.setTimeout(90_000)
+  const rel = await cms.upload('batch1-usedin-rel.webp', 'UsedIn relationship node')
+  const link = await cms.upload('batch1-usedin-link.webp', 'UsedIn link node')
+  const auto = await cms.upload('batch1-usedin-auto.webp', 'UsedIn autolink node')
+  await cms.create('artworks', {
+    title: 'B1 UsedIn Node Work',
+    images: [rel],
+    body: {
+      root: {
+        type: 'root', direction: null, format: '', indent: 0, version: 1,
+        children: [
+          { type: 'relationship', version: 2, relationTo: 'media', value: rel },
+          {
+            type: 'paragraph', version: 1, direction: null, format: '', indent: 0,
+            children: [{
+              type: 'link', version: 3, direction: null, format: '', indent: 0,
+              fields: { linkType: 'internal', doc: { relationTo: 'media', value: link } },
+              children: [{ type: 'text', version: 1, text: 'Plate link', detail: 0, format: 0, mode: 'normal', style: '' }],
+            }],
+          },
+          {
+            type: 'autolink', version: 1, fields: { linkType: 'internal', doc: { relationTo: 'media', value: auto } },
+            children: [{ type: 'text', version: 1, text: 'https://example.test/file', detail: 0, format: 0, mode: 'normal', style: '' }],
+          },
+        ],
+      },
+    },
+  }, '?draft=true&locale=en')
+  await signIn(page)
+
+  await page.goto('/admin/collections/media')
+  await expect(headers(page).first()).toBeVisible()
+  await expect(row(page, 'batch1-usedin-rel')).toContainText('Artworks')
+  await expect(row(page, 'batch1-usedin-link')).toContainText('Artworks')
+  await expect(row(page, 'batch1-usedin-auto')).toContainText('Artworks')
+})
+
 test('works of one date follow their titles, in the list and in the viewer', async ({ cms, page }) => {
   test.setTimeout(90_000)
   const image = await cms.upload('batch1-order.webp', 'Batch one order')

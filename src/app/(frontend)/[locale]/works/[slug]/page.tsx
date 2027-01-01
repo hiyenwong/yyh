@@ -1,3 +1,4 @@
+import { RichText } from '@payloadcms/richtext-lexical/react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { EntryJsonLd } from '../../../../../components/archive/EntryJsonLd'
@@ -56,7 +57,13 @@ export default async function Viewer({ params, searchParams }: {
           {mediumLine && <p data-work-caption="medium">{mediumLine}</p>}
           {dimensionsLine && <p data-work-caption="dimensions">{dimensionsLine}</p>}
           {dateLine && <p data-work-caption="date">{dateLine}</p>}
-          {summaryLine && <p className={styles.viewerSummary} data-work-caption="summary">{summaryLine}</p>}
+          {work.body ? (
+            <div className={styles.viewerBody} data-work-caption="body">
+              <RichText data={work.body} />
+            </div>
+          ) : summaryLine ? (
+            <p className={styles.viewerSummary} data-work-caption="summary">{summaryLine}</p>
+          ) : null}
         </div>
         {hasRelated && (
           <div className={styles.viewerRelatedGroup}>

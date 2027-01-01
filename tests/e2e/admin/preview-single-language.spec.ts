@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { textBody } from './archive-fixtures'
 import { roleUserId, signInPageWithMfaSession } from './mfa-helpers'
 import { previewScope, signPreview } from '../../../src/lib/content/preview'
 
@@ -11,7 +12,7 @@ test('@single-language the Chinese draft preview is not redirected while the pub
   await signInPageWithMfaSession(page, 'editor', baseURL ?? 'http://127.0.0.1:3101')
   const user = { id: roleUserId('editor') }
   const draft = await page.request.post('/api/artworks?draft=true&locale=zh', {
-    headers, data: { title: '单语预览测试', summary: '中文草稿摘要' },
+    headers, data: { title: '单语预览测试', body: textBody('中文草稿正文') },
   })
   expect(draft.status(), await draft.text()).toBe(201)
   const { doc } = await draft.json()
@@ -20,6 +21,7 @@ test('@single-language the Chinese draft preview is not redirected while the pub
   expect(response?.status()).toBe(200)
   expect(new URL(page.url()).pathname).toBe(`/zh/preview/artworks/${doc.id}`)
   await expect(page.getByRole('heading', { name: '单语预览测试' })).toBeVisible()
+  await expect(page.getByText('中文草稿正文')).toBeVisible()
   await expect(page.getByText('草稿预览')).toBeVisible()
   // The same address without the preview segment goes to the English site.
   const published = await page.request.get(`/zh/works/anything?x=1`, { maxRedirects: 0 })
