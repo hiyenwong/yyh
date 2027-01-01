@@ -25,7 +25,8 @@ export type SlugSource = {
   // The stored kind of a taxonomy term. Required for terms: it selects their year (a term has
   // no date, so the creation year stands in) and applies the genre lock.
   termKind?: string | null
-  // When the term was saved. Left out for a new one, which counts as now.
+  // When the term was saved, as a timestamp with its zone. Left out for a new one, which counts
+  // as now.
   createdAt?: string | null
   // The collection slug. Required for biography events, whose addresses are page anchors.
   collection?: string
@@ -106,13 +107,19 @@ function freeRandom(prefix: string, taken: Set<string>, randomSuffix: RandomSuff
   return slug
 }
 
+// The studio's clock is Beijing time (UTC+8, no summer time): a term saved in the first eight
+// hours of a year belongs to that year, not to the one still running in UTC.
+function beijingYear(timestamp: string | null | undefined): number {
+  return new Date((timestamp ? Date.parse(timestamp) : Date.now()) + 8 * 60 * 60 * 1000).getUTCFullYear()
+}
+
 // English title, else the Latin text of the Chinese one, else year and number, else (no year) a
 // temporary random one, which the editor can regenerate once the date is filled in.
 export function generateSlug({ titleEn, titleZh, date, termKind, createdAt, collection, taken, randomSuffix = shortRandom }: SlugSource): string {
   const used = new Set([...allTaken(taken), ...reservedSlugs(collection)])
   const base = titleSlug(titleEn) || titleSlug(titleZh)
   if (base) return numbered(base, used)
-  const year = /^(\d{4})(?!\d)/.exec(String((termKind ? createdAt ?? new Date().toISOString() : date) ?? ''))?.[1]
+  const year = /^(\d{4})(?!\d)/.exec(String((termKind ? beijingYear(createdAt) : date) ?? ''))?.[1]
   return year ? yearSlug(year, used) : freeRandom('', used, randomSuffix)
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { allowsTermChange, duplicateSlug, generateSlug, isValidSlug, normalizeSlug, resolveSlug } from '../../src/lib/content/slug'
 
 // Addresses of other records: main rows and latest drafts.
@@ -176,8 +176,24 @@ describe('taxonomy terms, which have no date', () => {
     expect(generateSlug({ termKind: 'medium', titleZh: '油画', createdAt: '2027-01-02T08:00:00.000Z', taken: used(['2027-1']) })).toBe('2027-2')
   })
 
-  it('takes the present year for a term not saved yet', () => {
-    expect(generateSlug({ termKind: 'support', titleZh: '纸本', taken: none })).toBe(`${new Date().getUTCFullYear()}-1`)
+  it.each([
+    ['2026-12-31T15:59:59.999Z', '2026-1'], ['2026-12-31T16:00:00.000Z', '2027-1'],
+    ['2027-01-01T07:59:59.000+08:00', '2027-1'], ['2027-01-01', '2027-1'],
+  ])('reads the creation year in Beijing time: %s', (createdAt, slug) => {
+    expect(generateSlug({ termKind: 'medium', titleZh: '油画', createdAt, taken: none })).toBe(slug)
+  })
+
+  it('takes the present Beijing year for a term not saved yet', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T20:00:00.000Z') })
+    try {
+      expect(generateSlug({ termKind: 'support', titleZh: '纸本', taken: none })).toBe('2027-1')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('falls back to a temporary address when the creation time is unreadable', () => {
+    expect(generateSlug({ termKind: 'medium', titleZh: '油画', createdAt: 'soon', taken: none, randomSuffix: suffixes('ab12cd34') })).toBe('ab12cd34')
   })
 
   it('ignores a date and still prefers the Latin name', () => {
