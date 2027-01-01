@@ -3,6 +3,35 @@ import { textBody } from './archive-fixtures'
 import { roleUserId, signInPageWithMfaSession } from './mfa-helpers'
 import { previewScope, signPreview } from '../../../src/lib/content/preview'
 
+test('publication draft preview counts merged summary text once and keeps summary as fallback without a body (A18)', async ({ page, baseURL }) => {
+  const headers = { Origin: String(baseURL) }
+  await signInPageWithMfaSession(page, 'editor', String(baseURL))
+  const user = { id: roleUserId('editor') }
+  const secret = process.env.PREVIEW_SECRET ?? ''
+
+  // Merged state: the summary text also opens the body, so the preview must render it only once.
+  const merged = await page.request.post('/api/publications?draft=true&locale=en', {
+    headers, data: { title: 'Publication preview merge', summary: 'MERGED_SUMMARY_TOKEN', body: textBody('MERGED_SUMMARY_TOKEN continues in the body') },
+  })
+  expect(merged.status(), await merged.text()).toBe(201)
+  const mergedDoc = (await merged.json()).doc
+  const mergedPath = `/en/preview/publications/${mergedDoc.id}?token=${signPreview(secret, previewScope('en', 'publications', mergedDoc.id, user.id))}`
+  expect((await page.goto(mergedPath))?.status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Publication preview merge' })).toBeVisible()
+  await expect(page.getByText('MERGED_SUMMARY_TOKEN continues in the body')).toHaveCount(1)
+  await expect(page.getByText('MERGED_SUMMARY_TOKEN', { exact: true })).toHaveCount(0)
+
+  // No body: the summary stays as the standalone lede.
+  const summaryOnly = await page.request.post('/api/publications?draft=true&locale=en', {
+    headers, data: { title: 'Publication preview summary only', summary: 'SUMMARY_ONLY_TOKEN' },
+  })
+  expect(summaryOnly.status(), await summaryOnly.text()).toBe(201)
+  const summaryDoc = (await summaryOnly.json()).doc
+  const summaryPath = `/en/preview/publications/${summaryDoc.id}?token=${signPreview(secret, previewScope('en', 'publications', summaryDoc.id, user.id))}`
+  expect((await page.goto(summaryPath))?.status()).toBe(200)
+  await expect(page.getByText('SUMMARY_ONLY_TOKEN')).toHaveCount(1)
+})
+
 test('only the signed-in editor can open a signed draft preview', async ({ page, baseURL }) => {
   const headers = { Origin: String(baseURL) }
   await signInPageWithMfaSession(page, 'editor', String(baseURL))

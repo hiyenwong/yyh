@@ -75,8 +75,10 @@ async function searchPublished(locale: Locale, query: string, categories: readon
       : Promise.resolve({ docs: [] }),
     active.has('publication')
       ? cms.find({
-          ...options, collection: 'publications', where: criteria(query, ['title', 'summary', 'authors']),
-          select: { ...searchFields, publishedAt: true, publishedAtPrecision: true, authors: true, publisher: true, publicationPlace: true, isbn: true, bibliography: true, cover: true },
+          // A18: publication summary merged into body; query private localized searchText with overrideAccess: true,
+          // strictly scoped to draft: false, single locale, fallbackLocale: false, and _status = published.
+          ...options, overrideAccess: true, collection: 'publications', where: criteria(query, ['title', 'searchText', 'authors']),
+          select: { ...searchFields, body: true, publishedAt: true, publishedAtPrecision: true, authors: true, publisher: true, publicationPlace: true, isbn: true, bibliography: true, cover: true },
         })
       : Promise.resolve({ docs: [] }),
   ])
@@ -130,7 +132,8 @@ async function searchPublished(locale: Locale, query: string, categories: readon
         type: 'publication',
         slug: doc.slug,
         title: doc.title,
-        summary: doc.summary ?? undefined,
+        // A18：摘要已并入正文；卡片摘要从正文提取，旧摘要列只在正文空白时兜底。
+        summary: richTextExcerpt(doc.body, doc.summary),
         date: formattedDate,
         author: doc.authors ?? undefined,
         details: details.length ? details : undefined,

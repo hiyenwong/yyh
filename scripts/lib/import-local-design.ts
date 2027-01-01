@@ -10,6 +10,31 @@ import { IntentLog, collectFailures, type ImportFailure } from './import-intents
 export const IMPORT_CREDIT = 'MoDao design export'
 export const IMPORT_COPYRIGHT = 'Local demonstration only'
 
+// A19：设计样本的出版物图集按 Media.gallerySection 的固定小标题白名单写入新字段；
+// 空值或未识别区块沿用旧前台口径归入「内页」。
+const publicationSectionFields = [
+  ['unfoldImages', ['展开', '展开状态', 'unfold', 'spread']],
+  ['contentsImages', ['目录', 'contents']],
+  ['insidePagesImages', ['内页', 'inside pages', 'inside page']],
+  ['publicationInfoImages', ['末页', 'closing pages', 'closing page', '出版信息', 'publication information']],
+] as const
+const publicationBackCoverKeys = ['封底', 'back cover'] as const
+
+function publicationSections(images: ArchiveImage[], remaining: number[]) {
+  const groups: Record<(typeof publicationSectionFields)[number][0], number[]> = {
+    unfoldImages: [], contentsImages: [], insidePagesImages: [], publicationInfoImages: [],
+  }
+  let backCover: number | undefined
+  for (const [index, id] of remaining.entries()) {
+    const normalized = (images[index + 1]?.section ?? '').trim().toLowerCase()
+    const matched = publicationSectionFields.find(([, keys]) => (keys as readonly string[]).includes(normalized))
+    if (matched) groups[matched[0]].push(id)
+    else if ((publicationBackCoverKeys as readonly string[]).includes(normalized)) backCover = id
+    else groups.insidePagesImages.push(id)
+  }
+  return { ...groups, ...(backCover !== undefined ? { backCover } : {}) }
+}
+
 function imageName(image: ArchiveImage): string {
   return image.url.split('/').at(-1) ?? ''
 }
@@ -334,7 +359,7 @@ export async function importLocalDesign(cms: Payload) {
             body: entry.body ?? (entry.summary ? plainTextBody([entry.summary]) : undefined),
           } })
         case 'publication':
-          return cms.create({ ...options, collection: 'publications', data: { ...data, cover: first, gallery: remaining } })
+          return cms.create({ ...options, collection: 'publications', data: { ...data, cover: first, ...publicationSections(entry.images, remaining) } })
         case 'biography':
           return cms.create({ ...options, collection: 'biographyEvents', data: {
             ...data, dateValue: entry.date, datePrecision: 'year',

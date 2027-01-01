@@ -779,74 +779,6 @@ export interface Publication {
     | number
     | boolean
     | null;
-  summary?: string | null;
-  _other_summary?: string | null;
-  _base_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  body?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  _other_body?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  _base_body?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_body?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
   /**
    * When published text in this language changes, the published translation is marked for review.
    */
@@ -916,8 +848,14 @@ export interface Publication {
     | boolean
     | null;
   cover?: (number | null) | Media;
-  gallery?: (number | Media)[] | null;
-  backCover?: (number | null) | Media;
+  /**
+   * Shown on the publication page under its fixed subheading; an empty section stays hidden.
+   */
+  unfoldImages?: (number | Media)[] | null;
+  /**
+   * Shown on the publication page under its fixed subheading; an empty section stays hidden.
+   */
+  contentsImages?: (number | Media)[] | null;
   contentsText?: string | null;
   _other_contentsText?: string | null;
   _base_contentsText?:
@@ -938,6 +876,14 @@ export interface Publication {
     | number
     | boolean
     | null;
+  /**
+   * Shown on the publication page under its fixed subheading; an empty section stays hidden.
+   */
+  insidePagesImages?: (number | Media)[] | null;
+  /**
+   * Shown on the publication page under its fixed subheading; an empty section stays hidden.
+   */
+  publicationInfoImages?: (number | Media)[] | null;
   bibliography?: string | null;
   _other_bibliography?: string | null;
   _base_bibliography?:
@@ -958,6 +904,73 @@ export interface Publication {
     | number
     | boolean
     | null;
+  /**
+   * Shown on the publication page under its fixed subheading; an empty section stays hidden.
+   */
+  backCover?: (number | null) | Media;
+  /**
+   * Shown on the publication page under its fixed subheading; an empty section stays hidden.
+   */
+  body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _other_body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  _base_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  _orig_body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  summary?: string | null;
+  searchText?: string | null;
+  bodyBackup?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  gallery?: (number | Media)[] | null;
   relatedArtworks?: (number | Artwork)[] | null;
   seo?: {
     title?: string | null;
@@ -1767,14 +1780,6 @@ export interface PublicationsSelect<T extends boolean = true> {
   _other_title?: T;
   _base_title?: T;
   _orig_title?: T;
-  summary?: T;
-  _other_summary?: T;
-  _base_summary?: T;
-  _orig_summary?: T;
-  body?: T;
-  _other_body?: T;
-  _base_body?: T;
-  _orig_body?: T;
   baseLocale?: T;
   publishedOnce?: T;
   isbn?: T;
@@ -1793,16 +1798,27 @@ export interface PublicationsSelect<T extends boolean = true> {
   _base_publicationPlace?: T;
   _orig_publicationPlace?: T;
   cover?: T;
-  gallery?: T;
-  backCover?: T;
+  unfoldImages?: T;
+  contentsImages?: T;
   contentsText?: T;
   _other_contentsText?: T;
   _base_contentsText?: T;
   _orig_contentsText?: T;
+  insidePagesImages?: T;
+  publicationInfoImages?: T;
   bibliography?: T;
   _other_bibliography?: T;
   _base_bibliography?: T;
   _orig_bibliography?: T;
+  backCover?: T;
+  body?: T;
+  _other_body?: T;
+  _base_body?: T;
+  _orig_body?: T;
+  summary?: T;
+  searchText?: T;
+  bodyBackup?: T;
+  gallery?: T;
   relatedArtworks?: T;
   seo?:
     | T

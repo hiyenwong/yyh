@@ -108,7 +108,12 @@ test('forms no longer ask for what was hidden, and keep what is stored', async (
   await expect(page.getByText('Exhibition View')).toBeVisible()
   await expect(page.getByText(/^Gallery$/)).toHaveCount(0)
   await page.goto('/admin/collections/publications/create')
-  await expect(page.getByText('Gallery', { exact: true }).first()).toBeVisible()
+  // A19 (HIY-64): the old flat gallery field is retired via NoField — nothing of it shows in the form.
+  await expect(page.getByText('Gallery', { exact: true })).toHaveCount(0)
+  // Its replacement: the six fixed-subheading image fields in board order.
+  for (const label of ['Cover', 'Unfold', 'Contents', 'Inside pages', 'Publication Information', 'Back Cover']) {
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
+  }
 })
 
 test('credit and copyright are optional when uploading an image', async ({ cms, page }) => {
