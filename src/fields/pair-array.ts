@@ -253,8 +253,12 @@ export function changedArrayOther(
     // the page sends. Duplicating a link and renaming only the copy must save, not 409.
     if (!savedRow) return
     for (const [name, value] of Object.entries(sent.other)) {
+      // Only a copy the page opened with is checked, like the scalar texts: without a baseline
+      // there is nothing to be newer than, so an API writer that sends just the copy is not a
+      // clash. (Someone else's write shows as the saved text differing from the baseline.)
+      if (!(name in sent.base)) continue
       const savedValue = rowValue(savedRow, name, language)
-      const edited = name in sent.base ? !sameText(sent.base[name], value) : !sameText(savedValue, value)
+      const edited = !sameText(sent.base[name], value)
       if (edited && !sameText(savedValue, sent.base[name]) && !sameText(savedValue, value)) changed.push(`${path}.${index}.${name}`)
     }
   })

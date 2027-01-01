@@ -146,6 +146,14 @@ describe('the other language checked per row', () => {
     expect(changedArrayOther('socialLinks', submitted, saved, 'en')).toEqual([])
   })
 
+  it('leaves a copy without its baseline alone, like the scalar texts (an API writer path)', () => {
+    // A script that sends only _other_label carries no baseline: nothing to be newer than, so no
+    // clash even though the saved text differs from what the script sends.
+    const saved = [savedRow(1, '甲', 'Someone Else')]
+    const submitted = collectSubmittedArrays({ socialLinks: [{ id: 1, label: '甲', _other_label: 'Mine', _orig_label: '甲', url: 'u' }] })[0].rows
+    expect(changedArrayOther('socialLinks', submitted, saved, 'en')).toEqual([])
+  })
+
   it('never flags a row this save creates, even when its English is renamed (the QA duplicate sequence)', () => {
     // Duplicating a saved link copies its baseline; renaming only the copy in the same save has
     // no saved copy to clash with, so it must not 409.

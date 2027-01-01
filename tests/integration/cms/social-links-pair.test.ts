@@ -175,6 +175,18 @@ describe('the social links saved from the Chinese page', () => {
     ])
   })
 
+  it('an API update that sends the English copy without its baseline does not 409', async () => {
+    // Not every writer is the form: a script that sends only _other_label carries no baseline,
+    // and the row-conflict check must leave it alone, the way the scalar texts do.
+    await save([formRow(undefined, '微博', 'Weibo', '', undefined, 'https://weibo.example')])
+    const opened = (await saved())[0]
+    const answer = await save([{ id: opened.id, label: '微博', _other_label: 'Weibo From Script', url: opened.url } as Row])
+    expect(answer.socialLinks?.[0]).toMatchObject({ _other_label: 'Weibo From Script' })
+    const after = await saved()
+    expect(after[0].label.en).toBe('Weibo From Script')
+    expect(after[0].url).toBe('https://weibo.example')
+  })
+
   it('P2 (QA sequence): duplicating a saved row and renaming the copy English in the same save keeps the copy', async () => {
     await save([formRow(undefined, '微博', 'Weibo', '', undefined, 'https://weibo.example')])
     const source = (await saved())[0]
