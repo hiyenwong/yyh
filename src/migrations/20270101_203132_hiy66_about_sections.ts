@@ -2,17 +2,19 @@ import { type MigrateUpArgs, type MigrateDownArgs, sql } from '@payloadcms/db-sq
 
 // HIY-66 A26 简介设置（主线二）：
 //   - about_page_rels 增加 quotes_id 列（aboutPage.quotes 多选已发布金句）
-//   - about_page.quote 剥离署名后缀，拆入 Quotes.author；规范化正文匹配既有已发布 quotes（绝不匹配/修改/删除 id=1，
-//     其 zh 已被污染，恢复另立 HIY-123），未命中则新建一条独立已发布 quotes 记录并挂入 about_page.quotes 首位，
-//     随后清空旧 quote 栏（双语言）
+//   - about_page.quote 剥离署名后缀，拆入 Quotes.author；复用既有已发布金句须双语言正文与署名各自精确匹配
+//     （P1 收紧，绝不匹配/修改/删除 id=1，其 zh 已被污染，恢复另立 HIY-123），否则新建一条独立已发布双语
+//     quotes 记录；清空 legacy 前先回读校验新记录完整承接两语与署名，随后挂入 about_page.quotes 首位并写入
+//     迁移哨兵（P2），最后清空旧 quote 栏（双语言）
 //   - about_page.photos 按媒体文件名含 collection-study 或 alt 精确等于 collection 分流去重进 collectionPhotos
 //     （绝不硬编码 media.id；已迁不重复；未识别留 photos），同步从 photos 移除防双显
 //   - 旧 quoteBody / collections 保留原栏（retiredAdmin/NoField），前台继续兼容显示，本迁移不动其数据
 //
 // 本文件自包含（不引用 src/lib 运行时代码），单连接自行设 busy_timeout + BEGIN IMMEDIATE。
-// up() 幂等：重复执行不重复建记录、不重复分流。down() 保护：任何迁移后的人为改动（重填 quote、增删金句引用、
-// 收藏图被换/增/移回）都会让 down() 拒绝执行并提示恢复迁移前快照；干净状态下 down() 还原 quote 文本、
-// 撤回引用、把 collectionPhotos 移回 photos，且绝不修改或删除任何 quotes 行。迁移快照经 payload migrate:create
+// up() 幂等：重复执行不重复建记录、不重复分流。down() 保护（P2 收紧）：先汇总全部守卫违例清单——金句引用
+// 条数、迁移哨兵（所链 quote id + 双语规范化正文指纹，换绑或改文即违例）、旧栏重填、收藏图被增/换/移回——
+// 任一不符 fail-closed 拒绝并提示恢复迁移前快照；干净状态下 down() 还原 quote 文本、撤引用与哨兵、
+// 把 collectionPhotos 移回 photos，且绝不修改或删除任何 quotes 行。迁移快照经 payload migrate:create
 // 自动接链：prevId = 当时 main 链尾 20270101_084858_publication_gallery_body_merge（第 22 号，HIY-64 #49）的 id。
 
 type Db = MigrateUpArgs['db']
@@ -92,23 +94,49 @@ async function publishedQuotes(db: Db, excludeId?: number): Promise<QuoteRow[]> 
   return [...byId.values()]
 }
 
-// 按剥离署名后的规范化正文匹配既有已发布金句（双语都命中优先，其次任一语言，取最小 id）。
-function matchPublishedQuote(quotes: QuoteRow[], target: Partial<Record<'en' | 'zh', string>>): QuoteRow | undefined {
-  const wanted = (Object.entries(target) as [('en' | 'zh'), string][]).map(([locale, text]) => ({
-    locale, text: normalizeText(splitAttribution(text).text),
-  })).filter(({ text }) => Boolean(text))
-  if (!wanted.length) return undefined
-  let partial: QuoteRow | undefined
+// P1（评审 L111）：复用既有已发布金句的充要条件——legacy 双语言齐全，且候选（排除隔离的 id=1）两种语言的
+// 剥离署名规范化正文各自相等、署名也各自相等；任一不满足即新建独立双语金句，不做部分匹配复用。
+function findReusableQuote(quotes: QuoteRow[], legacy: Partial<Record<'en' | 'zh', string>>): QuoteRow | undefined {
+  if (!isFilled(legacy.en) || !isFilled(legacy.zh)) return undefined
+  const wanted = (['en', 'zh'] as const).map((locale) => {
+    const split = splitAttribution(legacy[locale] as string)
+    return { locale, text: normalizeText(split.text), author: normalizeText(split.author) }
+  })
   for (const quote of quotes) {
     if (quote.id === quarantinedQuoteId) continue
-    const hits = wanted.filter(({ locale, text }) => {
-      const stored = quote.locales[locale]?.text
-      return isFilled(stored) && normalizeText(splitAttribution(stored).text) === text
+    const matches = wanted.every(({ locale, text, author }) => {
+      const stored = quote.locales[locale]
+      if (!stored || !isFilled(stored.text)) return false
+      return normalizeText(splitAttribution(stored.text).text) === text && normalizeText(stored.author) === author
     })
-    if (hits.length === wanted.length) return quote
-    if (hits.length && !partial) partial = quote
+    if (matches) return quote
   }
-  return partial
+  return undefined
+}
+
+// P2（评审 L225）：up() 写入一条哨兵 rel（path='hiy66AboutQuote'，数据行非 schema），quotes_id 记录所链金句、
+// "order" 记录双语规范化正文的 FNV-1a 指纹；down() 据此校验所链记录未被换绑或改文，任一不符 fail-closed 拒绝并报清单。
+const sentinelPath = 'hiy66AboutQuote'
+
+function quoteFingerprint(locales: Partial<Record<'en' | 'zh', QuoteLocale>>): number {
+  const en = normalizeText(splitAttribution(locales.en?.text ?? '').text)
+  const zh = normalizeText(splitAttribution(locales.zh?.text ?? '').text)
+  const value = `${en}${zh}`
+  let hash = 0x811c9dc5
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash
+}
+
+function quoteLocalesOf(fetched: Row[]): Partial<Record<'en' | 'zh', QuoteLocale>> {
+  const locales: Partial<Record<'en' | 'zh', QuoteLocale>> = {}
+  for (const item of fetched) {
+    const locale = String(item._locale)
+    if (locale === 'en' || locale === 'zh') locales[locale] = { text: String(item.text ?? ''), author: String(item.author ?? '') }
+  }
+  return locales
 }
 
 async function aboutPageExists(db: Db): Promise<boolean> {
@@ -173,7 +201,7 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
     const linked = await rows(db, `SELECT quotes_id FROM about_page_rels WHERE parent_id = ${pageId} AND path = 'quotes'`)
     if (Object.keys(legacy).length && !linked.length) {
       const candidates = await publishedQuotes(db)
-      const matched = matchPublishedQuote(candidates, legacy)
+      const matched = findReusableQuote(candidates, legacy)
       let quoteId: number
       if (matched) {
         quoteId = matched.id
@@ -196,7 +224,28 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
         }
         payload.logger.info(`hiy66 about sections: created published quotes/${quoteId} from the about page quote.`)
       }
+      // P1：清空 legacy 前回读校验——新记录（复用或新建）必须完整承接 legacy 各语言的正文与署名，任一不符即中止回滚。
+      const handoverFailures: string[] = []
+      const handover = quoteLocalesOf(await rows(db, `SELECT text, author, _locale FROM quotes_locales WHERE _parent_id = ${quoteId}`))
+      for (const locale of ['en', 'zh'] as const) {
+        const legacyValue = legacy[locale]
+        if (!isFilled(legacyValue)) continue
+        const expected = splitAttribution(legacyValue)
+        const actual = handover[locale]
+        if (!actual || normalizeText(splitAttribution(actual.text).text) !== normalizeText(expected.text)) {
+          handoverFailures.push(`${locale} text`)
+        } else if (normalizeText(actual.author) !== normalizeText(expected.author)) {
+          handoverFailures.push(`${locale} author`)
+        }
+      }
+      if (handoverFailures.length) {
+        throw new Error(`hiy66 about sections: quotes/${quoteId} does not fully take over the legacy quote (${handoverFailures.join(', ')}); the legacy field was not cleared.`)
+      }
+      const sentinelExists = Boolean(await row(db, `SELECT id FROM about_page_rels WHERE parent_id = ${pageId} AND path = '${sentinelPath}' AND quotes_id = ${quoteId}`))
       await db.run(sql.raw(`INSERT INTO about_page_rels ("order", parent_id, path, quotes_id, media_id) VALUES (0, ${pageId}, 'quotes', ${quoteId}, NULL)`))
+      if (!sentinelExists) {
+        await db.run(sql.raw(`INSERT INTO about_page_rels ("order", parent_id, path, quotes_id, media_id) VALUES (${quoteFingerprint(handover)}, ${pageId}, '${sentinelPath}', ${quoteId}, NULL)`))
+      }
       await db.run(sql.raw(`UPDATE about_page_locales SET quote = NULL WHERE _parent_id = ${pageId}`))
     }
 
@@ -218,43 +267,46 @@ export async function down({ db, payload }: MigrateDownArgs): Promise<void> {
       return
     }
 
-    // 保护 1：金句引用被改动（多于一条、或对应金句不再是已发布）→ 拒绝。
+    // P2：先汇总全部守卫违例（清单），任一不符即 fail-closed 拒绝，不做部分回滚。
+    const violations: string[] = []
+
+    // 守卫 1：金句引用与迁移哨兵（quote id + 双语规范化正文指纹）。
     const linked = await rows(db, `SELECT r.quotes_id, q._status FROM about_page_rels r JOIN quotes q ON q.id = r.quotes_id WHERE r.parent_id = ${pageId} AND r.path = 'quotes'`)
-    if (linked.length > 1) {
-      throw new Error('hiy66 about sections cannot be rolled back: about_page.quotes was edited after the migration; restore the pre-migration snapshot instead.')
+    const sentinels = await rows(db, `SELECT quotes_id, "order" AS fp FROM about_page_rels WHERE parent_id = ${pageId} AND path = '${sentinelPath}'`)
+    if (linked.length > 1) violations.push(`about_page.quotes was edited after the migration (${linked.length} references, expected 1)`)
+    if (sentinels.length !== 1) violations.push(`migration linkage record count is ${sentinels.length} (expected 1); the about page was saved or its references were edited`)
+    let quoteId = 0
+    let quoteLocales: Partial<Record<'en' | 'zh', QuoteLocale>> = {}
+    if (linked.length === 1) {
+      quoteId = Number(linked[0].quotes_id)
+      if (String(linked[0]._status) !== 'published') violations.push(`quotes/${quoteId} is no longer published`)
+      quoteLocales = quoteLocalesOf(await rows(db, `SELECT text, author, _locale FROM quotes_locales WHERE _parent_id = ${quoteId}`))
+      if (!isFilled(quoteLocales.en?.text) || !isFilled(quoteLocales.zh?.text)) {
+        violations.push(`quotes/${quoteId} no longer holds both languages`)
+      }
+      if (sentinels.length === 1) {
+        const sentinel = sentinels[0]
+        if (Number(sentinel.quotes_id) !== quoteId) {
+          violations.push(`about page quote was re-linked to quotes/${quoteId}, but the migration wrote quotes/${Number(sentinel.quotes_id)}`)
+        }
+        if (isFilled(quoteLocales.en?.text) && isFilled(quoteLocales.zh?.text) && quoteFingerprint(quoteLocales) !== Number(sentinel.fp)) {
+          violations.push(`quotes/${quoteId} text was edited after the migration (bilingual normalized text fingerprint mismatch)`)
+        }
+      }
     }
 
-    // 保护 2：旧 quote 栏被重填 → 拒绝覆盖。
+    // 守卫 2：旧 quote 栏被重填 → 拒绝覆盖。
     const refilled = await rows(db, `SELECT _locale FROM about_page_locales WHERE _parent_id = ${pageId} AND quote IS NOT NULL AND TRIM(quote) != ''`)
     if (refilled.length && linked.length) {
-      throw new Error('hiy66 about sections cannot be rolled back: the retired quote field was refilled after the migration; restore the pre-migration snapshot instead.')
+      violations.push('the retired quote field was refilled after the migration')
     }
 
-    let quoteRestored = false
-    if (linked.length) {
-      const quoteId = Number(linked[0].quotes_id)
-      if (String(linked[0]._status) !== 'published') {
-        throw new Error(`hiy66 about sections cannot be rolled back: quotes/${quoteId} is no longer published; restore the pre-migration snapshot instead.`)
-      }
-      const localeRows = await rows(db, `SELECT text, author, _locale FROM quotes_locales WHERE _parent_id = ${quoteId}`)
-      for (const item of localeRows) {
-        const locale = String(item._locale)
-        if (locale !== 'en' && locale !== 'zh' || !isFilled(item.text)) continue
-        const separator = locale === 'zh' ? '——' : ' — '
-        const restored = `${splitAttribution(String(item.text)).text.trim()}${isFilled(item.author) ? `${separator}${String(item.author).trim()}` : ''}`
-        await db.run(sql.raw(`UPDATE about_page_locales SET quote = ${sqlString(restored)} WHERE _parent_id = ${pageId} AND _locale = '${locale}'`))
-        quoteRestored = true
-      }
-      await db.run(sql.raw(`DELETE FROM about_page_rels WHERE parent_id = ${pageId} AND path = 'quotes'`))
-      payload.logger.info(`hiy66 about sections rollback: unlinked quotes/${quoteId}; the quotes record itself is never deleted by a migration (HIY-123 rules).`)
-    }
-
-    // 保护 3：收藏图被增/换/移回 → 拒绝。
+    // 守卫 3：收藏图被增/换/移回 → 拒绝。
     const collection = await photosOf(db, 'collectionPhotos')
     for (const rel of collection) {
       const mediaId = Number(rel.media_id)
       if (!(await isCollectionPhoto(db, mediaId))) {
-        throw new Error(`hiy66 about sections cannot be rolled back: collectionPhotos now holds media ${mediaId}, which does not match the collection-study filename or alt rule (added or changed after the migration); restore the pre-migration snapshot instead.`)
+        violations.push(`collectionPhotos now holds media ${mediaId}, which does not match the collection-study filename or alt rule (added or changed after the migration)`)
       }
     }
     const leftInPhotos: number[] = []
@@ -262,7 +314,26 @@ export async function down({ db, payload }: MigrateDownArgs): Promise<void> {
       if (await isCollectionPhoto(db, Number(rel.media_id))) leftInPhotos.push(Number(rel.media_id))
     }
     if (leftInPhotos.length) {
-      throw new Error(`hiy66 about sections cannot be rolled back: collection media (${leftInPhotos.join(', ')}) was moved back into photos after the migration; restore the pre-migration snapshot instead.`)
+      violations.push(`collection media (${leftInPhotos.join(', ')}) was moved back into photos after the migration`)
+    }
+
+    if (violations.length) {
+      throw new Error(`hiy66 about sections cannot be rolled back: ${violations.join('; ')}; restore the pre-migration snapshot instead.`)
+    }
+
+    // 干净状态：还原 quote 文本、撤引用与哨兵、收藏图移回 photos。
+    let quoteRestored = false
+    if (linked.length) {
+      for (const locale of ['en', 'zh'] as const) {
+        const item = quoteLocales[locale]
+        if (!item || !isFilled(item.text)) continue
+        const separator = locale === 'zh' ? '——' : ' — '
+        const restored = `${splitAttribution(item.text).text.trim()}${isFilled(item.author) ? `${separator}${item.author.trim()}` : ''}`
+        await db.run(sql.raw(`UPDATE about_page_locales SET quote = ${sqlString(restored)} WHERE _parent_id = ${pageId} AND _locale = '${locale}'`))
+        quoteRestored = true
+      }
+      await db.run(sql.raw(`DELETE FROM about_page_rels WHERE parent_id = ${pageId} AND path IN ('quotes', '${sentinelPath}')`))
+      payload.logger.info(`hiy66 about sections rollback: unlinked quotes/${quoteId}; the quotes record itself is never deleted by a migration (HIY-123 rules).`)
     }
     for (const rel of collection) {
       await db.run(sql.raw(

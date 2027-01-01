@@ -158,7 +158,7 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     // Reuse path: with only a matching published quote present, up() links it instead of creating a new record.
     // (The record created above stands in for pre-existing data; removing it here simulates a copy where the
     // quote already existed. Migrations never delete quotes rows — this is test setup SQL, not migration code.)
-    await run(`DELETE FROM about_page_rels WHERE path = 'quotes'`)
+    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
     await run(`DELETE FROM quotes_locales WHERE _parent_id = ${createdId}`)
     await run(`DELETE FROM quotes WHERE id = ${createdId}`)
     await run(`UPDATE about_page_locales SET quote = '${LEGACY_EN}' WHERE _parent_id = 1 AND _locale = 'en'`)
@@ -170,6 +170,58 @@ describe('HIY-66 SQLite migration: quote attribution split and photo split', () 
     expect(await rows(`SELECT id FROM quotes ORDER BY id`)).toEqual([{ id: 1 }, { id: 2 }, { id: 5 }])
     expect(await rows(`SELECT path, quotes_id FROM about_page_rels WHERE path = 'quotes'`)).toEqual([{ path: 'quotes', quotes_id: 5 }])
     expect(await rows(`SELECT quote FROM about_page_locales WHERE _parent_id = 1 ORDER BY _locale`)).toEqual([{ quote: null }, { quote: null }])
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+
+    // P1: a published quote whose Chinese alone matches (the English differs) is NOT reused; a new bilingual
+    // record is created and both legacy texts move into it whole. (Quote 5 from the reuse scenario still
+    // matches fully, so remove it first to isolate the partial-match case.)
+    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await run(`DELETE FROM quotes_locales WHERE _parent_id = 5`)
+    await run(`DELETE FROM quotes WHERE id = 5`)
+    await run(`UPDATE about_page_locales SET quote = '${LEGACY_EN}' WHERE _parent_id = 1 AND _locale = 'en'`)
+    await run(`UPDATE about_page_locales SET quote = '${LEGACY_ZH}' WHERE _parent_id = 1 AND _locale = 'zh'`)
+    await run(`INSERT INTO quotes (id, created_at, updated_at, _status) VALUES (7, '${stamp}', '${stamp}', 'published')`)
+    await run(`INSERT INTO quotes_locales (text, author, _locale, _parent_id) VALUES
+      ('A different English quote.', 'Someone', 'en', 7), ('${TEXT_ZH}', '余友涵', 'zh', 7)`)
+    await migrations[position].up(upArgs())
+    const zhOnlyCreated = await rows(`SELECT q.id FROM quotes q WHERE q.id NOT IN (1, 2, 5, 7) ORDER BY q.id`)
+    expect(zhOnlyCreated).toHaveLength(1)
+    const zhOnlyId = Number(zhOnlyCreated[0].id)
+    expect(await rows(`SELECT text, author, _locale FROM quotes_locales WHERE _parent_id = ${zhOnlyId} ORDER BY _locale`)).toEqual([
+      { text: TEXT_EN, author: 'Yu Youhan', _locale: 'en' },
+      { text: TEXT_ZH, author: '余友涵', _locale: 'zh' },
+    ])
+    expect(await rows(`SELECT path, quotes_id FROM about_page_rels WHERE path = 'quotes'`)).toEqual([{ path: 'quotes', quotes_id: zhOnlyId }])
+
+    // P1: both texts matching but the attribution differing also creates a new record instead of reusing.
+    // (The bilingual record created by the zh-only scenario still matches fully, so remove it first.)
+    await run(`DELETE FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)
+    await run(`DELETE FROM quotes_locales WHERE _parent_id = ${zhOnlyId}`)
+    await run(`DELETE FROM quotes WHERE id = ${zhOnlyId}`)
+    await run(`UPDATE about_page_locales SET quote = '${LEGACY_EN}' WHERE _parent_id = 1 AND _locale = 'en'`)
+    await run(`UPDATE about_page_locales SET quote = '${LEGACY_ZH}' WHERE _parent_id = 1 AND _locale = 'zh'`)
+    await run(`INSERT INTO quotes (id, created_at, updated_at, _status) VALUES (20, '${stamp}', '${stamp}', 'published')`)
+    await run(`INSERT INTO quotes_locales (text, author, _locale, _parent_id) VALUES
+      ('${TEXT_EN}', 'Someone else', 'en', 20), ('${TEXT_ZH}', '余友涵', 'zh', 20)`)
+    await migrations[position].up(upArgs())
+    const authorMismatchCreated = await rows(`SELECT q.id FROM quotes q WHERE q.id NOT IN (1, 2, 7, 20) ORDER BY q.id`)
+    expect(authorMismatchCreated).toHaveLength(1)
+    const authorMismatchId = Number(authorMismatchCreated[0].id)
+    expect(await rows(`SELECT quotes_id FROM about_page_rels WHERE path = 'quotes'`)).toEqual([{ quotes_id: authorMismatchId }])
+
+    // P2: re-linking the about page quote to another record makes down() fail-closed with a manifest.
+    await run(`UPDATE about_page_rels SET quotes_id = 2 WHERE parent_id = 1 AND path = 'quotes'`)
+    await expect(migrations[position].down(upArgs())).rejects.toThrow(/re-linked to quotes\/2/)
+    await run(`UPDATE about_page_rels SET quotes_id = ${authorMismatchId} WHERE parent_id = 1 AND path = 'quotes'`)
+
+    // P2: editing the linked quote text after the migration makes down() refuse (fingerprint mismatch).
+    await run(`UPDATE quotes_locales SET text = 'Edited after the migration' WHERE _parent_id = ${authorMismatchId} AND _locale = 'en'`)
+    await expect(migrations[position].down(upArgs())).rejects.toThrow(/text was edited after the migration/)
+    await run(`UPDATE quotes_locales SET text = '${TEXT_EN}' WHERE _parent_id = ${authorMismatchId} AND _locale = 'en'`)
+
+    // The final state is still clean: a full down() works and removes the references and the sentinel.
+    await migrations[position].down(upArgs())
+    expect(await rows(`SELECT COUNT(*) AS total FROM about_page_rels WHERE path IN ('quotes', 'hiy66AboutQuote')`)).toEqual([{ total: 0 }])
     expect(await rows('PRAGMA foreign_key_check')).toEqual([])
   })
 })
