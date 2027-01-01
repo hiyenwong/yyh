@@ -1,22 +1,28 @@
+import { homeGenres } from './home'
+
 export function normalizeSlug(value: string): string {
   return value.normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
 
-// HIY-67 (A07) address rules. Pure functions, not wired into any collection yet: the caller
-// passes "taken", the addresses of every other record of the same collection (of the same kind
-// for taxonomy terms). That means the main rows AND the latest drafts: a draft save writes only
-// to the versions table, so neither alone is complete. The unique index stays the final guard against two saves picking one address at once.
+// HIY-67 (A07) address rules, DC-003 and DC-013. Pure functions, not wired into any collection
+// yet, so nothing here is enforced on the server until it is.
 
 type Title = string | null | undefined
 type RandomSuffix = () => string
+
+// The addresses of every OTHER record of the same collection (of the same kind for taxonomy
+// terms). Both are required: a draft save writes only to the versions table, so neither alone
+// is complete. A collection without drafts passes an empty latestDrafts. The unique index stays
+// the final guard against two saves picking one address at once.
+export type TakenSlugs = { main: Iterable<string>; latestDrafts: Iterable<string> }
 
 export type SlugSource = {
   titleEn?: Title
   titleZh?: Title
   // A year, or a stored date that starts with one ('1993', '1993-05-01', an ISO timestamp).
   date?: string | number | null
-  taken?: Iterable<string>
+  taken: TakenSlugs
   randomSuffix?: RandomSuffix
 }
 
@@ -27,11 +33,18 @@ export type SlugRequest = SlugSource & {
   current?: Title
   // Whether any language has ever been published.
   published?: boolean
+  // The editor asks for a new address from the present title and date.
+  regenerate?: boolean
+  // The stored kind of a taxonomy term. Required for terms, or the genre lock does not apply.
+  termKind?: string | null
 }
 
 export type SlugResult = { ok: true; slug: string } | { ok: false; error: 'invalid' | 'taken' | 'locked' }
 
 const shortRandom: RandomSuffix = () => crypto.randomUUID().slice(0, 8)
+
+// NFKD leaves these whole, so normalizeSlug alone would drop them.
+const transliterations: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', đ: 'd', ł: 'l', þ: 'th' }
 
 export function isValidSlug(value: unknown): value is string {
   return typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
@@ -39,8 +52,18 @@ export function isValidSlug(value: unknown): value is string {
 
 // A title without a Latin letter (Chinese only, or only digits) makes no readable address.
 function titleSlug(title: Title): string {
-  const slug = normalizeSlug(title ?? '')
+  const plain = (title ?? '').normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase()
+  const slug = normalizeSlug(plain.replace(/[ßæœøđłþ]/g, (letter) => transliterations[letter]))
   return /[a-z]/.test(slug) ? slug : ''
+}
+
+// The home page, the work filters and their order name these genres in code.
+function isCodeReferenced(termKind: Title, slug: string): boolean {
+  return termKind === 'genre' && (homeGenres as readonly string[]).includes(slug)
+}
+
+function allTaken({ main, latestDrafts }: TakenSlugs): Set<string> {
+  return new Set([...main, ...latestDrafts])
 }
 
 function numbered(base: string, taken: Set<string>): string {
@@ -49,9 +72,9 @@ function numbered(base: string, taken: Set<string>): string {
   return slug
 }
 
-// "1993-1", "1993-2", ... Counts on from the highest one, so a deleted record's address in the
-// middle of a year is not handed to another record. Four digits at most: a copy suffix that
-// happens to be all digits is eight long.
+// "1993-1", "1993-2", ... Counts on from the highest one in use, so a gap is never refilled.
+// Deleting the highest one frees it for the next record: accepted in DC-013, no table for it.
+// Four digits at most: a copy suffix that happens to be all digits is eight long.
 function yearSlug(year: string, taken: Set<string>): string {
   const pattern = new RegExp(`^${year}-(\\d{1,4})$`)
   let next = 1
@@ -66,28 +89,31 @@ function freeRandom(prefix: string, taken: Set<string>, randomSuffix: RandomSuff
   return slug
 }
 
-// English title, else the Latin text of the Chinese one, else the year, else random.
+// English title, else the Latin text of the Chinese one, else year and number, else (no year) random.
 export function generateSlug({ titleEn, titleZh, date, taken, randomSuffix = shortRandom }: SlugSource): string {
-  const used = new Set(taken)
+  const used = allTaken(taken)
   const base = titleSlug(titleEn) || titleSlug(titleZh)
   if (base) return numbered(base, used)
   const year = /^(\d{4})(?!\d)/.exec(String(date ?? ''))?.[1]
   return year ? yearSlug(year, used) : freeRandom('', used, randomSuffix)
 }
 
-// An existing address never follows the title. A typed one is taken as it is or refused, never
-// renumbered, and after the first publication it cannot change at all.
-export function resolveSlug({ manual, current, published = false, ...source }: SlugRequest): SlugResult {
+// An existing address never follows the title by itself. A typed one is taken as it is or
+// refused, never renumbered. After the first publication, and for a genre the code names,
+// it cannot change at all.
+export function resolveSlug({ manual, current, published = false, regenerate = false, termKind, ...source }: SlugRequest): SlugResult {
   const typed = manual?.trim()
-  if (current && (!typed || typed === current)) return { ok: true, slug: current }
-  if (!typed) return { ok: true, slug: generateSlug(source) }
-  if (current && published) return { ok: false, error: 'locked' }
+  if (current) {
+    if (!regenerate && (!typed || typed === current)) return { ok: true, slug: current }
+    if (published || isCodeReferenced(termKind, current)) return { ok: false, error: 'locked' }
+  }
+  if (regenerate || !typed) return { ok: true, slug: generateSlug(source) }
   if (!isValidSlug(typed)) return { ok: false, error: 'invalid' }
-  if (new Set(source.taken).has(typed)) return { ok: false, error: 'taken' }
+  if (allTaken(source.taken).has(typed)) return { ok: false, error: 'taken' }
   return { ok: true, slug: typed }
 }
 
 // A copy always gets a random suffix, as the collections do today.
-export function duplicateSlug(source: string, taken?: Iterable<string>, randomSuffix: RandomSuffix = shortRandom): string {
-  return freeRandom(source ? `${source}-` : '', new Set(taken), randomSuffix)
+export function duplicateSlug(source: string, taken: TakenSlugs, randomSuffix: RandomSuffix = shortRandom): string {
+  return freeRandom(source ? `${source}-` : '', allTaken(taken), randomSuffix)
 }
