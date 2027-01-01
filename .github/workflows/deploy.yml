@@ -215,9 +215,37 @@ jobs:
           REMOTE_TAR="/tmp/yyh-deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_SHA}.tar.gz"
           REMOTE_MANIFEST="/tmp/yyh-deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_SHA}.manifest.json"
 
+          sh_quote() {
+            local s="$1" sq="'"
+            printf "'"
+            while :; do
+              case "$s" in
+                *"$sq"*)
+                  printf '%s%s' "${s%%"$sq"*}" "'\\''"
+                  s="${s#*"$sq"}"
+                  ;;
+                *)
+                  printf '%s' "$s"
+                  printf "'"
+                  break
+                  ;;
+              esac
+            done
+          }
+
+          REMOTE_ENV="DEPLOY_PATH=$(sh_quote "$DEPLOY_PATH"); DEPLOY_SHA=$(sh_quote "$DEPLOY_SHA"); REMOTE_TAR=$(sh_quote "$REMOTE_TAR"); REMOTE_MANIFEST=$(sh_quote "$REMOTE_MANIFEST")"
+          REMOTE_CLEANUP_FN='cleanup_staging() {
+            rm -f -- "$REMOTE_TAR" "$REMOTE_MANIFEST" "$DEPLOY_PATH/repo/scripts/.deploy-next.sh"
+            if [ -d "$DEPLOY_PATH/releases" ]; then
+              find "$DEPLOY_PATH/releases" -mindepth 1 -maxdepth 1 \
+                \( -name ".staging-${DEPLOY_SHA}.*" -o -name ".staging-${DEPLOY_SHA}-*" \) \
+                -exec rm -rf -- "{}" +
+            fi
+          }'
+
           cleanup_remote() {
             ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-              "rm -f '$REMOTE_TAR' '$REMOTE_MANIFEST' '$DEPLOY_PATH/repo/scripts/.deploy-next.sh'; rm -rf '$DEPLOY_PATH/releases/'.staging-${DEPLOY_SHA}.* '$DEPLOY_PATH/releases/'.staging-${DEPLOY_SHA}-*" 2>/dev/null || true
+              "$REMOTE_ENV; $REMOTE_CLEANUP_FN; cleanup_staging" 2>/dev/null || true
           }
           trap cleanup_remote EXIT
 
@@ -227,14 +255,21 @@ jobs:
           # Bootstrap: run the deploy script extracted from the exact SHA under
           # deployment, passing the prebuilt artifact so the server skips `next build`.
           ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "set -eu; \
-              trap 'rm -f \"$DEPLOY_PATH/repo/scripts/.deploy-next.sh\" \"$REMOTE_TAR\" \"$REMOTE_MANIFEST\"; rm -rf \"$DEPLOY_PATH/releases/\".staging-${DEPLOY_SHA}.* \"$DEPLOY_PATH/releases/\".staging-${DEPLOY_SHA}-*' EXIT; \
-              cd '$DEPLOY_PATH/repo' \
-              && git fetch origin \
-              && git show '$DEPLOY_SHA:scripts/deploy.sh' > scripts/.deploy-next.sh \
-              && chmod +x scripts/.deploy-next.sh \
-              && ./scripts/.deploy-next.sh \
-                --ref '$DEPLOY_SHA' \
-                --artifact '$REMOTE_TAR' \
-                --artifact-manifest '$REMOTE_MANIFEST' \
-                --artifact-sha256 '$ARTIFACT_SHA256'"
+            "set -eu; $REMOTE_ENV; ARTIFACT_SHA256=$(sh_quote "$ARTIFACT_SHA256"); $REMOTE_CLEANUP_FN;"'
+              on_exit() {
+                rc=$?
+                trap - EXIT
+                set +e
+                cleanup_staging
+                exit "$rc"
+              }
+              trap on_exit EXIT
+              cd "$DEPLOY_PATH/repo" \
+                && git fetch origin \
+                && git show "${DEPLOY_SHA}:scripts/deploy.sh" > scripts/.deploy-next.sh \
+                && chmod +x scripts/.deploy-next.sh \
+                && ./scripts/.deploy-next.sh \
+                  --ref "$DEPLOY_SHA" \
+                  --artifact "$REMOTE_TAR" \
+                  --artifact-manifest "$REMOTE_MANIFEST" \
+                  --artifact-sha256 "$ARTIFACT_SHA256"'
