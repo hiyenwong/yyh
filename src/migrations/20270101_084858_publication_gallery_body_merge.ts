@@ -207,8 +207,12 @@ interface GalleryPrecheck {
 }
 
 // 每个 parent（live 为出版物 id，draft 为版本行 id）的 gallery 行按白名单分类；
-// 封底要求封底列仍为空且恰 1 张，否则冲突。已迁移的 parent（存在新路径关系行，或封底列已是
-// gallery 中那张封底图）整组跳过（幂等）；封底列被其他值占用且 gallery 含封底图 → fail-closed 冲突。
+// 封底要求恰 1 张。幂等判定为「核齐」口径：仅当该 parent 的全部应有 section 关系行
+// （四条多图路径的有序 media 序列）与封底列都跟 gallery 推导的计划完全一致时才整组跳过；
+// 完全无任何迁移痕迹视为未迁移正常写入；其余任何部分迁移/发散状态（含封底列已占用、
+// 或封底列恰为 gallery 中那张封底图但 section 关系行未建）一律 fail-closed 写前停止并列清单
+// （评审 P1：旧口径会把「封底列已指向 gallery 内封底图」误判为已迁移而整本跳过，导致其余
+// 展开图/目录/内页/出版信息图上线后从前台消失）。
 async function precheckGallery(
   db: Db,
   shape: RelsShape,
@@ -223,17 +227,19 @@ async function precheckGallery(
     byParent.set(row.parentId, list)
   }
 
-  // 幂等标记：该 parent 已有任一新区块关系行时整组跳过，避免重复插入。
-  const existingTargets = new Map<number, Set<string>>()
+  // 已存在的新区块关系行（path → 按 order 排列的 media 序列），供核齐比对。
+  const existingTargets = new Map<number, Map<string, number[]>>()
   if (byParent.size) {
     const ids = [...byParent.keys()].join(', ')
     const found = (await db.all(sql.raw(
-      `SELECT parent_id, path FROM "${shape.relsTable}" WHERE path IN (${[...multiImageTargets, 'backCover'].map((target) => sqlString(target)).join(', ')}) AND parent_id IN (${ids})`,
-    ))) as { parent_id: number; path: string }[]
+      `SELECT parent_id, path, media_id, "order" FROM "${shape.relsTable}" WHERE path IN (${[...multiImageTargets, 'backCover'].map((target) => sqlString(target)).join(', ')}) AND parent_id IN (${ids}) ORDER BY parent_id, path, "order", id`,
+    ))) as { parent_id: number; path: string; media_id: number }[]
     for (const row of found) {
-      const set = existingTargets.get(Number(row.parent_id)) ?? new Set<string>()
-      set.add(row.path)
-      existingTargets.set(Number(row.parent_id), set)
+      const paths = existingTargets.get(Number(row.parent_id)) ?? new Map<string, number[]>()
+      const list = paths.get(row.path) ?? []
+      list.push(Number(row.media_id))
+      paths.set(row.path, list)
+      existingTargets.set(Number(row.parent_id), paths)
     }
   }
 
@@ -259,19 +265,31 @@ async function precheckGallery(
 
     const backCover = groups.get('backCover')
     const backCoverValue = backCoverByDoc.get(parentId)
-    const migratedBackCover = typeof backCoverValue === 'number' && backCover?.includes(backCoverValue)
-    if (existingTargets.get(parentId)?.size || migratedBackCover) {
+    if (backCover && backCover.length > 1) {
+      result.conflicts.push(`${docLabel}: ${backCover.length} back-cover images (${backCover.map((id) => `#${id}`).join(', ')}); exactly one expected.`)
+      continue
+    }
+
+    // gallery 推导的计划：四条多图路径的有序 media 序列 + 期望封底（gallery 无封底图则为 null）。
+    const expected = new Map<string, number[]>()
+    for (const target of multiImageTargets) expected.set(target, groups.get(target) ?? [])
+    const expectedBackCover = backCover ? backCover[0] : null
+    const existingPaths = existingTargets.get(parentId) ?? new Map<string, number[]>()
+    const sameList = (left: number[], right: number[]) => left.length === right.length && left.every((value, index) => value === right[index])
+    const fullyMigrated = [...expected.entries()].every(([path, mediaIds]) => sameList(existingPaths.get(path) ?? [], mediaIds))
+      && (expectedBackCover === null
+        ? backCoverValue === null || backCoverValue === undefined
+        : Number(backCoverValue) === expectedBackCover)
+    if (fullyMigrated) {
       result.skipped++
       continue
     }
-    if (backCoverValue !== null && backCoverValue !== undefined && backCover) {
+    const untouched = existingPaths.size === 0 && (backCoverValue === null || backCoverValue === undefined)
+    if (!untouched) {
+      // 部分迁移或发散状态（含封底列已占用、或封底列恰为 gallery 中封底图但 section 未建）：写前停止。
       result.conflicts.push(
-        `${docLabel}: back cover already set (#${String(backCoverValue)}) but gallery holds back-cover image(s) ${backCover.map((id) => `#${id}`).join(', ')}; manual review required.`,
+        `${docLabel}: divergent migration state; existing sections ${JSON.stringify(Object.fromEntries(existingPaths))} with back cover #${String(backCoverValue ?? null)}, but the gallery-derived plan expects ${JSON.stringify(Object.fromEntries(expected))} with back cover #${expectedBackCover}; manual review required.`,
       )
-      continue
-    }
-    if (backCover && backCover.length > 1) {
-      result.conflicts.push(`${docLabel}: ${backCover.length} back-cover images (${backCover.map((id) => `#${id}`).join(', ')}); exactly one expected.`)
       continue
     }
     for (const target of multiImageTargets) {

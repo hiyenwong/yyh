@@ -196,7 +196,7 @@ describe('HIY-64 publication gallery/body merge (A17/A18/A19), snapshot integrit
     expect(conflictText).toContain('publications_locales row id=6')
     expect(conflictText).toContain('publications_rels publication id=2 media #109')
     expect(conflictText).toContain('publications_rels publication id=3: 2 back-cover images')
-    expect(conflictText).toContain('publications_rels publication id=4: back cover already set')
+    expect(conflictText).toContain('publications_rels publication id=4: divergent migration state')
     expect(await columns('publications_locales')).not.toContain('body_backup')
     expect(await columns('publications_locales')).not.toContain('search_text')
     expect(await rows('SELECT * FROM publications_rels ORDER BY id')).toEqual(snapshotBefore.rels)
@@ -348,6 +348,74 @@ describe('HIY-64 publication gallery/body merge (A17/A18/A19), snapshot integrit
     expect(await columns('_publications_v_locales')).toContain('version_body_backup')
     expect(await columns('_publications_v_locales')).toContain('version_search_text')
     expect(await rows('PRAGMA foreign_key_check')).toEqual([])
+  })
+
+  it('treats a back cover already pointing into the gallery as a fail-closed conflict (P1), migrates once resolved, and stays idempotent', async () => {
+    await cms.db.migrate()
+    // P1 回归（评审 r5117887051）：back_cover_id 已指向 gallery 内那张封底图时，旧幂等口径会误判
+    // 「已迁移」整本跳过，展开图/目录/内页/出版信息图上线后从前台消失。新口径为核齐：任何部分迁移/
+    // 发散状态一律写前停止列清单；全部 section 关系与封底列核齐才算已迁移（幂等）。
+    const time = `'2026-01-01T00:00:00.000Z'`
+    await run(`INSERT INTO publications (id, slug, created_at, updated_at, back_cover_id) VALUES
+      (8, 'p1-preset-cover', ${time}, ${time}, 108),
+      (9, 'p1-foreign-cover', ${time}, ${time}, 110)`)
+    await run(`INSERT INTO publications_locales (id, title, _locale, _parent_id, _status) VALUES
+      (100, 'P1 Preset Cover', 'en', 8, 'draft'),
+      (101, 'P1 Foreign Cover', 'en', 9, 'draft')`)
+    await run(`INSERT INTO publications_rels (id, parent_id, path, media_id, "order") VALUES
+      (100, 8, 'gallery', 101, 0), (101, 8, 'gallery', 103, 1), (102, 8, 'gallery', 108, 2),
+      (103, 9, 'gallery', 101, 0)`)
+    await run(`INSERT INTO _publications_v (id, parent_id, version_slug, latest, created_at, updated_at, version_back_cover_id) VALUES
+      (20, 8, 'p1-preset-cover', 1, ${time}, ${time}, 108)`)
+    await run(`INSERT INTO _publications_v_locales (id, version_title, _locale, _parent_id, version__status) VALUES
+      (100, 'P1 Preset Cover Draft', 'en', 20, 'draft')`)
+    await run(`INSERT INTO _publications_v_rels (id, parent_id, path, media_id, "order") VALUES
+      (100, 20, 'gallery', 101, 0), (101, 20, 'gallery', 103, 1), (102, 20, 'gallery', 108, 2)`)
+
+    const upArgs = { db: (cms.db as unknown as SQLiteAdapter).drizzle, payload: cms, req: {} } as never
+    const conflictErr = await migrations[position].up(upArgs).catch((err: unknown) => err)
+    const conflictText = String(conflictErr)
+    expect(conflictText).toContain('preflight stopped before any write')
+    expect(conflictText).toContain('publications_rels publication id=8: divergent migration state')
+    expect(conflictText).toContain('_publications_v_rels version id=20: divergent migration state')
+    expect(conflictText).toContain('publications_rels publication id=9: divergent migration state')
+    // 写前停止：两个出版物都没有产生任何 section 关系行。
+    expect(await rows(`SELECT COUNT(*) AS total FROM publications_rels WHERE parent_id IN (8, 9) AND path != 'gallery'`))
+      .toEqual([{ total: 0 }])
+    expect(await rows(`SELECT COUNT(*) AS total FROM _publications_v_rels WHERE parent_id = 20 AND path != 'gallery'`))
+      .toEqual([{ total: 0 }])
+
+    // 人工裁决：清掉占用的封底列（保留 gallery 数据），迁移即可正常核齐写入。
+    await run(`UPDATE publications SET back_cover_id = NULL WHERE id IN (8, 9)`)
+    await run(`UPDATE _publications_v SET version_back_cover_id = NULL WHERE id = 20`)
+    await migrations[position].up(upArgs)
+    const relsOf = async (parent: number, table = 'publications_rels') =>
+      (await rows(`SELECT path, media_id, "order" FROM "${table}" WHERE parent_id = ${parent} AND path != 'gallery' ORDER BY path, "order"`))
+        .map((r) => [`${r.path}#${r.media_id}`, Number(r.order)])
+    expect(await relsOf(8)).toEqual([['contentsImages#103', 0], ['unfoldImages#101', 0]])
+    expect(await relsOf(9)).toEqual([['unfoldImages#101', 0]])
+    expect(await relsOf(20, '_publications_v_rels')).toEqual([['contentsImages#103', 0], ['unfoldImages#101', 0]])
+    expect(await rows(`SELECT id, back_cover_id FROM publications WHERE id IN (8, 9) ORDER BY id`))
+      .toEqual([{ id: 8, back_cover_id: 108 }, { id: 9, back_cover_id: null }])
+    expect(await rows(`SELECT id, version_back_cover_id FROM _publications_v WHERE id = 20`))
+      .toEqual([{ id: 20, version_back_cover_id: 108 }])
+
+    // 核齐幂等：再次 up() 全部判为已迁移，不重复插入。
+    const info = vi.spyOn(cms.logger, 'info')
+    await migrations[position].up(upArgs)
+    const logged = info.mock.calls.flat().join('\n')
+    expect(logged).toContain('6 already migrated parent(s).')
+    expect(logged).toContain('2 already migrated parent(s).')
+    expect(await relsOf(8)).toHaveLength(2)
+    expect(await relsOf(9)).toHaveLength(1)
+
+    // 迁移后编辑导致发散（展开图被换成另一张）时，re-up 同样 fail-closed 而不是悄悄跳过。
+    await run(`UPDATE publications_rels SET media_id = 103 WHERE parent_id = 9 AND path = 'unfoldImages'`)
+    const driftErr = await migrations[position].up(upArgs).catch((err: unknown) => err)
+    expect(String(driftErr)).toContain('publications_rels publication id=9: divergent migration state')
+    await run(`UPDATE publications_rels SET media_id = 101 WHERE parent_id = 9 AND path = 'unfoldImages'`)
+    await migrations[position].up(upArgs)
+    expect(await relsOf(9)).toEqual([['unfoldImages#101', 0]])
   })
 
   it('maintains localized searchText, keeps body optional, blocks draft/private leaks, renders fixed subheadings, and guards media in the new fields', async () => {
