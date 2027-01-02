@@ -225,6 +225,11 @@ export function timelineReturnQuery(raw: string | string[] | undefined, fallback
   return queryString(Object.keys(kept).length ? kept : fallback)
 }
 
+// Newest first, undated last. Works of the same date follow their titles; there is no hand-set order.
+function compareWorksByDateThenTitle(left: ArchiveEntry, right: ArchiveEntry, locale: string): number {
+  return right.date.localeCompare(left.date) || left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug)
+}
+
 export function listWorks(entries: ArchiveEntry[], params: SearchParams, locale: string): ArchiveEntry[] {
   const facets = (['genre', 'medium', 'support'] as const).map((key) => [key, values(params, key)] as const)
   const size = values(params, 'size')
@@ -244,10 +249,9 @@ export function listWorks(entries: ArchiveEntry[], params: SearchParams, locale:
       switch (sort) {
         case 'title-asc': return left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug)
         case 'date-asc': return left.date.localeCompare(right.date) || left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug)
-        case 'size-asc': return (left.area ?? 0) - (right.area ?? 0) || left.slug.localeCompare(right.slug)
-        case 'size-desc': return (right.area ?? 0) - (left.area ?? 0) || left.slug.localeCompare(right.slug)
-        // Works of the same date follow their titles; there is no hand-set order.
-        default: return right.date.localeCompare(left.date) || left.title.localeCompare(right.title, locale) || left.slug.localeCompare(right.slug)
+        case 'size-asc': return (left.area ?? 0) - (right.area ?? 0) || compareWorksByDateThenTitle(left, right, locale)
+        case 'size-desc': return (right.area ?? 0) - (left.area ?? 0) || compareWorksByDateThenTitle(left, right, locale)
+        default: return compareWorksByDateThenTitle(left, right, locale)
       }
     })
 }

@@ -108,12 +108,12 @@ it.runIf(bilingual)('publishes Chinese alone and keeps every trace of the Englis
 })
 
 it('keeps the public text of one language while the other is edited, published or taken down', async () => {
-  const id = await chineseWork('both', { summary: '中文摘要' })
+  const id = await chineseWork('both', { body: plainTextBody(['中文简介']) })
   await publish(id, 'zh')
   await publish(id, 'en', { title: 'Both' })
   await draft(id, 'en', { title: 'Both, next version' })
   await publish(id, 'zh', { title: '新标题' })
-  expect(await shown('both')).toMatchObject({ en: { title: 'Both', summary: undefined }, zh: { title: '新标题', summary: '中文摘要' } })
+  expect(await shown('both')).toMatchObject({ en: { title: 'Both', summary: undefined }, zh: { title: '新标题', summary: '中文简介' } })
   const saved = await cms.findByID({ collection: 'artworks', id, locale: 'all', draft: true })
   expect(saved.title).toEqual({ en: 'Both, next version', zh: '新标题' })
 
@@ -291,11 +291,11 @@ it('saves text copied from the other language as a draft', async () => {
 })
 
 it('keeps newer drafts when a bulk request changes published works', async () => {
-  const id = await chineseWork('bulk-draft', { summary: '一' })
+  const id = await chineseWork('bulk-draft', { summary: '一', body: plainTextBody(['一']) })
   await publish(id, 'zh')
   await publish(id, 'en', { title: 'Bulk draft' })
-  await draft(id, 'zh', { summary: '草稿' })
-  await draft(id, 'en', { summary: 'Draft' })
+  await draft(id, 'zh', { summary: '草稿', body: plainTextBody(['草稿']) })
+  await draft(id, 'en', { summary: 'Draft', body: plainTextBody(['Draft']) })
   for (const body of [{ catalogueNumber: 'X-1' }, { _status: 'published' }]) {
     const { json } = await api('PATCH', `/artworks?locale=zh&where[id][in]=${id}`, { body })
     expect(json.errors).toEqual([])
