@@ -222,6 +222,11 @@ it('loads the design sample through Payload and preserves editorial changes when
     ]) }),
   ]))
   expect(archive.studioLogo?.url).toContain('/api/media/file/')
+  // HIY-134: the public site renders credit, so the import leaves it empty.
+  const imported = (await cms.find({ collection: 'media', limit: 0, depth: 0 })).docs
+    .filter((doc) => doc.filename?.startsWith('modao-local-'))
+  expect(imported.length).toBeGreaterThan(0)
+  expect(imported.filter((doc) => doc.credit)).toEqual([])
   expect(archive.aboutPhotos).toHaveLength(1)
   expect(archive.collectionPhotos).toHaveLength(1)
   expect(archive.homeWorks?.figure).toEqual(['figure-study', 'ink-figure-study', 'figure', 'figure-collage'])
@@ -237,7 +242,10 @@ it('loads the design sample through Payload and preserves editorial changes when
   await cms.update({ collection: 'artworks', id: item.id, publishAllLocales: true, data: { _status: 'published' } })
   expect(await cms.findByID({ collection: 'artworks', id: item.id, locale: 'zh', draft: false })).toMatchObject({ title: '已修改的作品' })
   const { totalDocs: quoteCount } = await cms.count({ collection: 'quotes' })
+  const { totalDocs: mediaCount } = await cms.count({ collection: 'media' })
   expect(await importLocalDesign(cms)).toBe(0)
+  // HIY-134: without a credit the importer still recognises its own images.
+  expect((await cms.count({ collection: 'media' })).totalDocs).toBe(mediaCount)
   // HIY-127: a reimport of unchanged wording finds every about quote and adds none.
   expect((await cms.count({ collection: 'quotes' })).totalDocs).toBe(quoteCount)
   expect((await getArchive('zh')).entries.find((entry) => entry.slug === 'circle')?.title).toBe('已修改的作品')

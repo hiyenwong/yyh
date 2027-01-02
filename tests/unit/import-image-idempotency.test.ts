@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ArchiveImage } from '../../src/lib/content/types'
 import {
-  IMPORT_COPYRIGHT, IMPORT_CREDIT, importImageWithOps, recoverUnverifiedImages, type MediaOps,
+  IMPORT_COPYRIGHT, LEGACY_IMPORT_CREDIT, importImageWithOps, recoverUnverifiedImages, type MediaOps,
 } from '../../scripts/lib/import-local-design'
 import { IntentLog, type ImportFailure } from '../../scripts/lib/import-intents'
 
@@ -30,7 +30,8 @@ function fakeOps(store: Map<string, Stored>, opts: FakeOptions = {}) {
       if (opts.failCreate) throw new Error('create failed')
       const doc: Stored = {
         id: nextId++, altEn: input.data.alt, altZh: null,
-        credit: input.data.credit, copyright: input.data.copyright,
+        // A credit the importer must no longer send would show up here.
+        credit: (input.data as { credit?: string }).credit, copyright: input.data.copyright,
       }
       store.set(input.file.name, doc)
       return { id: doc.id }
@@ -90,6 +91,34 @@ describe('importImageWithOps 幂等导入（HIY-70 B3）', () => {
     expect(intents.lastStage(filename)).toBe('verified')
   })
 
+  it('HIY-134：新素材不写 credit，归属靠前台不渲染的 copyright 标记', async () => {
+    const { ops } = fakeOps(store)
+    await importImageWithOps(ops, intents, en, zh, onFailure)
+    expect(store.get(filename)?.credit).toBeUndefined()
+    expect(store.get(filename)?.copyright).toBe(IMPORT_COPYRIGHT)
+    expect([store.get(filename)?.altEn, store.get(filename)?.altZh]).toEqual(['Circle en', '圆 zh'])
+  })
+
+  it.each([
+    ['新记录（无 credit）', undefined],
+    ['清理后 credit 为空串', ''],
+    ['历史记录（仍带占位 credit）', LEGACY_IMPORT_CREDIT],
+  ])('HIY-134 重跑幂等：%s 复用、不重建、不改 credit', async (_case, credit) => {
+    store.set(filename, { id: 7, altEn: 'en', altZh: '圆 zh', credit, copyright: IMPORT_COPYRIGHT })
+    const { ops, calls } = fakeOps(store)
+    await expect(importImageWithOps(ops, intents, en, zh, onFailure)).resolves.toBe(7)
+    expect(calls).toEqual({ create: 0, update: 0 })
+    expect(store.get(filename)?.credit).toBe(credit)
+    expect(failures).toEqual([])
+  })
+
+  it('HIY-134：带导入 copyright 但有人工署名的素材按歧义拒绝', async () => {
+    store.set(filename, { id: 9, altEn: 'manual', altZh: null, credit: 'Photographer', copyright: IMPORT_COPYRIGHT })
+    const { ops, calls } = fakeOps(store)
+    await expect(importImageWithOps(ops, intents, en, zh, onFailure)).rejects.toThrow('ambiguous ownership')
+    expect(calls).toEqual({ create: 0, update: 0 })
+  })
+
   it('同名冲突（无归属标记）拒绝补写、不触碰人工文件', async () => {
     store.set(filename, { id: 9, altEn: 'manual', altZh: null, credit: 'Someone', copyright: 'Else' })
     const { ops, calls } = fakeOps(store)
@@ -100,14 +129,14 @@ describe('importImageWithOps 幂等导入（HIY-70 B3）', () => {
   })
 
   it('归属标记部分命中（歧义）拒绝并报人工', async () => {
-    store.set(filename, { id: 9, altEn: 'manual', altZh: null, credit: IMPORT_CREDIT, copyright: 'Else' })
+    store.set(filename, { id: 9, altEn: 'manual', altZh: null, credit: LEGACY_IMPORT_CREDIT, copyright: 'Else' })
     const { ops, calls } = fakeOps(store)
     await expect(importImageWithOps(ops, intents, en, zh, onFailure)).rejects.toThrow('ambiguous ownership')
     expect(calls.update).toBe(0)
   })
 
   it('已有非空 zh alt 的归属素材：保留不覆盖，意图终结 verified', async () => {
-    store.set(filename, { id: 7, altEn: 'en', altZh: '人工翻译', credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
+    store.set(filename, { id: 7, altEn: 'en', altZh: '人工翻译', credit: LEGACY_IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
     const { ops, calls } = fakeOps(store)
     const id = await importImageWithOps(ops, intents, en, zh, onFailure)
     expect(id).toBe(7)
@@ -156,7 +185,7 @@ describe('importImageWithOps 幂等导入（HIY-70 B3）', () => {
     const flaky: MediaOps = {
       ...fakeOps(store).ops,
       create: async (input) => {
-        const doc: Stored = { id: 17, altEn: input.data.alt, altZh: null, credit: input.data.credit, copyright: input.data.copyright }
+        const doc: Stored = { id: 17, altEn: input.data.alt, altZh: null, copyright: input.data.copyright }
         store.set(input.file.name, doc)
         throw new Error('response lost after commit')
       },
@@ -172,7 +201,7 @@ describe('importImageWithOps 幂等导入（HIY-70 B3）', () => {
   })
 
   it('间隙矩阵·created→zh：意图停 created、归属素材 alt 缺失 → 重跑补写到 verified', async () => {
-    store.set(filename, { id: 5, altEn: 'en', altZh: null, credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
+    store.set(filename, { id: 5, altEn: 'en', altZh: null, credit: LEGACY_IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
     intents.record(filename, 'created', 5)
     const id = await importImageWithOps(fakeOps(store).ops, intents, en, zh, onFailure)
     expect(id).toBe(5)
@@ -181,7 +210,7 @@ describe('importImageWithOps 幂等导入（HIY-70 B3）', () => {
   })
 
   it('间隙矩阵·zh→verify：意图停 zh-written 但 alt 已落库 → 重跑直接 verified 不重复写', async () => {
-    store.set(filename, { id: 6, altEn: 'en', altZh: '圆 zh', credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
+    store.set(filename, { id: 6, altEn: 'en', altZh: '圆 zh', credit: LEGACY_IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
     intents.record(filename, 'zh-written', 6)
     const { ops, calls } = fakeOps(store)
     const id = await importImageWithOps(ops, intents, en, zh, onFailure)
@@ -235,7 +264,7 @@ describe('importImageWithOps 幂等导入（HIY-70 B3）', () => {
       return realRecord(filename, stage as never, id)
     }) as typeof flakyLog.record
     const ops: MediaOps = {
-      findExisting: async () => ({ id: 31, credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT }),
+      findExisting: async () => ({ id: 31, credit: LEGACY_IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT }),
       create: async () => { throw new Error('not used') },
       update: async () => {},
       readAlt: async () => '已有',
@@ -272,10 +301,10 @@ describe('recoverUnverifiedImages 重启恢复（HIY-70 B3）', () => {
   it('未 verified 意图：缺失 alt 补齐、已有 alt 终结、库无记录留 pending、无归属报人工', async () => {
     const { ops } = fakeOps(store)
     // filled 场景：意图 created，归属素材、zh alt 缺失
-    store.set(filename, { id: 1, altEn: 'en', altZh: null, credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
+    store.set(filename, { id: 1, altEn: 'en', altZh: null, credit: LEGACY_IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
     intents.record(filename, 'created', 1)
     // verified 场景：意图 zh-written，但 alt 其实已写入
-    store.set('modao-local-blue.webp', { id: 2, altEn: 'en', altZh: '已有', credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
+    store.set('modao-local-blue.webp', { id: 2, altEn: 'en', altZh: '已有', credit: LEGACY_IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
     intents.record('modao-local-blue.webp', 'zh-written', 2)
     // left-pending 场景：意图 created 但库中无记录
     intents.record('modao-local-missing.webp', 'created', 3)
@@ -305,7 +334,7 @@ describe('recoverUnverifiedImages 重启恢复（HIY-70 B3）', () => {
     // 库无记录：left-pending（正常导入流程会重建）
     intents.record('modao-local-absent.webp', 'pending-create')
     // 库有归属记录但来源表里没有它的 zh alt：reported 并入失败汇总
-    store.set('modao-local-unknown.webp', { id: 8, altEn: 'en', altZh: null, credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
+    store.set('modao-local-unknown.webp', { id: 8, altEn: 'en', altZh: null, credit: LEGACY_IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT })
     intents.record('modao-local-unknown.webp', 'pending-create', 8)
 
     const results = await recoverUnverifiedImages(ops, intents, new Map(), (f) => failures.push(f))
