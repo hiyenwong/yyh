@@ -4,6 +4,7 @@ import { isAdmin } from '../access/isAdmin'
 import { guardManagedOperations, manageAccess } from '../access/collections'
 import { seoField } from '../fields/seo'
 import { publishedQuotes } from '../fields/home'
+import { validateAboutQuotes } from '../fields/about-quotes'
 import { retiredAdmin } from '../fields/retired'
 import { checkPairedLanguage, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage } from '../fields/language-pair'
 
@@ -19,13 +20,16 @@ export const AboutPage: GlobalConfig = {
   ...immediate,
   hooks: { ...immediate.hooks, beforeOperation: [guardManagedOperations('aboutPage'), rememberPair] },
   fields: languagePairs([
+    // The reason a save was refused for a withdrawn quote, above the whole form (HIY-128). No data of its own.
+    { name: 'withdrawnQuotesAlert', type: 'ui', admin: { disableListColumn: true, components: { Field: '/components/admin/AboutQuotes#AboutQuotesAlert' } } },
     { name: 'title', label: adminLabel('Title', '标题'), type: 'text', localized: true },
     { name: 'portrait', label: adminLabel('Portrait', '肖像'), type: 'upload', relationTo: 'media' },
     { name: 'biography', label: adminLabel('Biography', '生平正文'), type: 'richText', localized: true },
     {
       name: 'quotes', label: adminLabel('Quotes', '语录'), type: 'relationship', relationTo: 'quotes', hasMany: true,
-      filterOptions: publishedQuotes,
+      filterOptions: publishedQuotes, validate: validateAboutQuotes,
       admin: {
+        components: { afterInput: ['/components/admin/AboutQuotes#WithdrawnAboutQuotes'] },
         description: adminLabel(
           'Shown on the about page as plain text, without author names or pictures. Only published quotes can be selected.',
           '在简介页以纯文字显示，不显示署名与图片。只能选择已发布的金句。',
