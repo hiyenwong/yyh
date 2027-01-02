@@ -92,17 +92,23 @@ secret and the remaining recovery codes and ends every session of that account.
 1. Sign in at `/admin` with the password and one unused recovery code. This shows
    the account and its recovery codes are still in the right hands. Each code
    works once.
-2. On the server, as the service account, run the ops CLI from the checkout
-   (`/srv/yyh`, or `/srv/yyh/repo` in the release-directory layout). Name the
-   service's environment files, which the release layout keeps outside the
-   checkout:
+2. On the server, as the service account, run the ops CLI from the git checkout.
+   Which directory that is depends on the server layout:
+
+   - **Release-directory layout** (`/srv/yyh/releases`, `/srv/yyh/current`):
+     the checkout is `/srv/yyh/repo`.
+   - **Old in-place layout** (no `/srv/yyh/repo`): the checkout is `/srv/yyh`.
 
    ```sh
-   cd /srv/yyh
+   cd /srv/yyh/repo   # old in-place layout only: cd /srv/yyh
    node --env-file-if-exists=/srv/yyh/.env \
         --env-file-if-exists=/srv/yyh/.env.production \
         node_modules/payload/bin.js run scripts/reset-mfa.ts admin@example.com
    ```
+
+   The two environment files are the ones the systemd service loads, and have
+   the same paths in both layouts. Either may be absent, such as
+   `.env.production`; leave both options in the command.
 
    It prints `MFA reset for ...` when it has worked.
 
