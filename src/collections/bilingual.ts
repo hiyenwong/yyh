@@ -8,6 +8,7 @@ import {
   prepareLanguageChange, publishedOnceField, readPublishedLanguage, rememberPublication, requireForPublication, setBaseLocale, statusField,
   type Requirement,
 } from '../fields/languages'
+import { storeFilesAsUploads } from '../fields/upload-relationships'
 import { withPairColumns, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage, setPairedSlug } from '../fields/language-pair'
 import { editorialFields, setSlug, slugField } from '../fields/publishing'
 import { retiredAdmin } from '../fields/retired'
@@ -66,7 +67,7 @@ export function bilingualCollection({ slug, labels, fields, defaultColumns, hook
     hooks: {
       beforeOperation: [guardManagedOperations(slug), readPublishedForReaders, limitVisitorQueries, rememberPublication, ...(isPaired ? [rememberPair] : [])],
       beforeValidate: [...(isPaired ? [setPairedSlug] : []), setSlug, setBaseLocale, ...(hooks?.beforeValidate ?? [])],
-      beforeChange: [...(isPaired ? [refusePairedPublication('language-drafts')] : []), ...(hooks?.beforeChange ?? []), requireForPublication(requirements), lockPublishedSlug, prepareLanguageChange],
+      beforeChange: [...(isPaired ? [refusePairedPublication('language-drafts')] : []), storeFilesAsUploads, ...(hooks?.beforeChange ?? []), requireForPublication(requirements), lockPublishedSlug, prepareLanguageChange],
       afterChange: [finishLanguageChange, ...(isPaired ? [savePairedLanguage('language-drafts')] : [])],
       beforeRead: [hideUnpublishedLanguages],
       beforeDelete: hooks?.beforeDelete,
