@@ -56,8 +56,8 @@ export default async function DraftPreview({ params, searchParams }: { params: P
     </div>}
     {/* 文章、作品与出版物的摘要已并入正文（A16 / A08 / A18），有正文时再单独渲染摘要会重复；
         展览的摘要已并入展览前言并退役，与已发布页面一致不再渲染（HIY-129）；
-        出版物的摘要在无正文时仍作兜底导语，生平事件的摘要仍是独立导语。 */}
-    {doc.summary && (collection === 'biographyEvents' || (collection === 'publications' && !doc.body)) && <p>{doc.summary}</p>}
+        出版物的摘要在无正文时仍作兜底导语。 */}
+    {doc.summary && collection === 'publications' && !doc.body && <p>{doc.summary}</p>}
     {doc.body && <RichText data={doc.body} />}
   </article>
 }
