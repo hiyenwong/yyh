@@ -3,6 +3,8 @@ import { sameText } from '../../src/fields/pair-array'
 import { uploadRelationshipsAsUploads } from '../../src/lib/content/upload-relationships'
 
 const isUpload = (slug: string) => slug === 'media'
+// Stands for the check the save makes: the file is one that exists.
+const exists = (slug: string, id: number) => slug === 'media' && id === 7
 const rich = (...children: object[]) => ({ root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children } })
 const relationship = (relationTo: string, value: unknown) => ({ type: 'relationship', version: 2, format: '', relationTo, value })
 const paragraph = (text: string) => ({ type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text }] })
@@ -44,11 +46,19 @@ describe('relationship nodes that point to an upload collection', () => {
     expect(sameText(old, uploadRelationshipsAsUploads(rich(relationship('media', 8)), isUpload))).toBe(false)
   })
 
+  it('converts only the files it is told exist', () => {
+    const result = uploadRelationshipsAsUploads(rich(relationship('media', 8), relationship('media', 7)), exists)
+    expect(nodes(result)).toEqual([relationship('media', 8), upload(7)])
+  })
+
   it('leaves relationships to other collections, and values that are no rich text, as they are', () => {
     const artworks = rich(relationship('artworks', 3))
     expect(uploadRelationshipsAsUploads(artworks, isUpload)).toBe(artworks)
-    const noValue = rich(relationship('media', null))
-    expect(uploadRelationshipsAsUploads(noValue, isUpload)).toBe(noValue)
+    // No ID of a file: such a node is left for validation to refuse.
+    for (const value of [null, '7', 'abc', 1.5]) {
+      const text = rich(relationship('media', value))
+      expect(uploadRelationshipsAsUploads(text, isUpload)).toBe(text)
+    }
     for (const value of [null, undefined, 'text', {}]) expect(uploadRelationshipsAsUploads(value, isUpload)).toBe(value)
   })
 })

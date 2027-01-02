@@ -140,6 +140,30 @@ describe('saving again', () => {
   })
 })
 
+describe('a relationship node that names a file that does not exist', () => {
+  const missing = 99999
+  const text = () => rich(relationship('media', missing), relationship('media', media))
+  const kept = () => [['relationship', 'media', missing], ['upload', 'media', media]]
+  const refusal = /relationship node failed to validate/
+
+  it.each(['zh', 'en'] as const)('stays as it is beside one that does, and the %s publication is refused', async (language) => {
+    const { path } = await draftInBothLanguages('articles')
+    const saved = await api('PATCH', `${path}?locale=zh&draft=true`, { body: text(), _other_body: text(), _status: 'draft' })
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200)
+    for (const locale of ['zh', 'en'] as const) expect(shape(await bodyOf(path, locale, true))).toEqual(kept())
+    const result = await publish(path, language)
+    expect(result.status).toBe(400)
+    expect(result.json.errors[0].data.errors[0].message).toMatch(refusal)
+    expect((await bodyOf(path, language)) ?? null).toBeNull()
+  })
+
+  it('is refused on the about page, which is public at once', async () => {
+    const result = await api('POST', '/globals/aboutPage?locale=zh', { biography: text(), _other_biography: text() })
+    expect(result.status, JSON.stringify(result.json)).toBe(400)
+    expect(JSON.stringify(result.json.errors)).toMatch(refusal)
+  })
+})
+
 describe('a relationship node that names no collection', () => {
   it.each(['constructor', 'toString', '__proto__'])('saves as a draft without a server error (%s)', async (relationTo) => {
     const result = await api('POST', '/articles?locale=zh&draft=true', { title: `odd ${relationTo}`, body: rich({ type: 'relationship', version: 2, format: '', relationTo, value: 1 }), _status: 'draft' })
