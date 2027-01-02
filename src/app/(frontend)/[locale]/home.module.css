@@ -40,6 +40,13 @@
 .intro p { margin: 0 0 1.35em; }
 .intro a { display: inline-block; background: #606060; color: white; padding: .1em .35em; text-decoration: none; }
 .intro a:hover { text-decoration: underline; }
+/* HIY-139 / DC-017: on narrower desktops the card ends above the first quote (top: 30.8vw); the intro is cut, More stays. */
+@media (min-width: 761px) and (max-width: 1200px) {
+  .intro { display: flex; flex-direction: column; max-height: 29.8vw; }
+  .intro h1, .intro a { flex: none; }
+  .intro a { align-self: flex-start; }
+  .intro p { min-height: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--intro-lines, none); }
+}
 .heroQuote, .heroReprise, .mosaicQuote, .literatureQuote {
   margin: 0;
   max-width: 32ch;
