@@ -18,6 +18,7 @@ import { mfaSessionStrategy } from '../../../src/lib/mfa/strategy'
 import { resetConsumedMfaTokensForTests, signMfaToken } from '../../../src/lib/mfa/token'
 import { totp } from '../../../src/lib/mfa/totp'
 import { createUserWithPassword, findUserByEmail, type MfaUser } from '../../../src/lib/mfa/users'
+import { previousStepTotp } from '../../setup/totp-step'
 
 const SECRET_USER_FIELDS = ['totpSecret', 'totpPendingSecret', 'totpLastStep', 'recoveryCodes', 'sessionEpoch', 'hash', 'salt'] as const
 
@@ -125,7 +126,7 @@ describe('HIY-9 MFA backend integration & hardening', () => {
     const verifyRes = await enrollVerifyEndpoint(
       jsonRequest(cms, {
         headers: { Authorization: `MFA ${loginBody.enrollmentToken}` },
-        body: { code: totp(adminSecret, Date.now() - 30_000) },
+        body: { code: await previousStepTotp(adminSecret) },
       }),
     )
     expect(verifyRes.status).toBe(200)
@@ -286,7 +287,7 @@ describe('HIY-9 MFA backend integration & hardening', () => {
     const editorVerify = await enrollVerifyEndpoint(
       jsonRequest(cms, {
         headers: { Authorization: `MFA ${enrollmentToken}` },
-        body: { code: totp(editorSecret, Date.now() - 30_000) },
+        body: { code: await previousStepTotp(editorSecret) },
       }),
     )
     expect(editorVerify.status).toBe(200)
@@ -410,7 +411,7 @@ describe('HIY-9 MFA backend integration & hardening', () => {
       jsonRequest(cms, {
         path: '/api/users/mfa/enroll-verify',
         headers: { Authorization: `MFA ${enrollmentToken}` },
-        body: { code: totp(secret, Date.now() - 30_000) },
+        body: { code: await previousStepTotp(secret) },
       }),
     )
     expect(verifyRes.status).toBe(200)
@@ -466,7 +467,7 @@ describe('HIY-9 MFA backend integration & hardening', () => {
       jsonRequest(cms, {
         path: '/api/users/mfa/enroll-verify',
         headers: { Authorization: `MFA ${enrollmentToken}` },
-        body: { code: totp(secret, Date.now() - 30_000) },
+        body: { code: await previousStepTotp(secret) },
       }),
     )
     expect(verifyRes.status).toBe(200)

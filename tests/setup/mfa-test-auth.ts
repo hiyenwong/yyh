@@ -3,6 +3,7 @@ import type { ManageableKey } from '../../src/access/collection-keys'
 import { loginEndpoint, verifyEndpoint } from '../../src/lib/mfa/endpoints'
 import { totp } from '../../src/lib/mfa/totp'
 import { beginTotpEnrollment, createUserWithPassword, findUserByEmail, verifyTotpEnrollment, type MfaUser } from '../../src/lib/mfa/users'
+import { previousStepTotp } from './totp-step'
 
 export interface EnrolledMfaAccount {
   user: MfaUser
@@ -36,7 +37,7 @@ export async function createEnrolledMfaUser(
 ): Promise<EnrolledMfaAccount> {
   const created = await createUserWithPassword(cms, input)
   const { secret } = await beginTotpEnrollment(cms, created.id)
-  const { codes } = await verifyTotpEnrollment(cms, created.id, totp(secret, Date.now() - 30_000))
+  const { codes } = await verifyTotpEnrollment(cms, created.id, await previousStepTotp(secret))
   const user = (await findUserByEmail(cms, input.email)) ?? created
   return { user, email: user.email, password: input.password, secret, recoveryCodes: codes }
 }

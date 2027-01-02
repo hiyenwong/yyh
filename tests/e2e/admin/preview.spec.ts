@@ -32,6 +32,30 @@ test('publication draft preview counts merged summary text once and keeps summar
   await expect(page.getByText('SUMMARY_ONLY_TOKEN')).toHaveCount(1)
 })
 
+test('exhibition draft preview never renders the retired summary, like the published page (HIY-129)', async ({ page, baseURL }) => {
+  const headers = { Origin: String(baseURL) }
+  await signInPageWithMfaSession(page, 'editor', String(baseURL))
+  const user = { id: roleUserId('editor') }
+  const secret = process.env.PREVIEW_SECRET ?? ''
+  const open = async (data: Record<string, unknown>) => {
+    const response = await page.request.post('/api/exhibitions?draft=true&locale=en', { headers, data })
+    expect(response.status(), await response.text()).toBe(201)
+    const { doc } = await response.json()
+    // The field is retired from the form but still stored: make sure the draft really holds one.
+    expect(doc.summary).toBe(data.summary)
+    const token = signPreview(secret, previewScope('en', 'exhibitions', doc.id, user.id))
+    expect((await page.goto(`/en/preview/exhibitions/${doc.id}?token=${token}`))?.status()).toBe(200)
+    await expect(page.getByRole('heading', { name: String(data.title) })).toBeVisible()
+  }
+
+  await open({ title: 'Exhibition preview with preface', summary: 'RETIRED_SUMMARY_TOKEN', body: textBody('PREFACE_TOKEN') })
+  await expect(page.getByText('PREFACE_TOKEN')).toHaveCount(1)
+  await expect(page.getByText('RETIRED_SUMMARY_TOKEN')).toHaveCount(0)
+
+  await open({ title: 'Exhibition preview without preface', summary: 'RETIRED_ONLY_TOKEN' })
+  await expect(page.getByText('RETIRED_ONLY_TOKEN')).toHaveCount(0)
+})
+
 test('only the signed-in editor can open a signed draft preview', async ({ page, baseURL }) => {
   const headers = { Origin: String(baseURL) }
   await signInPageWithMfaSession(page, 'editor', String(baseURL))

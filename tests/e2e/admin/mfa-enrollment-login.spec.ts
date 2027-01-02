@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { totp } from '../../../src/lib/mfa/totp'
+import { previousStepTotp } from '../../setup/totp-step'
 import { readMfaState } from './mfa-helpers'
 
 test.describe('HIY-9 MFA mandatory enrollment & two-step login', () => {
@@ -64,7 +64,7 @@ test.describe('HIY-9 MFA mandatory enrollment & two-step login', () => {
     await expect(page.locator('#totp-confirm-error')).toBeVisible()
 
     // Activate with real TOTP code (using -1 step so current step stays free for subsequent login).
-    await page.locator('#totp-confirm').fill(totp(secret, Date.now() - 30_000))
+    await page.locator('#totp-confirm').fill(await previousStepTotp(secret))
     await page.locator('button[type="submit"]').click()
 
     // Board 06: 10 one-time recovery codes shown once; Enter button gated by confirmation checkbox.

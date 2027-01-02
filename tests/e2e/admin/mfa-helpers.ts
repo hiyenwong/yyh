@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test'
 import { timeStepFor, totp } from '../../../src/lib/mfa/totp'
+import { previousStepTotp } from '../../setup/totp-step'
 
 export type E2eRole = 'admin' | 'editor' | 'sandboxEditor'
 export type EnrolledAccountKey = 'admin' | 'editor' | 'sandboxEditor' | 'resetTarget' | 'forgotTarget'
@@ -184,7 +185,7 @@ export async function enrollAndSignInNewUser(
   const verifyRes = await fetch(`${baseURL}/api/users/mfa/enroll-verify`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `MFA ${loginBody.enrollmentToken}`, Origin: baseURL },
-    body: JSON.stringify({ code: totp(beginBody.secret, Date.now() - 30_000) }),
+    body: JSON.stringify({ code: await previousStepTotp(beginBody.secret) }),
   })
   if (verifyRes.status !== 200) {
     throw new Error(`enroll-verify failed for ${email} (${verifyRes.status}): ${await verifyRes.text()}`)
