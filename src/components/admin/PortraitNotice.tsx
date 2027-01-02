@@ -11,8 +11,8 @@ const points = [
     zh: '“精选肖像”以前在本页手动选择，现已取消；旧设置内容会在库中保留一段时间，随后台版本升级清理。',
   },
   {
-    en: 'Selection: published + genre “figure” + 5th by display order; with fewer than 5, the homepage shows a neutral placeholder image.',
-    zh: '选取规则：已发布＋题材为“人物”＋展示顺序第 5 位；不足 5 件时首页显示中性占位图。',
+    en: 'Selection: published + genre "figure", the 5th by the site\'s own ordering — nothing to set manually; with fewer than 5, the homepage shows a neutral placeholder image.',
+    zh: '选取规则：已发布＋题材为"人物"的第 5 件（顺序以站内作品排列为准，无需手动设置）；不足 5 件时首页显示中性占位图。',
   },
   {
     en: 'To replace: open the placeholder artwork, swap the image, fill in the details, and save.',
