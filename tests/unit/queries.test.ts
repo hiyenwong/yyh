@@ -182,16 +182,25 @@ it('applies OR within a facet, AND across facets and supports every sort', () =>
   expect(slugs(listWorks(archive, {}, 'en'))).toEqual(['circle', 'blue', 'arabesque', 'unknown'])
   expect(slugs(listWorks(archive, { sort: 'date-asc' }, 'en'))).toEqual(['blue', 'arabesque', 'circle', 'unknown'])
   expect(slugs(listWorks(archive, { sort: 'title-asc' }, 'en'))).toEqual(['blue', 'circle', 'unknown', 'arabesque'])
-  expect(slugs(listWorks(archive, { sort: 'size-asc' }, 'en'))).toEqual(['arabesque', 'blue', 'circle', 'unknown'])
-  expect(slugs(listWorks(archive, { sort: 'size-desc' }, 'en'))).toEqual(['circle', 'arabesque', 'blue', 'unknown'])
+  expect(slugs(listWorks(archive, { sort: 'size-asc' }, 'en'))).toEqual(['blue', 'arabesque', 'circle', 'unknown'])
+  expect(slugs(listWorks(archive, { sort: 'size-desc' }, 'en'))).toEqual(['circle', 'blue', 'arabesque', 'unknown'])
+})
+
+it('orders works of equal size by date (newest first, undated last), then title A–Z, then slug', () => {
+  const work = (slug: string, date: string, title: string): ArchiveEntry => ({ type: 'artwork', slug, title, date, area: 6, images: [] })
+  // Slugs run against the expected order, so a slug-only tie-break cannot pass.
+  const tied = [work('a-undated', '', 'Alpha'), work('b-old', '1980', 'Alpha'), work('c-zebra', '1990', 'Zebra'), work('e-apple', '1990', 'Apple'), work('d-apple', '1990', 'Apple')]
+  for (const sort of ['size-asc', 'size-desc']) {
+    expect(slugs(listWorks(tied, { sort }, 'en'))).toEqual(['d-apple', 'e-apple', 'c-zebra', 'b-old', 'a-undated'])
+  }
 })
 
 it('keeps empty dates and areas last in both directions, zero valid, and existing deterministic ties', () => {
   const zero = { ...works[0], slug: 'zero', area: 0, date: '1980' }
   const empty = { ...works[3], slug: 'empty' }
   const entries = [works[3], ...works.slice(0, 3), zero, empty]
-  expect(slugs(listWorks(entries, { sort: 'size-asc' }, 'en'))).toEqual(['zero', 'arabesque', 'blue', 'circle', 'empty', 'unknown'])
-  expect(slugs(listWorks(entries, { sort: 'size-desc' }, 'en'))).toEqual(['circle', 'arabesque', 'blue', 'zero', 'empty', 'unknown'])
+  expect(slugs(listWorks(entries, { sort: 'size-asc' }, 'en'))).toEqual(['zero', 'blue', 'arabesque', 'circle', 'empty', 'unknown'])
+  expect(slugs(listWorks(entries, { sort: 'size-desc' }, 'en'))).toEqual(['circle', 'blue', 'arabesque', 'zero', 'empty', 'unknown'])
   expect(slugs(listWorks(entries, { sort: 'date-asc' }, 'en'))).toEqual(['zero', 'blue', 'arabesque', 'circle', 'empty', 'unknown'])
   expect(slugs(listWorks(entries, { sort: 'date-desc' }, 'en'))).toEqual(['circle', 'blue', 'arabesque', 'zero', 'empty', 'unknown'])
   for (const sort of ['date-asc', 'date-desc', 'size-asc', 'size-desc']) {
