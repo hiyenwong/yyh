@@ -7,7 +7,9 @@ import { homeWorkFields } from '../../src/lib/content/home'
 import { entryCollections, type ArchiveEntry, type ArchiveImage } from '../../src/lib/content/types'
 import { IntentLog, collectFailures, type ImportFailure } from './import-intents'
 
-export const IMPORT_CREDIT = 'MoDao design export'
+// HIY-134：前台按原样渲染 credit（DC-010），导入不再写入。归属靠 filename + copyright（前台不渲染）。
+// 旧占位值只用来认出此前导入的记录，不再写库。
+export const LEGACY_IMPORT_CREDIT = 'MoDao design export'
 export const IMPORT_COPYRIGHT = 'Local demonstration only'
 
 // A19：设计样本的出版物图集按 Media.gallerySection 的固定小标题白名单写入新字段；
@@ -42,9 +44,17 @@ function imageName(image: ArchiveImage): string {
 // 图片导入的写库操作集（HIY-70 B3）：抽出接口以便故障注入测试替换 create/update。
 export type MediaOps = {
   findExisting: (filename: string) => Promise<{ id: number; credit?: string | null; copyright?: string | null } | undefined>
-  create: (input: { data: { alt: string; gallerySection?: string; credit: string; copyright: string }; file: { data: Buffer; mimetype: string; name: string; size: number } }) => Promise<{ id: number }>
+  create: (input: { data: { alt: string; gallerySection?: string; copyright: string }; file: { data: Buffer; mimetype: string; name: string; size: number } }) => Promise<{ id: number }>
   update: (id: number, data: { alt: string; gallerySection?: string }) => Promise<void>
   readAlt: (id: number) => Promise<string | null | undefined>
+}
+
+// 归属判定：copyright 是导入标记，且 credit 为空或旧占位值（有人工署名即视为已接手）。
+// 只命中一部分标记按歧义处理，一项都没有按同名冲突处理；两者都拒绝自动补写。
+function ownership({ credit, copyright }: { credit?: string | null; copyright?: string | null }): 'owned' | 'ambiguous' | 'foreign' {
+  const marked = copyright === IMPORT_COPYRIGHT
+  if (marked && (!credit || credit === LEGACY_IMPORT_CREDIT)) return 'owned'
+  return marked || credit === LEGACY_IMPORT_CREDIT ? 'ambiguous' : 'foreign'
 }
 
 function message(error: unknown): string {
@@ -99,7 +109,7 @@ async function fillZhAlt(
 
 // 单张图片的幂等导入（HIY-70 B3）。状态机 pending-create → created → zh-written → verified，
 // 只有 verified 终结意图；任何阶段失败都记录到 onFailure 并抛错——不返回成功 ID、
-// 不进入 mediaIds 缓存、不向条目传播。素材归属以三项标记全中判定，歧义拒绝并报人工。
+// 不进入 mediaIds 缓存、不向条目传播。素材归属见 ownership()，歧义拒绝并报人工。
 export async function importImageWithOps(
   ops: MediaOps, intents: IntentLog, en: ArchiveImage, zh: ArchiveImage,
   onFailure: (failure: ImportFailure) => void = () => {},
@@ -113,10 +123,9 @@ export async function importImageWithOps(
     throw error
   }
   if (existing) {
-    const owned = existing.credit === IMPORT_CREDIT && existing.copyright === IMPORT_COPYRIGHT
-    if (!owned) {
-      const ambiguous = existing.credit === IMPORT_CREDIT || existing.copyright === IMPORT_COPYRIGHT
-      const error = new Error(ambiguous
+    const owner = ownership(existing)
+    if (owner !== 'owned') {
+      const error = new Error(owner === 'ambiguous'
         ? `ambiguous ownership markers for ${filename}`
         : `filename conflict: ${filename} exists without import markers`)
       onFailure({ filename, stage: 'ownership', id: existing.id, message: error.message })
@@ -144,7 +153,7 @@ export async function importImageWithOps(
   try {
     const data = await readFile(join('tests/fixtures/prototype', `${imageName(en)}.webp`))
     const doc = await ops.create({
-      data: { alt: en.alt, gallerySection: en.section, credit: IMPORT_CREDIT, copyright: IMPORT_COPYRIGHT },
+      data: { alt: en.alt, gallerySection: en.section, copyright: IMPORT_COPYRIGHT },
       file: { data, mimetype: 'image/webp', name: filename, size: data.length },
     })
     id = doc.id
@@ -176,8 +185,7 @@ export async function recoverUnverifiedImages(
       continue
     }
     if (!existing) { results.push({ filename: intent.filename, action: 'left-pending' }); continue }
-    const owned = existing.credit === IMPORT_CREDIT && existing.copyright === IMPORT_COPYRIGHT
-    if (!owned) {
+    if (ownership(existing) !== 'owned') {
       onFailure({ filename: intent.filename, stage: 'ownership', id: existing.id, message: `unverified intent on unowned doc ${intent.filename}` })
       results.push({ filename: intent.filename, action: 'reported' })
       continue
