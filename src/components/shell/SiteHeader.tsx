@@ -6,7 +6,12 @@ import { Suspense, useEffect, useRef } from 'react'
 import type { Locale } from '../../i18n/locale'
 import styles from './shell.module.css'
 
-export function SiteHeader({ locale, languageSwitch }: { locale: Locale; languageSwitch: boolean }) {
+export function SiteHeader({ locale, languageSwitch, fallbackPathname = '', fallbackQuery = '' }: {
+  locale: Locale
+  languageSwitch: boolean
+  fallbackPathname?: string
+  fallbackQuery?: string
+}) {
   const header = useRef<HTMLElement>(null)
   // Pages that sit beside the header (the timeline filters) size themselves to it.
   useEffect(() => {
@@ -25,7 +30,7 @@ export function SiteHeader({ locale, languageSwitch }: { locale: Locale; languag
     return () => observer.disconnect()
   }, [])
   return <header ref={header} className={styles.header}>
-    <Suspense fallback={<HeaderContent locale={locale} languageSwitch={languageSwitch} pathname="" query="" />}>
+    <Suspense fallback={<HeaderContent locale={locale} languageSwitch={languageSwitch} pathname={fallbackPathname} query={fallbackQuery} />}>
       <CurrentHeader locale={locale} languageSwitch={languageSwitch} />
     </Suspense>
   </header>
