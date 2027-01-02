@@ -238,7 +238,10 @@ it('loads the design sample through Payload and preserves editorial changes when
   await cms.update({ collection: 'artworks', id: item.id, locale: 'zh', draft: true, data: { title: '已修改的作品' } })
   await cms.update({ collection: 'artworks', id: item.id, publishAllLocales: true, data: { _status: 'published' } })
   expect(await cms.findByID({ collection: 'artworks', id: item.id, locale: 'zh', draft: false })).toMatchObject({ title: '已修改的作品' })
+  const { totalDocs: quoteCount } = await cms.count({ collection: 'quotes' })
   expect(await importLocalDesign(cms)).toBe(0)
+  // HIY-127: a reimport of unchanged wording finds every about quote and adds none.
+  expect((await cms.count({ collection: 'quotes' })).totalDocs).toBe(quoteCount)
   expect((await getArchive('zh')).entries.find((entry) => entry.slug === 'circle')?.title).toBe('已修改的作品')
   const { importDesignEditorial } = await import('../../../scripts/lib/import-design-editorial')
   expect(await importDesignEditorial(cms)).toEqual({ events: 6, articleLocales: 2, publisherLocales: 2, locationLocales: 2 })

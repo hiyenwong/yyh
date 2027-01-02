@@ -25,7 +25,7 @@ function termNames(values: Artwork['genre']): string[] {
 }
 
 function richTextExcerpt(body: unknown, summary: string | null | undefined): string | undefined {
-  // A08 / A16: summary merged into body; derive plain-text excerpt from body and fall back to legacy summary only when body is blank.
+  // A16 / A18 (articles and publications): summary merged into body; derive plain-text excerpt from body and fall back to legacy summary only when body is blank.
   const fromBody = excerptFromRichText(body)
   if (fromBody) return fromBody
   const legacy = summary?.trim()
@@ -56,7 +56,7 @@ async function searchPublished(locale: Locale, query: string, categories: readon
           // A08: artwork summary merged into body; query private localized searchText with overrideAccess: true,
           // strictly scoped to draft: false, single locale, fallbackLocale: false, and _status = published.
           ...options, overrideAccess: true, collection: 'artworks', where: criteria(query, ['title', 'searchText']),
-          select: { ...searchFields, body: true, dateValue: true, images: true, medium: true, support: true, height: true, width: true, depth: true, unit: true },
+          select: { slug: true, title: true, body: true, dateValue: true, images: true, medium: true, support: true, height: true, width: true, depth: true, unit: true },
         })
       : Promise.resolve({ docs: [] }),
     active.has('exhibition')
@@ -106,7 +106,8 @@ async function searchPublished(locale: Locale, query: string, categories: readon
         type: 'artwork',
         slug: doc.slug,
         title: doc.title,
-        summary: richTextExcerpt(doc.body, doc.summary),
+        // A08: body only; the retired artwork summary is never shown.
+        summary: excerptFromRichText(doc.body),
         date: doc.dateValue ?? '',
         images: images(doc.images?.[0]),
         details: details.length ? details : undefined,

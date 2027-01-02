@@ -268,6 +268,19 @@ export function plainTextBody(paragraphs: string[]) {
   }
 }
 
+type QuoteWording = { text?: string | null; author?: string | null }
+
+// 复用已有金句要求中英正文与署名全部一致（HIY-127）；空值与未填视为相同。
+// record 是 locale: 'all' 查出的记录，text / author 为 { en, zh }。
+export function isSameQuote(
+  record: { text?: unknown; author?: unknown }, english: QuoteWording, chinese: QuoteWording | undefined,
+): boolean {
+  const saved = (field: unknown, language: 'en' | 'zh') =>
+    (field as Partial<Record<'en' | 'zh', string | null>> | null | undefined)?.[language] ?? ''
+  return ([['en', english], ['zh', chinese]] as const).every(([language, wording]) =>
+    saved(record.text, language) === (wording?.text ?? '') && saved(record.author, language) === (wording?.author ?? ''))
+}
+
 export async function importLocalDesign(cms: Payload) {
   const en = prototypeArchive('en', { includeTestExamples: false })
   const zh = prototypeArchive('zh', { includeTestExamples: false })
@@ -431,10 +444,7 @@ export async function importLocalDesign(cms: Payload) {
     const { docs: published } = await cms.find({ collection: 'quotes', locale: 'all', fallbackLocale: false, depth: 0, limit: 0 })
     for (const [index, quote] of (en.aboutQuotes ?? []).entries()) {
       const translated = zh.aboutQuotes?.[index]
-      const record = published.find((doc) => {
-        const text = doc.text as unknown as Record<string, string | undefined>
-        return text?.en === quote.text || (translated !== undefined && text?.zh === translated.text)
-      })
+      const record = published.find((doc) => isSameQuote(doc, quote, translated))
       if (record) {
         ids.push(record.id)
         continue

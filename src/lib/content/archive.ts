@@ -227,8 +227,8 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       return {
         type: 'artwork', slug: work.slug, title: work.title, date: work.dateValue ?? '',
         displayOrder: work.displayOrder ?? undefined, addedAt: work.createdAt,
-        // A08: summary merged into body; derive plain-text excerpt from body (legacy summary only as fallback while body is blank).
-        summary: excerptFromRichText(work.body) ?? work.summary ?? undefined,
+        // A08: summary merged into body. The retired summary column is never read, so clearing the body leaves no excerpt.
+        summary: excerptFromRichText(work.body),
         body: isBlank(work.body) ? null : work.body,
         images: images(...(work.images ?? [])),
         genre: termSlugs(work.genre), medium: termSlugs(work.medium), support: termSlugs(work.support),

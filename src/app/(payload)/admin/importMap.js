@@ -48,8 +48,11 @@ import { MediaThumbnailCell as MediaThumbnailCell_07f513c68167caf320c51b8dc6c453
 import { MediaCaptionCell as MediaCaptionCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { MediaUsedInCell as MediaUsedInCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { MediaReferences as MediaReferences_9b767517b1b7a377a9d61f0e1f070d15 } from '../../../components/admin/MediaReferences'
+import { QuoteReference as QuoteReference_c9040f2de8f2f8153338e7507697d0a0 } from '../../../components/admin/QuoteWithdrawal'
+import { QuoteListWithdrawal as QuoteListWithdrawal_c9040f2de8f2f8153338e7507697d0a0 } from '../../../components/admin/QuoteWithdrawal'
 import { PublishMenu as PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505 } from '../../../components/admin/PublishMenu'
 import { RevertToPublished as RevertToPublished_63cb1cc18249b09dfec7971044c30024 } from '../../../components/admin/RevertToPublished'
+import { UnpublishQuote as UnpublishQuote_c9040f2de8f2f8153338e7507697d0a0 } from '../../../components/admin/QuoteWithdrawal'
 import { AssignedContent as AssignedContent_25de6e92c5466bf8fe033dc2091fae40 } from '../../../components/admin/AssignedContent'
 import { UserMfaPanel as UserMfaPanel_c46078965260c9e5c534bf65b0dd71b9 } from '../../../components/admin/mfa/UserMfaPanel'
 import { UserPasswordField as UserPasswordField_6bc806168c421c787924cbd936120a6c } from '../../../components/admin/mfa/UserPasswordField'
@@ -58,6 +61,8 @@ import { PortraitNotice as PortraitNotice_e2ac9f03fcd13c22bafa3715fd70265e } fro
 import { HomeSection as HomeSection_5c066b59bcbcb7b4b53837c8a3842195 } from '../../../components/admin/HomeSection'
 import { HomeSelection as HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2 } from '../../../components/admin/HomeSelection'
 import { NarrowPreview as NarrowPreview_47bbcefae4dd71ff8a44104c091c4286 } from '../../../components/admin/NarrowPreview'
+import { AboutQuotesAlert as AboutQuotesAlert_396b01c69b6e005ddeafe0d33f9cc356 } from '../../../components/admin/AboutQuotes'
+import { WithdrawnAboutQuotes as WithdrawnAboutQuotes_396b01c69b6e005ddeafe0d33f9cc356 } from '../../../components/admin/AboutQuotes'
 import { SocialLinkRowLabel as SocialLinkRowLabel_4662ce26b7302d583b335eae6f749ade } from '../../../components/admin/SocialLinkRowLabel'
 import { ViewWebsite as ViewWebsite_699597766d4d8137964caafe87585841 } from '../../../components/admin/ViewWebsite'
 import { AdminLanguage as AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b } from '../../../components/admin/AdminLanguage'
@@ -124,8 +129,11 @@ export const importMap = {
   "/components/admin/ListCells#MediaCaptionCell": MediaCaptionCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/ListCells#MediaUsedInCell": MediaUsedInCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/MediaReferences#MediaReferences": MediaReferences_9b767517b1b7a377a9d61f0e1f070d15,
+  "/components/admin/QuoteWithdrawal#QuoteReference": QuoteReference_c9040f2de8f2f8153338e7507697d0a0,
+  "/components/admin/QuoteWithdrawal#QuoteListWithdrawal": QuoteListWithdrawal_c9040f2de8f2f8153338e7507697d0a0,
   "/components/admin/PublishMenu#PublishMenu": PublishMenu_3a0965b3ec0e533dfdeedda90e6a6505,
   "/components/admin/RevertToPublished#RevertToPublished": RevertToPublished_63cb1cc18249b09dfec7971044c30024,
+  "/components/admin/QuoteWithdrawal#UnpublishQuote": UnpublishQuote_c9040f2de8f2f8153338e7507697d0a0,
   "/components/admin/AssignedContent#AssignedContent": AssignedContent_25de6e92c5466bf8fe033dc2091fae40,
   "/components/admin/mfa/UserMfaPanel#UserMfaPanel": UserMfaPanel_c46078965260c9e5c534bf65b0dd71b9,
   "/components/admin/mfa/UserPasswordField#UserPasswordField": UserPasswordField_6bc806168c421c787924cbd936120a6c,
@@ -134,6 +142,8 @@ export const importMap = {
   "/components/admin/HomeSection#HomeSection": HomeSection_5c066b59bcbcb7b4b53837c8a3842195,
   "/components/admin/HomeSelection#HomeSelection": HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2,
   "/components/admin/NarrowPreview#NarrowPreview": NarrowPreview_47bbcefae4dd71ff8a44104c091c4286,
+  "/components/admin/AboutQuotes#AboutQuotesAlert": AboutQuotesAlert_396b01c69b6e005ddeafe0d33f9cc356,
+  "/components/admin/AboutQuotes#WithdrawnAboutQuotes": WithdrawnAboutQuotes_396b01c69b6e005ddeafe0d33f9cc356,
   "/components/admin/SocialLinkRowLabel#SocialLinkRowLabel": SocialLinkRowLabel_4662ce26b7302d583b335eae6f749ade,
   "/components/admin/ViewWebsite#ViewWebsite": ViewWebsite_699597766d4d8137964caafe87585841,
   "/components/admin/AdminLanguage#AdminLanguage": AdminLanguage_6f6f9904b8c9d2587f93361b4b5ae52b,
