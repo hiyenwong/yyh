@@ -4,6 +4,11 @@
 > 范围：只实施仓库侧改动（本 PR）。**合并且仅当**本步骤单在服务器上全部演练通过后，由人工按窗口执行；任何一步验证失败即触发对应回滚动作。
 > 服务器：`ssh root@47.106.100.243`，应用根 `/srv/yyh`，systemd 服务 `yyh`，端口 `3000`，健康门 `http://127.0.0.1:3000/yyh/api/health`（要求 HTTP 200 且 JSON 含顶层 `"status":"ok"` 与 `"database":"ok"`）。
 
+## 运行中生产库的操作红线（HIY-145）
+
+- **不要对运行中服务的生产库执行 `sqlite3`**，也不要用其他脚本以读写方式打开它，`.tables` 这类只看不改的命令也算。HIY-145 修复前的版本里，只要健康检查跑过，外部进程正常关闭时会删掉服务仍在用的 WAL：之后的写入照样返回成功，重启后丢失。需要查库时，只在备份副本上做。
+- 修复版本上线前，**任何重启（含部署）之前**先查服务是否正持有已删除的库文件：`ls -l /proc/[0-9]*/fd 2>/dev/null | grep 'yyh\.db.*(deleted)'`。应无输出。**有输出则不要重启、不要部署**：最近的写入可能只存在于该进程持有的已删除 WAL 里，先上报并抢救数据。
+
 ## 0. 目标结构
 
 ```
@@ -38,6 +43,7 @@
 | 1.2 | 独立冷快照：按下方命令在同一个唯一目录备份应用与旧 systemd unit，记录绝对路径 | 两份资产完整可读；归档可列出，unit 与原文件一致；服务恢复健康 |
 | 1.3 | 确认选用的共享环境（优先 `/srv/yyh/.env.production`，否则 `/srv/yyh/.env`）已改绝对路径（否则 bootstrap 拒绝），先设置 `SHARED_ENV` 为该绝对路径再执行 `grep -E '^(DATABASE_URL\|MEDIA_DIR)' "$SHARED_ENV"` | 输出 `DATABASE_URL=file:/srv/yyh/data/yyh.db` 与 `MEDIA_DIR=/srv/yyh/data/media`；缺则先编辑 `.env`，**不要**继续 |
 | 1.4 | 确认 rsync 可用：`command -v rsync` | 有路径输出；没有则 `yum install -y rsync` |
+| 1.4a | HIY-145 停服前检查（下方冷快照的 `systemctl stop` 之前）：按文首「运行中生产库的操作红线」查已删除的库文件；有输出即停止 | 无输出 |
 | 1.5 | 磁盘门槛：`df -h /srv`，结合 §2 演练的单 release 实测体积 S；用 `df -k /srv` 的 Available 与 `du -sk` 同单位比较 | **可用余量低于 2 × S 不得进入窗口**；另需预留 sandbox、全量快照、repo 构建、DB/media/backups 和日志空间，先清理或扩容并复查 |
 
 冷快照（仅在批准窗口内执行；失败时 EXIT trap 也尝试恢复服务，失败快照不可用于恢复）：
@@ -80,11 +86,11 @@ printf 'Record snapshot directory: %s\n' "$SNAPSHOT_DIR"
 | # | 步骤 | 验证命令与预期 |
 |---|------|----------------|
 | 3.1 | 合并前再确认生产健康：`curl -fsS http://127.0.0.1:3000/yyh/api/health` | `"status":"ok"`,`"database":"ok"`；不健康则停止窗口，先修生产 |
-| 3.2 | 正式 bootstrap（含 unit 安装与重启）：`bash /tmp/hiy-68/bootstrap.sh --install-unit --unit-file /tmp/hiy-68/yyh.service` | 结尾 `Bootstrap complete`；`ls /srv/yyh` 只剩 `.env bootstrap-backup current data releases repo` |
+| 3.2 | 正式 bootstrap（含 unit 安装与重启）。**执行前**按文首「运行中生产库的操作红线」查已删除的库文件；有输出即停止。然后：`bash /tmp/hiy-68/bootstrap.sh --install-unit --unit-file /tmp/hiy-68/yyh.service` | 结尾 `Bootstrap complete`；`ls /srv/yyh` 只剩 `.env bootstrap-backup current data releases repo` |
 | 3.3 | unit 生效验证：`systemctl show -p WorkingDirectory -p EnvironmentFiles yyh` | `WorkingDirectory=/srv/yyh/current`；`EnvironmentFiles` 包含 `/srv/yyh/.env` 与 `/srv/yyh/.env.production`（ignore_errors=yes，至少一个存在） |
 | 3.4 | 服务健康：`systemctl status yyh --no-pager` + `curl -fsS http://127.0.0.1:3000/yyh/api/health` | active (running)；health JSON `status:ok`、`database:ok`；`journalctl -u yyh -n 50 --no-pager` 无启动报错 |
-| 3.5 | 共享状态抽查：`ls -la /srv/yyh/current/data 2>&1`；`sqlite3 /srv/yyh/data/yyh.db '.tables'`（或 `ls -la /srv/yyh/data/yyh.db*`） | `current/data` 不存在（证明 app 没把数据写进软链内）；db 文件在 `/srv/yyh/data/` 且 mtime 正常 |
-| 3.6 | 合并 PR，观察 Actions deploy job | job 绿；服务器上 `readlink /srv/yyh/current` 变为新 SHA；`/srv/yyh/data/deployed-sha` 内容与新 SHA 一致 |
+| 3.5 | 共享状态抽查：`ls -la /srv/yyh/current/data 2>&1`；`ls -la /srv/yyh/data/yyh.db*`（只看文件，**不要**用 `sqlite3` 打开运行中的库，见文首「运行中生产库的操作红线」） | `current/data` 不存在（证明 app 没把数据写进软链内）；db 文件在 `/srv/yyh/data/` 且 mtime 正常 |
+| 3.6 | 合并会自动部署并重启服务，**合并前**按文首「运行中生产库的操作红线」查已删除的库文件；有输出即停止。然后合并 PR，观察 Actions deploy job | job 绿；服务器上 `readlink /srv/yyh/current` 变为新 SHA；`/srv/yyh/data/deployed-sha` 内容与新 SHA 一致 |
 | 3.7 | 合并后健康观察 10 分钟：`watch -n5 'curl -fsS http://127.0.0.1:3000/yyh/api/health'` | 持续 `status:ok`；`journalctl -u yyh -n 100 --no-pager` 无循环重启（`Restart=on-failure` 触发会在日志留痕） |
 
 ## 4. 回滚触发条件与动作

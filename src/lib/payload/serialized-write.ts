@@ -67,7 +67,9 @@ type CreateLibsqlClient = (config: { url: string }) => LibsqlClientLike
 
 let cachedCreateClient: CreateLibsqlClient | undefined
 
-function getLibsqlCreateClient(): CreateLibsqlClient {
+// 服务进程内打开应用库只准走这里：与适配器同一份 libsql（SQLite）实例。另用一份 SQLite（如 node:sqlite）
+// 开关同一个库，会丢掉服务端连接的文件锁，之后外部进程能删掉仍在用的 WAL，已提交写入丢失（HIY-145）。
+export function getLibsqlCreateClient(): CreateLibsqlClient {
   if (!cachedCreateClient) {
     const req = createRequire(resolve(process.cwd(), 'package.json'))
     const adapterReq = createRequire(req.resolve('@payloadcms/db-sqlite'))
