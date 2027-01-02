@@ -69,11 +69,11 @@ export const Quotes: CollectionConfig = {
   admin: {
     useAsTitle: 'text', listSearchableFields: ['text', 'text.en'], defaultColumns: ['text', '_other_text', 'author', 'sourceArticle', '_status'],
     components: {
-      beforeList: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/ListLanguage#ListLanguage'],
+      beforeList: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/ListLanguage#ListLanguage', '/components/admin/QuoteWithdrawal#QuoteListWithdrawal'],
       edit: {
         // The default button wipes rich-text edits made while the save flies (HIY-81); this one merges like autosave.
         SaveDraftButton: '/components/admin/SaveDraftKeepingChanges#SaveDraftKeepingChanges',
-        beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair'], PublishButton: '/components/admin/PublishMenu#PublishMenu', Status: '/components/admin/RevertToPublished#RevertToPublished',
+        beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair'], PublishButton: '/components/admin/PublishMenu#PublishMenu', UnpublishButton: '/components/admin/QuoteWithdrawal#UnpublishQuote', Status: '/components/admin/RevertToPublished#RevertToPublished',
       },
     },
   },
@@ -97,6 +97,8 @@ export const Quotes: CollectionConfig = {
     beforeDelete: [protectReferences([{ global: 'homePage', fields: ['quotes'] }, { global: 'aboutPage', fields: ['quotes'] }])],
   },
   fields: languagePairs([
+    // Whether the about page uses this quote, and the question before it is withdrawn (HIY-128). No data of its own.
+    { name: 'aboutReference', type: 'ui', admin: { disableListColumn: true, disableBulkEdit: true, components: { Field: '/components/admin/QuoteWithdrawal#QuoteReference' } } },
     {
       name: 'text', label: adminLabel('Quote', '引文'), type: 'textarea', localized: true,
       admin: { description: adminLabel(
