@@ -138,9 +138,11 @@ test('usedIn lists artworks whose draft body embeds media via relationship or li
   const rel = await cms.upload('batch1-usedin-rel.webp', 'UsedIn relationship node')
   const link = await cms.upload('batch1-usedin-link.webp', 'UsedIn link node')
   const auto = await cms.upload('batch1-usedin-auto.webp', 'UsedIn autolink node')
+  // The cover is another image, so each of the three is reached through the text alone.
+  const cover = await cms.upload('batch1-usedin-cover.webp', 'UsedIn work cover')
   await cms.create('artworks', {
     title: 'B1 UsedIn Node Work',
-    images: [rel],
+    images: [cover],
     body: {
       root: {
         type: 'root', direction: null, format: '', indent: 0, version: 1,

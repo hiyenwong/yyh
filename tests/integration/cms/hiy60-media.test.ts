@@ -305,15 +305,16 @@ describe('HIY-60 B1 Dashboard & Media', () => {
     const autoImg = await makeImage('hiy60-autolink-node')
     const zhDraftImg = await makeImage('hiy60-zh-draft-node')
 
-    // Kept as drafts: publishing bilingual richText that embeds relationship nodes is a
-    // platform-wide guard (same on Articles since HIY-63 A16) and out of scope here.
-    await cms.create({
+    // The cover is another image, so relImg is reached through the text alone.
+    const cover = await makeImage('hiy60-rel-cover')
+
+    const work = await cms.create({
       collection: 'artworks',
       draft: true,
       locale: 'en',
       data: {
         title: 'usedIn node shapes',
-        images: [relImg.id],
+        images: [cover.id],
         body: {
           root: {
             type: 'root', direction: null, format: '', indent: 0, version: 1,
@@ -336,6 +337,8 @@ describe('HIY-60 B1 Dashboard & Media', () => {
         } as never,
       },
     })
+    // HIY-122: the relationship node is stored as the upload node it stands for.
+    expect((work.body as { root: { children: Array<{ type: string }> } }).root.children[0]?.type).toBe('upload')
     await cms.create({
       collection: 'artworks',
       draft: true,
