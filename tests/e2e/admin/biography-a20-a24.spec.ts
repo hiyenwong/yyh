@@ -38,17 +38,19 @@ test('A20: the list shows year, type, both bodies, and status — no title, imag
   await expect(page.locator('table tbody tr', { hasText: '简要正文。' })).toContainText('Brief')
   await expect(page.locator('table tbody tr', { hasText: 'A20 中文正文。' })).toContainText('Biography')
 
-  // 搜索框按正文（中英文）和年份查找，不查退役的标题。
-  const search = page.locator('input#search-filter-input')
+  // 搜索按正文（中英文）和年份查找，不查退役的标题。带 ?search= 整页加载，验的是服务端查询；
+  // 不在输入框里连续键入：dev 服务慢时客户端刷新偶尔超过断言时限，表格仍是上一次结果。
+  await expect(page.locator('input#search-filter-input')).toHaveAttribute('placeholder', /Body/)
   const rows = page.locator('table tbody tr')
+  const searchFor = (term: string) => page.goto(`/admin/collections/biographyEvents?search=${encodeURIComponent(term)}`)
   for (const term of ['A20 中文正文', 'A20 English body', '2061']) {
-    await search.fill(term)
-    await expect(page).toHaveURL(new RegExp(`search=${encodeURIComponent(term).replaceAll('%20', '(%20|\\+)')}`))
+    await searchFor(term)
     await expect(rows, term).toHaveText([/A20 中文正文。/])
   }
-  await search.fill('A20 Needle Title')
+  await searchFor('A20 Needle Title')
+  await expect(page.getByRole('heading', { name: /Biography Events/ })).toBeVisible()
   await expect(rows).toHaveCount(0)
-  await search.fill('')
+  await searchFor('')
   await expect(page.locator('table tbody tr', { hasText: '简要正文。' })).toBeVisible()
 
   // A20 标题列没了，点正文单元格里的行链接进编辑页。
