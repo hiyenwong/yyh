@@ -38,6 +38,10 @@ function Excerpt({ quote, area, tone, repeat }: { quote: ArchiveQuote; area: str
   </blockquote>
 }
 
+function HeroQuote({ quote, className }: { quote: ArchiveQuote; className: string }) {
+  return <blockquote className={className}><span>{quote.text}</span>{quote.author && <cite>{quote.author}</cite>}</blockquote>
+}
+
 function ExhibitionTile({ entry, image, locale, area, wide, gray, repeat }: {
   entry: ArchiveEntry; image?: ArchiveImage; locale: Locale; area: string; wide?: boolean; gray?: boolean; repeat?: boolean
 }) {
@@ -60,6 +64,7 @@ export function HomeView({ archive, locale }: { archive: Archive; locale: Locale
   const shownExhibitions = archive.featuredExhibitions ? selection(exhibitions, archive.featuredExhibitions) : exhibitions
   const quotes = archive.featuredQuotes ?? []
   const [firstQuote, secondQuote] = quotes
+  const [aboutLead] = archive.aboutQuotes ?? []
   const [leadExhibition] = shownExhibitions
   const galleryLayout = shownExhibitions.length === 1 && leadExhibition.images.length >= 3
 
@@ -74,9 +79,9 @@ export function HomeView({ archive, locale }: { archive: Archive; locale: Locale
         {intro && <p>{intro}</p>}
         <Link href={`/${locale}/about`}>{zh ? '更多' : 'More'}</Link>
       </div>
-      {archive.quote && <blockquote className={styles.heroQuote}>{archive.quote}</blockquote>}
+      {aboutLead && <HeroQuote quote={aboutLead} className={styles.heroQuote} />}
       {intro && <Link href={`/${locale}/about`} className={styles.heroExcerpt}><span>{intro}</span></Link>}
-      {archive.quote && <blockquote className={styles.heroReprise}>{archive.quote}</blockquote>}
+      {aboutLead && <HeroQuote quote={aboutLead} className={styles.heroReprise} />}
     </section>
 
     <section aria-label={zh ? '作品' : 'Works'} data-home-section="works" className={styles.mosaic}>
@@ -101,7 +106,7 @@ export function HomeView({ archive, locale }: { archive: Archive; locale: Locale
       {firstQuote && secondQuote && <Excerpt quote={firstQuote} area="mosaicLong" tone="mid" />}
       {secondQuote && <Excerpt quote={secondQuote} area="mosaicShort" tone="mid" />}
       {secondQuote && <Excerpt quote={secondQuote} area="mosaicClose" tone="mid" repeat />}
-      {archive.quote && <blockquote className={styles.mosaicQuote}>{archive.quote}</blockquote>}
+      {aboutLead && <HeroQuote quote={aboutLead} className={styles.mosaicQuote} />}
     </section>
 
     {leadExhibition && <section aria-label={zh ? '展览' : 'Exhibitions'} data-home-section="exhibitions" className={styles.exhibitions}>
@@ -119,7 +124,7 @@ export function HomeView({ archive, locale }: { archive: Archive; locale: Locale
     </section>}
 
     {firstQuote && <section aria-label={zh ? '文献' : 'Literature'} data-home-section="literature" className={styles.literature}>
-      {archive.quote && <blockquote className={styles.literatureQuote}>{archive.quote}</blockquote>}
+      {aboutLead && <HeroQuote quote={aboutLead} className={styles.literatureQuote} />}
       <Link className={styles.literatureLabel} href={`/${locale}/timeline?types=article`}>{zh ? '文献' : 'literature'}</Link>
       {literatureSlots.map(({ area, long, tone }, index) => {
         const quote = quotes.length === 2 ? (long ? firstQuote : secondQuote) : quotes[index]

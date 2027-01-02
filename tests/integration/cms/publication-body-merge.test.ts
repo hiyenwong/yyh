@@ -79,8 +79,10 @@ describe('HIY-64 publication gallery/body merge (A17/A18/A19), snapshot integrit
   afterAll(async () => { await cms?.destroy() })
 
   it('links 22nd migration snapshot prevId to the HIY-61 baseline with strictly 4 added columns across 64 tables', () => {
-    expect(migrations).toHaveLength(22)
-    expect(position).toBe(migrations.length - 1)
+    expect(migrations).toHaveLength(23)
+    // HIY-66 A26 (#23) appends after this migration; this one stays at its own position.
+    expect(position).toBe(migrations.length - 2)
+    expect(migrations[position + 1]?.name).toBe('20270101_203132_hiy66_about_sections')
     expect(migrationName > '20270101_011923_artwork_body_merge').toBe(true)
 
     const base = JSON.parse(readFileSync(resolve('src/migrations/20270101_011923_artwork_body_merge.json'), 'utf8')) as {

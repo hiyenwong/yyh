@@ -180,15 +180,15 @@ test('keeps the Chinese of the About page that someone else saved, when an old p
   await signIn(page)
   // A global is written with POST.
   const writeAbout = async (data: Record<string, unknown>) => expect((await cms.request.post('/api/globals/aboutPage?locale=zh', { headers: cms.headers, data })).ok()).toBeTruthy()
-  await writeAbout({ quote: '原语录', _other_quote: 'Old quote' })
+  await writeAbout({ title: '原简介', _other_title: 'Old title' })
   await page.goto('/admin/globals/aboutPage?locale=zh')
   await page.waitForLoadState('networkidle')
-  await writeAbout({ quote: '别人刚存的语录' })
-  await page.locator('#field-_other_quote').fill('My English quote')
+  await writeAbout({ title: '别人刚存的标题' })
+  await page.locator('#field-_other_title').fill('My English title')
   await page.getByRole('button', { name: /^(保存并公开|Save and make public)$/ }).click()
   await expect(page.getByText(/更新成功|Updated successfully/)).toBeVisible()
   const about = await (await request.get('/api/globals/aboutPage?locale=all&depth=0')).json()
-  expect(about.quote).toMatchObject({ zh: '别人刚存的语录', en: 'My English quote' })
+  expect(about.title).toMatchObject({ zh: '别人刚存的标题', en: 'My English title' })
 })
 
 // On the running server: a refused save with a new file leaves the old file in place for visitors.

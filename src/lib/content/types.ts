@@ -56,9 +56,10 @@ export type Archive = {
   bioText?: string
   portrait?: ArchiveImage
   aboutPhotos?: ArchiveImage[]
+  collectionPhotos?: ArchiveImage[]
+  aboutQuotes?: ArchiveQuote[]
   studioLogo?: ArchiveImage
   quoteBody?: Artwork['body']
-  quote?: string
   collections?: string
   studioEmail?: string
   studioWechatId?: string

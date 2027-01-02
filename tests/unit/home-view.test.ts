@@ -27,6 +27,17 @@ it('does not replace selections that are not published in this language', () => 
   expect(page).not.toContain('Title other-show')
 })
 
+it('shows the first published about quote with its author on the home page', () => {
+  const signed = html({ aboutQuotes: [{ key: 'q1', text: 'A sorrowful soul’s longing for beauty, this is my painting.', author: 'Yu Youhan' }] })
+  expect(signed).toContain('A sorrowful soul’s longing for beauty, this is my painting.')
+  // heroQuote, heroReprise and mosaicQuote read the first published about quote (literatureQuote too when featured quotes exist).
+  expect(signed.match(/<cite>Yu Youhan<\/cite>/g)?.length).toBe(3)
+  const unsigned = html({ aboutQuotes: [{ key: 'q2', text: 'An unsigned quote' }] })
+  expect(unsigned).toContain('An unsigned quote')
+  expect(unsigned).not.toContain('<cite>')
+  expect(html({})).not.toContain('heroQuote')
+})
+
 it('hides Email and WeChat when blank and renders them with English labels in both locales when configured', () => {
   const logo = { url: '/api/prototype-image/studio-logo', alt: 'Yu Youhan Studio', width: 310, height: 87 }
   const blank = html({ studioLogo: logo })

@@ -2255,7 +2255,6 @@ export interface AboutPage {
     | boolean
     | null;
   portrait?: (number | null) | Media;
-  photos?: (number | Media)[] | null;
   biography?: {
     root: {
       type: string;
@@ -2305,7 +2304,16 @@ export interface AboutPage {
     | boolean
     | null;
   /**
-   * Use at most one picture with short text. Pictures are shown on their own line at a limited size; if there is too much content, the quotes panel becomes taller than the other panels.
+   * Shown on the about page as plain text, without author names or pictures. Only published quotes can be selected.
+   */
+  quotes?: (number | Quote)[] | null;
+  photos?: (number | Media)[] | null;
+  /**
+   * Shown in the collection section below the photographs.
+   */
+  collectionPhotos?: (number | Media)[] | null;
+  /**
+   * Retired: the about page shows the selected quotes instead. Existing content with a picture or unmatched paragraphs stays visible until it is migrated by hand.
    */
   quoteBody?: {
     root: {
@@ -2322,79 +2330,14 @@ export interface AboutPage {
     };
     [k: string]: unknown;
   } | null;
-  _other_quoteBody?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  _base_quoteBody?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_quoteBody?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  /**
+   * Retired: the first selected quote above is shown instead.
+   */
   quote?: string | null;
-  _other_quote?: string | null;
-  _base_quote?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_quote?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  /**
+   * Retired: plain-text collections stay appended below the collection pictures until they are migrated by hand.
+   */
   collections?: string | null;
-  _other_collections?: string | null;
-  _base_collections?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_collections?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2545,23 +2488,16 @@ export interface AboutPageSelect<T extends boolean = true> {
   _base_title?: T;
   _orig_title?: T;
   portrait?: T;
-  photos?: T;
   biography?: T;
   _other_biography?: T;
   _base_biography?: T;
   _orig_biography?: T;
+  quotes?: T;
+  photos?: T;
+  collectionPhotos?: T;
   quoteBody?: T;
-  _other_quoteBody?: T;
-  _base_quoteBody?: T;
-  _orig_quoteBody?: T;
   quote?: T;
-  _other_quote?: T;
-  _base_quote?: T;
-  _orig_quote?: T;
   collections?: T;
-  _other_collections?: T;
-  _base_collections?: T;
-  _orig_collections?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

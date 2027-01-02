@@ -38,6 +38,18 @@ function useFittedPreview() {
 
 type Quotes = { zh: string | null; en: string | null }
 
+// With `locale=all` a populated quote holds each language's text. An unreadable one stays a bare ID.
+type SelectedQuote = number | { _status?: string | null; text?: Partial<Record<'zh' | 'en', string | null>> | null }
+
+// As on the public home page: the first selected, published quote with text in that language.
+function leadQuote(selected: SelectedQuote[], language: 'zh' | 'en'): string | null {
+  for (const quote of selected) {
+    const text = typeof quote === 'object' && quote._status === 'published' ? quote.text?.[language]?.trim() : undefined
+    if (text) return text
+  }
+  return null
+}
+
 // The quote of the About page is shown in both languages, read only.
 function AboutQuote() {
   const { config: { routes, serverURL } } = useConfig()
@@ -46,12 +58,13 @@ function AboutQuote() {
 
   useEffect(() => {
     const request = new AbortController()
-    const path = '/globals/aboutPage?depth=0&locale=all&fallback-locale=null' as const
+    const path = '/globals/aboutPage?depth=1&locale=all&fallback-locale=null' as const
     fetch(formatAdminURL({ apiRoute: routes.api, path, serverURL }), { credentials: 'include', signal: request.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(`About page returned ${response.status}`)
-        const about: { quote?: Partial<Record<'zh' | 'en', string | null>> | null } = await response.json()
-        setQuotes({ zh: about.quote?.zh ?? null, en: about.quote?.en ?? null })
+        const about: { quotes?: SelectedQuote[] | null } = await response.json()
+        const selected = about.quotes ?? []
+        setQuotes({ zh: leadQuote(selected, 'zh'), en: leadQuote(selected, 'en') })
       })
       .catch((error: unknown) => { if (!request.signal.aborted) { console.error(error); setQuotes({ zh: null, en: null }) } })
     return () => request.abort()
