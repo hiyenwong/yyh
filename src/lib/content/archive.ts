@@ -226,6 +226,7 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
         .sort((left, right) => compareRelatedByYearDesc(left, right, locale))
       return {
         type: 'artwork', slug: work.slug, title: work.title, date: work.dateValue ?? '',
+        displayOrder: work.displayOrder ?? undefined, addedAt: work.createdAt,
         // A08: summary merged into body; derive plain-text excerpt from body (legacy summary only as fallback while body is blank).
         summary: excerptFromRichText(work.body) ?? work.summary ?? undefined,
         body: isBlank(work.body) ? null : work.body,
@@ -323,7 +324,6 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       landscape: selectedSlugs(works.docs, home[homeWorkFields.landscape]),
       other: selectedSlugs(works.docs, home[homeWorkFields.other]),
     } : undefined,
-    featuredPortrait: images(home.featuredPortrait)[0],
     featuredExhibitions: hasSelection(home.featuredExhibitions)
       ? selectedSlugs(exhibitions.docs, home.featuredExhibitions) : undefined,
     featuredQuotes: selectedQuotes(quotes.docs, home.quotes, locale),

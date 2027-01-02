@@ -2139,19 +2139,7 @@ export interface HomePage {
     | number
     | boolean
     | null;
-  /**
-   * One image, shown next to the figure group. It is hidden when that group has no works.
-   */
   featuredPortrait?: (number | null) | Media;
-  _sbase_featuredPortrait?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
   featuredExhibitions?: (number | Exhibition)[] | null;
   _sbase_featuredExhibitions?:
     | {
@@ -2460,7 +2448,6 @@ export interface HomePageSelect<T extends boolean = true> {
   otherWorks?: T;
   _sbase_otherWorks?: T;
   featuredPortrait?: T;
-  _sbase_featuredPortrait?: T;
   featuredExhibitions?: T;
   _sbase_featuredExhibitions?: T;
   quotes?: T;

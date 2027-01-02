@@ -34,6 +34,7 @@ export type ArchiveEntry = {
   size?: 's' | 'm' | 'l' | 'unknown'
   area?: number
   displayOrder?: number
+  addedAt?: string
   details?: string[]
   metadata?: { label: string; value: string }[]
   location?: string[]
@@ -66,7 +67,6 @@ export type Archive = {
   studioWechatQr?: ArchiveImage
   featured?: string
   homeWorks?: Record<HomeWorkGroup, string[]>
-  featuredPortrait?: ArchiveImage
   featuredExhibitions?: string[]
   featuredQuotes?: ArchiveQuote[]
   terms: Record<'genre' | 'medium' | 'support', { name: string; slug: string }[]>

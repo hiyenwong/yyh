@@ -25,7 +25,8 @@ test('renders the MoDao homepage composition and its published navigation target
   expect(landscapeBox?.x).toBeCloseTo(1425, -1)
   expect(landscapeBox?.y).toBeGreaterThan(abstractBox?.y ?? 0)
   await expect(works.getByRole('link', { name: /Ink figure study/ })).toHaveAttribute('href', '/en/works/ink-figure-study')
-  await expect(works.getByRole('link', { name: /studio portrait/ })).toHaveAttribute('href', '/en/about')
+  // The portrait is the 5th figure work: in the fixtures, the first of the pagination works.
+  await expect(works.getByRole('link', { name: /ZZ pagination test work 1/ })).toHaveAttribute('href', '/en/works/test-pagination-1')
 
   const exhibitions = home.getByRole('region', { name: 'Exhibitions', exact: true })
   const cards = exhibitions.getByRole('link', { name: /Youhan and Yu Youhan/ })

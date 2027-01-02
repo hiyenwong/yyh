@@ -295,7 +295,6 @@ export function prototypeArchive(locale: Locale, { includeTestExamples = true }:
       landscape: ['village', 'hillside-landscape', 'street', 'landscape', 'orchard'],
       other: [],
     },
-    featuredPortrait: image('studio-portrait', local('Yu Youhan studio portrait', '余友涵工作室照片')),
     featuredExhibitions: ['early-experience-and-last-style'],
     featuredQuotes: ['edward-lucie-smith-excerpt', 'maximilian-leopold-langefeld-excerpt'].flatMap((slug) => {
       const article = entries.find((entry) => entry.type === 'article' && entry.slug === slug)

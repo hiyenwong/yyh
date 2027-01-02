@@ -6,6 +6,7 @@ import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { getArchive } from '../../../src/lib/content/archive'
 import { searchArchive } from '../../../src/lib/content/search'
 import { relatedLinksForWork } from '../../../src/lib/content/work-relations'
+import { portraitWork } from '../../../src/lib/content/home'
 
 let cms: Payload
 beforeAll(async () => {
@@ -225,7 +226,8 @@ it('loads the design sample through Payload and preserves editorial changes when
   expect(archive.aboutPhotos).toHaveLength(1)
   expect(archive.collectionPhotos).toHaveLength(1)
   expect(archive.homeWorks?.figure).toEqual(['figure-study', 'ink-figure-study', 'figure', 'figure-collage'])
-  expect(archive.featuredPortrait?.alt).toBe('余友涵工作室照片')
+  // The sample archive holds 4 figure works, so the portrait slot has no work yet.
+  expect(portraitWork(archive.entries)).toBeUndefined()
   expect(archive.featuredQuotes).toMatchObject([
     { author: '爱德华·露西-史密斯', href: '/zh/articles/edward-lucie-smith-excerpt' },
     { author: '马克西米利安·利奥波德·朗格费尔德', href: '/zh/articles/maximilian-leopold-langefeld-excerpt' },

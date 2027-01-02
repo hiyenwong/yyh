@@ -80,6 +80,7 @@
 .workTile { min-height: var(--home-tile); display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 2.9vw 3.1vw 1.05vw; }
 .workArt, .exhibitionArt { display: grid; place-items: center; min-width: 0; }
 .workArt img { display: block; width: 100%; height: auto; max-height: 14.1vw; object-fit: contain; object-position: center center; }
+.workArtEmpty { width: min(100%, 14.1vw); aspect-ratio: 1; margin: auto; background: #e5e5e5; }
 .workTile .caption { margin-top: .9vw; }
 @media (min-width: 761px) {
   /* Desktop MoDao home artwork frame (DC-006: H+V centered across all widths). */

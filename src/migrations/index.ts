@@ -21,6 +21,7 @@ import * as migration_20261231_142056_hiy53_published_at_precision from './20261
 import * as migration_20270101_011923_artwork_body_merge from './20270101_011923_artwork_body_merge';
 import * as migration_20270101_084858_publication_gallery_body_merge from './20270101_084858_publication_gallery_body_merge';
 import * as migration_20270101_203132_hiy66_about_sections from './20270101_203132_hiy66_about_sections';
+import * as migration_20270102_024418_hiy66_portrait_placeholder from './20270102_024418_hiy66_portrait_placeholder';
 
 export const migrations = [
   {
@@ -136,6 +137,11 @@ export const migrations = [
   {
     up: migration_20270101_203132_hiy66_about_sections.up,
     down: migration_20270101_203132_hiy66_about_sections.down,
-    name: '20270101_203132_hiy66_about_sections'
+    name: '20270101_203132_hiy66_about_sections',
+  },
+  {
+    up: migration_20270102_024418_hiy66_portrait_placeholder.up,
+    down: migration_20270102_024418_hiy66_portrait_placeholder.down,
+    name: '20270102_024418_hiy66_portrait_placeholder'
   },
 ];

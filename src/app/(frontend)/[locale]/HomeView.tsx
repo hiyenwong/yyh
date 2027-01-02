@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { WorkImage } from '../../../components/archive/WorkImage'
 import { MailIcon, StudioWechatDialog } from '../../../components/home/StudioWechatDialog'
 import type { Locale } from '../../../i18n/locale'
-import { belongsToGroup, exhibitionSlots, homeGenres, homeLimits, literatureSlots, workSlots, type HomeWorkGroup } from '../../../lib/content/home'
+import { belongsToGroup, exhibitionSlots, homeGenres, homeLimits, literatureSlots, portraitWork, workSlots, type HomeWorkGroup } from '../../../lib/content/home'
 import { entryHref, type Archive, type ArchiveEntry, type ArchiveImage, type ArchiveQuote } from '../../../lib/content/types'
 import styles from './home.module.css'
 
@@ -11,18 +11,23 @@ function selection(entries: ArchiveEntry[], slugs: string[] = []) {
   return slugs.flatMap((slug) => bySlug.get(slug) ?? [])
 }
 
-function Caption({ entry }: { entry: ArchiveEntry }) {
+function facts(entry: ArchiveEntry) {
+  return [...(entry.details ?? []), entry.dimensions, entry.date].filter(Boolean)
+}
+
+function Caption({ entry, note }: { entry: ArchiveEntry; note?: string }) {
+  const lines = facts(entry)
   return <div className={styles.caption}>
     <strong>{entry.title}</strong>
-    {[...(entry.details ?? []), entry.dimensions, entry.date].filter(Boolean).map((line, index) =>
+    {(lines.length || !note ? lines : [note]).map((line, index) =>
       <span key={index}>{line}</span>)}
   </div>
 }
 
-function WorkTile({ entry, locale, area }: { entry: ArchiveEntry; locale: Locale; area?: string }) {
+function WorkTile({ entry, locale, area, note }: { entry: ArchiveEntry; locale: Locale; area?: string; note?: string }) {
   return <Link href={entryHref(locale, entry)} className={styles.workTile} prefetch={false} style={{ gridArea: area }}>
     {entry.images[0] && <div className={styles.workArt}><WorkImage image={entry.images[0]} /></div>}
-    <Caption entry={entry} />
+    <Caption entry={entry} note={note} />
   </Link>
 }
 
@@ -55,11 +60,14 @@ function ExhibitionTile({ entry, image, locale, area, wide, gray, repeat }: {
 export function HomeView({ archive, locale }: { archive: Archive; locale: Locale }) {
   const zh = locale === 'zh'
   const works = archive.entries.filter((entry) => entry.type === 'artwork')
-  const featured = works.find(({ slug }) => slug === archive.featured) ?? works[0]
+  const portrait = portraitWork(works)
+  // The portrait has its own place, so the page does not also pick it for another one by itself.
+  const others = works.filter((entry) => entry !== portrait)
+  const featured = works.find(({ slug }) => slug === archive.featured) ?? others[0]
   const intro = archive.homeIntro ?? archive.intro
   const groupWorks = (group: HomeWorkGroup) => archive.homeWorks
-    ? selection(works, archive.homeWorks[group])
-    : works.filter((entry) => belongsToGroup(entry.genre ?? [], group))
+    ? selection(others, archive.homeWorks[group])
+    : others.filter((entry) => belongsToGroup(entry.genre ?? [], group))
   const exhibitions = archive.entries.filter((entry) => entry.type === 'exhibition')
   const shownExhibitions = archive.featuredExhibitions ? selection(exhibitions, archive.featuredExhibitions) : exhibitions
   const quotes = archive.featuredQuotes ?? []
@@ -95,10 +103,11 @@ export function HomeView({ archive, locale }: { archive: Archive; locale: Locale
             {term.name}<span>{zh ? '绘画' : 'painting'}</span>
           </Link>
           {group.map((entry, index) => <WorkTile key={entry.slug} entry={entry} locale={locale} area={slots[index]} />)}
-          {genre === 'figure' && archive.featuredPortrait && <Link className={styles.workTile} href={`/${locale}/about`} style={{ gridArea: 'portrait' }}>
-            <div className={styles.workArt}><WorkImage image={archive.featuredPortrait} /></div>
-            <span className={styles.caption}>{archive.featuredPortrait.alt}</span>
-          </Link>}
+          {genre === 'figure' && (portrait
+            ? <WorkTile entry={portrait} locale={locale} area="portrait" note={portrait.images[0]?.caption} />
+            : <div className={styles.workTile} style={{ gridArea: 'portrait' }} aria-hidden="true" data-portrait-empty>
+              <div className={`${styles.workArt} ${styles.workArtEmpty}`} />
+            </div>)}
         </div>
       })}
       {groupWorks('other').slice(0, homeLimits.otherWorks).map((entry) => <WorkTile key={entry.slug} entry={entry} locale={locale} />)}

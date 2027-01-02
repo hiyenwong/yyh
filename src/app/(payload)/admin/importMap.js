@@ -54,6 +54,7 @@ import { AssignedContent as AssignedContent_25de6e92c5466bf8fe033dc2091fae40 } f
 import { UserMfaPanel as UserMfaPanel_c46078965260c9e5c534bf65b0dd71b9 } from '../../../components/admin/mfa/UserMfaPanel'
 import { UserPasswordField as UserPasswordField_6bc806168c421c787924cbd936120a6c } from '../../../components/admin/mfa/UserPasswordField'
 import { RetrySaveButton as RetrySaveButton_16adeabe8a30adc77db02bedfdcdedfe } from '../../../components/admin/RetrySaveButton'
+import { PortraitNotice as PortraitNotice_e2ac9f03fcd13c22bafa3715fd70265e } from '../../../components/admin/PortraitNotice'
 import { HomeSection as HomeSection_5c066b59bcbcb7b4b53837c8a3842195 } from '../../../components/admin/HomeSection'
 import { HomeSelection as HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2 } from '../../../components/admin/HomeSelection'
 import { NarrowPreview as NarrowPreview_47bbcefae4dd71ff8a44104c091c4286 } from '../../../components/admin/NarrowPreview'
@@ -129,6 +130,7 @@ export const importMap = {
   "/components/admin/mfa/UserMfaPanel#UserMfaPanel": UserMfaPanel_c46078965260c9e5c534bf65b0dd71b9,
   "/components/admin/mfa/UserPasswordField#UserPasswordField": UserPasswordField_6bc806168c421c787924cbd936120a6c,
   "/components/admin/RetrySaveButton#RetrySaveButton": RetrySaveButton_16adeabe8a30adc77db02bedfdcdedfe,
+  "/components/admin/PortraitNotice#PortraitNotice": PortraitNotice_e2ac9f03fcd13c22bafa3715fd70265e,
   "/components/admin/HomeSection#HomeSection": HomeSection_5c066b59bcbcb7b4b53837c8a3842195,
   "/components/admin/HomeSelection#HomeSelection": HomeSelection_cf831bff8f5571af4a9b17237b9d3ad2,
   "/components/admin/NarrowPreview#NarrowPreview": NarrowPreview_47bbcefae4dd71ff8a44104c091c4286,

@@ -1,3 +1,18 @@
+import type { ArchiveEntry } from './types'
+
+// The portrait beside the figure works is not chosen by hand: it is this one of them, counted by display order.
+export const portraitPlace = 5
+
+// Works without a display order (all that are added now) come after the ordered ones, the earliest added first,
+// so adding another work does not move the portrait.
+export function portraitWork(entries: ArchiveEntry[]): ArchiveEntry | undefined {
+  const order = (entry: ArchiveEntry) => entry.displayOrder ?? Number.MAX_SAFE_INTEGER
+  return entries
+    .filter((entry) => entry.type === 'artwork' && belongsToGroup(entry.genre ?? [], 'figure'))
+    .sort((left, right) => order(left) - order(right)
+      || (left.addedAt ?? '').localeCompare(right.addedAt ?? '') || left.slug.localeCompare(right.slug, 'en'))[portraitPlace - 1]
+}
+
 // The home page has a fixed number of places in each area. The page draws from these
 // lists and the admin takes its limits from them, so the two cannot drift apart.
 export const workSlots = {
