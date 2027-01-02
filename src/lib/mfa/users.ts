@@ -46,6 +46,11 @@ export async function findUserById(payload: Payload, id: number | string): Promi
   }
 }
 
+// Same lookup for callers that must tell "no such account" (null) from a failed read (throws).
+export async function readUserById(payload: Payload, id: number | string): Promise<MfaUser | null> {
+  return (await payload.findByID({ collection: 'users', id, depth: 0, overrideAccess: true, showHiddenFields: true, disableErrors: true })) as MfaUser | null
+}
+
 // Passwords are hashed by us (not by the disabled local strategy) in Payload's storage format.
 export async function createUserWithPassword(
   payload: Payload,
@@ -113,14 +118,20 @@ export async function beginTotpEnrollment(payload: Payload, userId: number | str
   return { secret, otpauthUri: buildOtpauthUri({ accountName: user.email, issuer: otpIssuer(), secret }) }
 }
 
+export type TotpEnrollmentResult =
+  | { status: 'activated'; codes: string[]; step: number }
+  | { status: 'no-pending' }
+  | { status: 'invalid-code' }
+
 // Confirms a pending enrollment with a valid code. On success TOTP is activated, the matched
 // time step becomes the monotonic replay floor, and fresh recovery codes are returned once.
-export async function verifyTotpEnrollment(payload: Payload, userId: number | string, code: string): Promise<{ codes: string[]; step: number }> {
-  const user = await findUserById(payload, userId)
-  if (!user?.totpPendingSecret) throw new Error('No pending TOTP enrollment')
+// Only the two caller mistakes are results; storage and decryption faults throw.
+export async function verifyTotpEnrollment(payload: Payload, userId: number | string, code: string): Promise<TotpEnrollmentResult> {
+  const user = await readUserById(payload, userId)
+  if (!user?.totpPendingSecret) return { status: 'no-pending' }
   const secret = decryptSecret(user.totpPendingSecret)
   const result = verifyTotpWindow(secret, code)
-  if (!result.ok || result.step == null) throw new Error('Invalid code')
+  if (!result.ok || result.step == null) return { status: 'invalid-code' }
   const codes = generateRecoveryCodes()
   const enrolledAt = new Date().toISOString()
   await payload.db.updateOne({
@@ -135,7 +146,7 @@ export async function verifyTotpEnrollment(payload: Payload, userId: number | st
       recoveryCodes: JSON.stringify(codes.map(hashRecoveryCode)),
     },
   })
-  return { codes, step: result.step }
+  return { status: 'activated', codes, step: result.step }
 }
 
 export function totpSecretForVerification(user: MfaUser): string | null {

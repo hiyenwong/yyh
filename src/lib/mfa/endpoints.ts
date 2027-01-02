@@ -1,7 +1,7 @@
-import { parseCookies, type PayloadHandler, type PayloadRequest } from 'payload'
+import type { PayloadHandler, PayloadRequest } from 'payload'
 import { toDataURL } from 'qrcode'
 import { readJsonBody } from '../http/read-json-body'
-import { beginTotpEnrollment, findUserByEmail, findUserById, issueSessionToken, resetUserMfa, setUserPassword, verifyTotpEnrollment, verifyUserRecoveryCode, verifyUserTotp, type MfaUser } from './users'
+import { beginTotpEnrollment, findUserByEmail, findUserById, issueSessionToken, readUserById, resetUserMfa, setUserPassword, verifyTotpEnrollment, verifyUserRecoveryCode, verifyUserTotp, type MfaUser } from './users'
 import { verifyPassword } from './password'
 import { isMfaTokenConsumed, markMfaTokenConsumed, signMfaToken, verifyMfaToken } from './token'
 import { checkRateLimits, clientIp, codeLimiter, limiterKeys, loginLimiter, recordFailures, resetFailureKeys, resetPasswordLimiter } from './rate-limit'
@@ -30,6 +30,12 @@ function sessionCookie(req: PayloadRequest, token: string, clear = false): strin
   const secure = auth?.cookies?.secure || sameSite === 'None'
   const base = `${name}=${clear ? '' : token}; Path=/; HttpOnly; SameSite=${sameSite}`
   return clear ? `${base}; Expires=${new Date(0).toUTCString()}` : `${base}; Max-Age=${req.payload.collections.users.config.auth.tokenExpiration}${secure ? '; Secure' : ''}`
+}
+
+// A failed query's own error lists its parameters (here the encrypted TOTP secret and the
+// recovery code hashes), so only the underlying cause is safe to log.
+function rootCause(error: unknown): unknown {
+  return error instanceof Error && error.cause ? rootCause(error.cause) : error
 }
 
 const stringField = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
@@ -85,70 +91,66 @@ export const verifyEndpoint: PayloadHandler = async (req) => {
   return json({ ok: true }, { headers: { 'Set-Cookie': sessionCookie(req, token) } })
 }
 
-// Enrollment tokens arrive via the Authorization: MFA <token> header; the session cookie
-// is also accepted so an already-enrolled user can rotate credentials from a full session.
-type EnrollmentAuth = {
-  userId: number | string
-  enrollJti: string | null
-  viaEnrollToken: boolean
+// Enrollment is reachable only with the short-lived token from the password step, sent as
+// Authorization: MFA <token>. A session cookie is never accepted: replacing an enrolled
+// authenticator takes a reset by an admin or the ops CLI (HIY-137).
+function enrollmentClaims(req: PayloadRequest) {
+  const headerToken = mfaHeader(req)
+  const claims = headerToken ? verifyMfaToken(headerToken, 'mfa-enroll') : null
+  return claims && !isMfaTokenConsumed(claims.jti) ? claims : null
 }
 
-function enrollmentClaims(req: PayloadRequest): EnrollmentAuth | null {
-  const headerToken = mfaHeader(req)
-  if (headerToken) {
-    const claims = verifyMfaToken(headerToken, 'mfa-enroll')
-    if (!claims || isMfaTokenConsumed(claims.jti)) return null
-    return { userId: claims.u, enrollJti: claims.jti, viaEnrollToken: true }
-  }
-  const cookieToken = parseCookies(req.headers).get(`${req.payload.config.cookiePrefix}-token`)
-  if (cookieToken && verifyMfaToken(cookieToken, 'session') && req.user) {
-    return { userId: req.user.id, enrollJti: null, viaEnrollToken: false }
-  }
-  return null
+// The account an enrollment token may still act on: it must exist and not be enrolled yet.
+async function enrollingAccount(req: PayloadRequest): Promise<{ user: MfaUser; jti: string } | null> {
+  const claims = enrollmentClaims(req)
+  if (!claims) return null
+  const user = await readUserById(req.payload, claims.u)
+  return user && !user.totpEnabled ? { user, jti: claims.jti } : null
 }
 
 export const enrollBeginEndpoint: PayloadHandler = async (req) => {
-  const auth = enrollmentClaims(req)
-  if (!auth) return fail(401, 'UNAUTHENTICATED')
-  if (auth.viaEnrollToken) {
-    const existing = await findUserById(req.payload, auth.userId)
-    if (!existing || existing.totpEnabled) return fail(401, 'UNAUTHENTICATED')
-  }
-  const keys = limiterKeys('enroll-begin', String(auth.userId), requestIp(req))
+  const account = await enrollingAccount(req)
+  if (!account) return fail(401, 'UNAUTHENTICATED')
+  const keys = limiterKeys('enroll-begin', String(account.user.id), requestIp(req))
   const limited = checkRateLimits(keys, codeLimiter)
   if (!limited.allowed) return fail(429, 'RATE_LIMITED', { retryAfterSeconds: limited.retryAfterSeconds })
 
-  const enrollment = await beginTotpEnrollment(req.payload, auth.userId)
+  const enrollment = await beginTotpEnrollment(req.payload, account.user.id)
   const qrDataUrl = await toDataURL(enrollment.otpauthUri, { margin: 1, width: 220 })
   return json({ secret: enrollment.secret, otpauthUri: enrollment.otpauthUri, qrDataUrl })
 }
 
-export const enrollVerifyEndpoint: PayloadHandler = async (req) => {
-  const body = await readJsonBody(req)
-  const auth = enrollmentClaims(req)
-  if (!auth) return fail(401, 'UNAUTHENTICATED')
-  if (auth.viaEnrollToken) {
-    const existing = await findUserById(req.payload, auth.userId)
-    if (!existing || existing.totpEnabled) return fail(401, 'UNAUTHENTICATED')
-  }
-  const keys = limiterKeys('enroll-verify', String(auth.userId), requestIp(req))
+async function confirmEnrollment(req: PayloadRequest, code: string, account: { user: MfaUser; jti: string }): Promise<Response> {
+  const keys = limiterKeys('enroll-verify', String(account.user.id), requestIp(req))
   const limited = checkRateLimits(keys, codeLimiter)
   if (!limited.allowed) return fail(429, 'RATE_LIMITED', { retryAfterSeconds: limited.retryAfterSeconds })
 
-  try {
-    const { codes } = await verifyTotpEnrollment(req.payload, auth.userId, stringField(body.code))
-    if (auth.enrollJti) markMfaTokenConsumed(auth.enrollJti)
-    resetFailureKeys(keys)
-    const user = await findUserById(req.payload, auth.userId)
-    const token = user ? issueSessionToken(req.payload, user) : null
-    return json(
-      { ok: true, recoveryCodes: codes },
-      token ? { headers: { 'Set-Cookie': sessionCookie(req, token) } } : undefined,
-    )
-  } catch {
+  const result = await verifyTotpEnrollment(req.payload, account.user.id, code)
+  // Only a wrong code is a guess; nothing else may use up the account's attempts.
+  if (result.status === 'no-pending') return fail(409, 'NO_PENDING_ENROLLMENT')
+  if (result.status === 'invalid-code') {
     const decision = recordFailures(keys, codeLimiter)
     if (!decision.allowed) return fail(429, 'RATE_LIMITED', { retryAfterSeconds: decision.retryAfterSeconds })
     return fail(400, 'INVALID_CODE')
+  }
+
+  // TOTP is now active and the codes exist only here, so nothing below may read the
+  // database again. Enrollment leaves the session epoch as it was read above.
+  markMfaTokenConsumed(account.jti)
+  resetFailureKeys(keys)
+  const token = issueSessionToken(req.payload, account.user)
+  return json({ ok: true, recoveryCodes: result.codes }, { headers: { 'Set-Cookie': sessionCookie(req, token) } })
+}
+
+export const enrollVerifyEndpoint: PayloadHandler = async (req) => {
+  const body = await readJsonBody(req)
+  try {
+    const account = await enrollingAccount(req)
+    if (!account) return fail(401, 'UNAUTHENTICATED')
+    return await confirmEnrollment(req, stringField(body.code), account)
+  } catch (error) {
+    req.payload.logger.error({ err: rootCause(error), userId: enrollmentClaims(req)?.u }, 'MFA enrollment could not be completed')
+    return fail(500, 'ENROLL_FAILED')
   }
 }
 

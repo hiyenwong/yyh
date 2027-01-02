@@ -184,8 +184,8 @@ flowchart TD
 | --- | --- | --- | --- | --- | --- |
 | `/api/users/mfa/login` | `POST` | 匿名 | `{ email, password }` | 已绑定：`{ mfaRequired: true, challenge }`；未绑定：`{ mfaRequired: false, enrollmentToken }`（**无 Set-Cookie**） | `401 INVALID_CREDENTIALS`、`429 RATE_LIMITED` (`retryAfterSeconds`) |
 | `/api/users/mfa/verify` | `POST` | 匿名（携带一次性 `challenge`） | `{ challenge, code }`（6 位 TOTP 或恢复码） | `{ ok: true }` + `Set-Cookie: payload-token=<session>` | `401 INVALID_CHALLENGE`、`401 INVALID_CODE`、`429 RATE_LIMITED` |
-| `/api/users/mfa/enroll-begin` | `GET` | `Authorization: MFA <enrollmentToken>` 或有效完整会话 Cookie | 无 | `{ secret, otpauthUri, qrDataUrl }`（`qrDataUrl` 为服务端本地生成 220px PNG Data URL） | `401 UNAUTHENTICATED`、`429 RATE_LIMITED` |
-| `/api/users/mfa/enroll-verify` | `POST` | `Authorization: MFA <enrollmentToken>` 或有效完整会话 Cookie | `{ code }`（6 位 TOTP） | `{ ok: true, recoveryCodes: string[10] }` + `Set-Cookie: payload-token=<session>` | `401 UNAUTHENTICATED`、`400 INVALID_CODE`、`429 RATE_LIMITED` |
+| `/api/users/mfa/enroll-begin` | `GET` | 仅 `Authorization: MFA <enrollmentToken>`（不接受会话 Cookie，HIY-137） | 无 | `{ secret, otpauthUri, qrDataUrl }`（`qrDataUrl` 为服务端本地生成 220px PNG Data URL） | `401 UNAUTHENTICATED`、`429 RATE_LIMITED` |
+| `/api/users/mfa/enroll-verify` | `POST` | 仅 `Authorization: MFA <enrollmentToken>`（不接受会话 Cookie，HIY-137） | `{ code }`（6 位 TOTP） | `{ ok: true, recoveryCodes: string[10] }` + `Set-Cookie: payload-token=<session>` | `401 UNAUTHENTICATED`、`400 INVALID_CODE`（仅验证码错，计入锁定）、`409 NO_PENDING_ENROLLMENT`、`429 RATE_LIMITED`、`500 ENROLL_FAILED`（其他故障，记服务端日志；后两类不计入锁定） |
 | `/api/users/mfa/status` | `GET` | 完整会话 Cookie / JWT | 无 | `{ totpEnabled: boolean, recoveryCodesRemaining: number \| null }` | `401 UNAUTHENTICATED` |
 | `/api/users/mfa/logout` | `POST` | 任意 | 无 | `{ ok: true }` + 清除 `payload-token` Cookie | — |
 | `/api/users/mfa/reset` | `POST` | 完整会话且 `role === 'admin'` | `{ email }` | `{ ok: true }`（清空目标用户 MFA 凭据 + `sessionEpoch + 1`） | `403 FORBIDDEN`、`404 USER_NOT_FOUND` |
@@ -209,7 +209,8 @@ flowchart TD
    - 重置成功后调用 `setUserPassword()`，写新 `hash`/`salt` 同时将 `sessionEpoch` 加 1，并清除当前 Cookie；所有设备上的历史会话在下次 API/SSR 访问时立即被 `mfaSessionStrategy` 拒绝。
 4. **管理员重置与运维应急 CLI**：
    - 在线重置：仅 `admin` 可调用 `POST /api/users/mfa/reset` 重置指定邮箱的 MFA（清空密文、恢复码、步数并递增 `sessionEpoch`），目标账号下次登录自动触发强制重新绑定。
-   - 运维应急 CLI（全部管理员丢失验证器时使用）：`pnpm payload run scripts/reset-mfa.ts <email>`，须带外身份核验（语音/第二管理员确认）后在生产维护 Shell 中执行，立即失效该账号会话并要求重新绑定。
+   - 运维应急 CLI（唯一管理员更换手机、或全部管理员丢失验证器时使用，步骤见 README「Replacing an authenticator」）：`pnpm payload run scripts/reset-mfa.ts <email>`，须带外身份核验（语音/第二管理员确认）后在生产维护 Shell 中执行，立即失效该账号会话并要求重新绑定。
+   - 更换手机没有自助换绑接口：已绑定账号一律由管理员重置后重新绑定（HIY-137）。
 
 ### 3.4 后端既有实现审校清单（编码复工须优先修补的 6 项技术细节）
 
@@ -324,6 +325,8 @@ flowchart TD
 | --- | --- | --- |
 | `INVALID_CREDENTIALS` | Invalid email or password. | 邮箱或密码错误。 |
 | `INVALID_CODE` | Invalid verification code. Check your authenticator clock or recovery code and try again. | 验证码无效，请核对验证器时间或恢复码后重试。 |
+| `NO_PENDING_ENROLLMENT` | Setup key no longer valid. Generate a new QR code and replace the entry in your authenticator app. | 绑定密钥已失效，请重新生成二维码并替换验证器中的旧条目。 |
+| `ENROLL_FAILED` | Setup could not be completed. This attempt was not counted. | 暂时无法完成绑定，本次不计入尝试次数。 |
 | `INVALID_CHALLENGE` | Your sign-in challenge expired. Please sign in again. | 登录验证已过期，请重新输入邮箱和密码。 |
 | `RATE_LIMITED` | Too many attempts. Please try again in {N} seconds. | 尝试次数过多，请在 {N} 秒后重试。 |
 | `RESET_FAILED` | Password reset could not be completed. Check your details and try again, or contact an administrator. | 无法完成密码重置，请检查信息后重试，或联系管理员。 |

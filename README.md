@@ -78,6 +78,40 @@ them (the deploy script does this for you). The deploy script runs prune
 automatically after a healthy release (override the retention with
 `BACKUP_KEEP`, skip with `--skip-prune`).
 
+## Replacing an authenticator (MFA reset)
+
+An enrolled account cannot swap its own authenticator from a signed-in session.
+The account is reset and enrolls again at its next sign-in. A reset clears the
+secret and the remaining recovery codes and ends every session of that account.
+
+**Another admin exists:** that admin opens the account under **Users** and chooses
+**Reset MFA**, after confirming the request with its owner by another channel.
+
+**The only admin changes phone or loses it:**
+
+1. Sign in at `/admin` with the password and one unused recovery code. This shows
+   the account and its recovery codes are still in the right hands. Each code
+   works once.
+2. On the server, as the service account, run the ops CLI from the checkout
+   (`/srv/yyh`, or `/srv/yyh/repo` in the release-directory layout). Name the
+   service's environment files, which the release layout keeps outside the
+   checkout:
+
+   ```sh
+   cd /srv/yyh
+   node --env-file-if-exists=/srv/yyh/.env \
+        --env-file-if-exists=/srv/yyh/.env.production \
+        node_modules/payload/bin.js run scripts/reset-mfa.ts admin@example.com
+   ```
+
+   It prints `MFA reset for ...` when it has worked.
+
+3. Sign in again with the password. Scan the new QR code with the new phone and
+   store the ten new recovery codes. The old ones no longer work.
+
+Without a usable recovery code, confirm the owner's identity out of band before
+running step 2.
+
 ## Production traffic
 
 Set `APP_ENV=production`, `CONTENT_SOURCE=payload` and an HTTPS `SITE_URL`
