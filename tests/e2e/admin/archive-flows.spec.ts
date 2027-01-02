@@ -45,8 +45,9 @@ test('publishes exhibition, article, publication and biography records from the 
   await expect(page).toHaveURL(/\/en\/timeline\?types=publication$/)
 
   await page.goto('/en/timeline?from=2072&to=2072&types=biography,artwork,exhibition,article,publication')
-  await expect(page.getByRole('heading', { name: 'Editorial chronology' })).toBeVisible()
-  await expect(page.getByText('A dated chronology record.')).toBeVisible()
+  // 总监定案（HIY-65）：年表生平条目只显示年份和正文，标题不再出现。
+  await expect(page.getByRole('heading', { name: 'Editorial chronology' })).toHaveCount(0)
+  await expect(page.locator('[data-timeline-entry=biography]')).toContainText('A dated chronology record.')
   await expect(page.getByRole('link', { name: /Editorial Survey/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Editorial Catalogue/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Editorial Essay/ })).toBeVisible()

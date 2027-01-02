@@ -52,9 +52,13 @@ test('lists show the columns the editors asked for', async ({ cms, page }) => {
   await expect(row(page, 'B1 Essay')).toContainText('B1 期刊')
   await expectColumns('publications', ['Cover', 'Title', 'Publisher', 'Authors', 'Published At', 'ISBN', 'Status'])
   await expect(row(page, 'B1 Book')).toContainText('9781234567897')
-  await expectColumns('biographyEvents', ['Title', 'Year', 'Status'])
-  await expect(row(page, 'B1 Event')).toContainText('1989')
-  await expect(headers(page).filter({ hasText: /Image|Sort Order/ })).toHaveCount(0)
+  // A20 (HIY-65)：年份、类型、正文（中英两列，上面的比较只看中文列）、状态；没有标题、图片、排序列。
+  await expectColumns('biographyEvents', ['Year', 'Type', 'Body', 'Status'])
+  const eventRow = page.locator('table tbody tr', { hasText: '1989' })
+  await expect(eventRow).toContainText('1989')
+  await expect(eventRow).toContainText('Biography')
+  const biographyHeaders = (await headers(page).allInnerTexts()).map((text) => text.trim()).filter(Boolean)
+  for (const gone of ['Title', 'Image', 'Sort Order']) expect(biographyHeaders).not.toContain(gone)
 
   await expectColumns('media', ['Thumbnail', 'Caption', 'Used in'])
   await expect(row(page, 'batch1-lists').locator('img').first()).toBeVisible()
@@ -83,7 +87,7 @@ test('forms no longer ask for what was hidden, and keep what is stored', async (
   test.setTimeout(90_000)
   const image = await cms.upload('batch1-forms.webp', 'Batch one forms')
   const work = await cms.create('artworks', { title: 'B1 Hidden Order', displayOrder: 7, images: [image] }, '?draft=true&locale=en')
-  const event = await cms.create('biographyEvents', { title: 'B1 Hidden Image', dateValue: '1990', datePrecision: 'year', image, sortOrder: 3 }, '?draft=true&locale=en')
+  const event = await cms.create('biographyEvents', { title: 'B1 Hidden Fields', summary: 'B1 stored summary', dateValue: '1990', datePrecision: 'year', image, sortOrder: 3 }, '?draft=true&locale=en')
   await signIn(page)
 
   await page.goto(`/admin/collections/artworks/${work}`)
@@ -95,14 +99,22 @@ test('forms no longer ask for what was hidden, and keep what is stored', async (
   await expect.poll(async () => (await cms.request.get(`/api/artworks/${work}?draft=true&locale=en`)).json())
     .toMatchObject({ title: 'B1 Hidden Order edited', displayOrder: 7 })
 
+  // HIY-65：生平表单只有日期、类型、正文（A21–A24）；标题、摘要、图片与排序退役，数据保留在库里。
   await page.goto(`/admin/collections/biographyEvents/${event}`)
-  await expect(page.getByRole('textbox', { name: /^Title/ }).first()).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /^Title/ })).toHaveCount(0)
   await expect(page.getByText('Sort Order')).toHaveCount(0)
+  await expect(page.getByText('Summary', { exact: true })).toHaveCount(0)
   await expect(page.locator('#field-image, .field-type.upload')).toHaveCount(0)
-  await page.getByRole('textbox', { name: /^Title — English/ }).fill('B1 Hidden Image edited')
-  await page.getByRole('button', { name: 'Save Draft', exact: true }).click()
+  await expect(page.locator('#field-type')).toContainText('Biography')
+  await expect(page.locator('#field-dateValue')).toBeVisible()
+  await expect(page.locator('.language-pair--of-body')).toBeVisible()
+  // 先改动一个字段，Save Draft 在未修改的表单上是禁用的（HIY-81 组件口径）。
+  await page.locator('#field-dateValue').fill('1991')
+  const saveButton = page.getByRole('button', { name: 'Save Draft', exact: true })
+  await expect(saveButton).toBeEnabled()
+  await saveButton.click()
   await expect.poll(async () => (await cms.request.get(`/api/biographyEvents/${event}?draft=true&locale=en`)).json())
-    .toMatchObject({ title: 'B1 Hidden Image edited', sortOrder: 3, image: { id: image } })
+    .toMatchObject({ title: 'B1 Hidden Fields', summary: 'B1 stored summary', year: 1991, sortOrder: 3, image: { id: image } })
 
   await page.goto('/admin/collections/exhibitions/create')
   await expect(page.getByText('Exhibition View')).toBeVisible()

@@ -134,7 +134,7 @@ test('publishes the other types of content one language at a time', async ({ cms
     { collection: 'exhibitions', missing: '海报', data: { poster, startDate: '2081-01-01', body: plainTextBody(['展览前言。']) } },
     { collection: 'articles', missing: '正文', data: { body: textBody('只有正文。'), publishedAt: '2081-01-01' } },
     { collection: 'publications', missing: '', data: { publishedAt: '2081-01-01' } },
-    { collection: 'biographyEvents', missing: '日期', data: { dateValue: '2081', datePrecision: 'year' } },
+    { collection: 'biographyEvents', missing: '日期', data: { dateValue: '2081', datePrecision: 'year', body: plainTextBody(['逐语言生平正文。']) } },
   ]
   await signIn(page)
   await page.setViewportSize({ width: 1440, height: 1000 })

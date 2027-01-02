@@ -6,5 +6,6 @@ export const retiredAdmin = {
   disableListColumn: true, disableBulkEdit: true, disableListFilter: true,
 } as const
 
+
 // For a retired field that links an image: the form still offers to remove the link, and only that.
 export const retiredImageAdmin = { ...retiredAdmin, components: { Field: '/components/admin/RetiredImage#RetiredImage' } } as const

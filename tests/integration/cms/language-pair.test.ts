@@ -167,18 +167,21 @@ async function anyUser() {
 
 describe('the other collections and groups', () => {
   const cases = [
-    { collection: 'exhibitions', zh: { title: '展览', venue: '场馆' }, en: { title: 'Pair Exhibition', venue: 'Venue', curators: 'Curator' } },
-    { collection: 'publications', zh: { title: '出版物', authors: '作者' }, en: { title: 'Pair Publication', authors: 'Authors', publisher: 'Press', bibliography: 'Bibliography' } },
-    { collection: 'biographyEvents', zh: { title: '生平' }, en: { title: 'Pair Event', summary: 'Summary' } },
-    { collection: 'artworks', zh: { title: '作品' }, en: { title: 'Pair Artwork', summary: 'Summary' } },
+    { collection: 'exhibitions', pair: 'title' as const, zh: { title: '展览', venue: '场馆' }, en: { title: 'Pair Exhibition', venue: 'Venue', curators: 'Curator' } },
+    { collection: 'publications', pair: 'title' as const, zh: { title: '出版物', authors: '作者' }, en: { title: 'Pair Publication', authors: 'Authors', publisher: 'Press', bibliography: 'Bibliography' } },
+    // HIY-65：生平事件的标题与摘要已退役（不生成并排副本）；并排的正文照旧。
+    { collection: 'biographyEvents', pair: 'body' as const, zh: { title: '生平', body: richText('中文正文') }, en: { title: 'Pair Event', summary: 'Summary', body: richText('English body') } },
+    { collection: 'artworks', pair: 'title' as const, zh: { title: '作品' }, en: { title: 'Pair Artwork', summary: 'Summary' } },
   ] as const
-  it.each(cases)('saves both languages of $collection in one save and shows them again', async ({ collection, zh, en }) => {
+  it.each(cases)('saves both languages of $collection in one save and shows them again', async ({ collection, pair, zh, en }) => {
     const created = await cms.create({ collection, locale: 'zh', draft: true, data: { ...zh, ...other(en) } as never })
     expect(await cms.findByID({ collection, id: created.id, locale: 'all', fallbackLocale: false, draft: true, depth: 0 })).toMatchObject(
       Object.fromEntries(Object.entries({ ...zh, ...en }).map(([name]) => [name, expect.objectContaining({ ...(name in zh && { zh: zh[name as keyof typeof zh] }), ...(name in en && { en: en[name as keyof typeof en] }) })])),
     )
     const read = await cms.findByID({ collection, id: created.id, locale: 'zh', draft: true, depth: 0, overrideAccess: false, user: await anyUser() })
-    expect(read).toMatchObject({ _other_title: en.title })
+    expect(read).toMatchObject(pair === 'body'
+      ? { _other_body: richText('English body') }
+      : { _other_title: en.title })
   })
 
   it('pairs the search engine text inside its group', async () => {

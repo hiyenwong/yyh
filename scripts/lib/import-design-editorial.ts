@@ -36,11 +36,19 @@ async function writeEditorial(cms: Payload, req: PayloadRequest) {
       req, collection: 'biographyEvents', where: { slug: { equals: event.slug } },
     })
     if (totalDocs > 0) continue
+    // A22（HIY-65）后以正文成文：示例事件只有摘要时按迁移同规则以摘要成段。
+    const en = event.en as { title?: string; summary?: string }
+    const zh = event.zh as { title?: string; summary?: string }
     const { id } = await cms.create({
       req, collection: 'biographyEvents', locale: 'en', draft: true,
-      data: { ...event.en, slug: event.slug, baseLocale: 'zh', dateValue: event.year, datePrecision: 'year' },
+      data: {
+        title: en.title, summary: en.summary, slug: event.slug, baseLocale: 'zh', dateValue: event.year, datePrecision: 'year',
+        body: plainTextBody([en.summary ?? '']),
+      },
     })
-    await cms.update({ req, collection: 'biographyEvents', id, locale: 'zh', draft: true, data: event.zh })
+    await cms.update({ req, collection: 'biographyEvents', id, locale: 'zh', draft: true, data: {
+      title: zh.title, summary: zh.summary, body: plainTextBody([zh.summary ?? '']),
+    } })
     await cms.update({
       req, collection: 'biographyEvents', id, publishAllLocales: true, data: { _status: 'published' },
     })

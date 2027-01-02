@@ -45,23 +45,26 @@ type Language = 'en' | 'zh'
 type Data = Record<string, unknown>
 
 // "needed" is what a language needs besides its title, "shared" a field both languages show.
+// HIY-65：生平事件没有标题，发布条件就是日期与正文。
 const types = [
-  { collection: 'exhibitions', type: 'exhibition', route: 'exhibitions', needed: () => ({ poster: image, startDate: '2001-01-01', body: plainTextBody(['Preface']) }), missing: ['poster', 'startDate', 'body'],
+  { collection: 'exhibitions', type: 'exhibition', route: 'exhibitions', needsTitle: true, needed: () => ({ poster: image, startDate: '2001-01-01', body: plainTextBody(['Preface']) }), missing: ['poster', 'startDate', 'body'],
     shared: { startDate: '1999-01-01' }, sharedDate: ['2001-01-01', '1999-01-01'] },
-  { collection: 'articles', type: 'article', route: 'articles', needed: () => ({ body: plainTextBody(['中文正文']), publishedAt: '2001-01-01' }), missing: ['body'],
+  { collection: 'articles', type: 'article', route: 'articles', needsTitle: true, needed: () => ({ body: plainTextBody(['中文正文']), publishedAt: '2001-01-01' }), missing: ['body'],
     shared: { publishedAt: '1999-01-01' }, sharedDate: ['2001-01-01', '1999-01-01'] },
-  { collection: 'publications', type: 'publication', route: 'publications', needed: () => ({ publishedAt: '2001-01-01', isbn: '978-1-234-56789-7' }), missing: [],
+  { collection: 'publications', type: 'publication', route: 'publications', needsTitle: true, needed: () => ({ publishedAt: '2001-01-01', isbn: '978-1-234-56789-7' }), missing: [],
     shared: { publishedAt: '1999-01-01' }, sharedDate: ['2001-01-01', '1999-01-01'] },
-  { collection: 'biographyEvents', type: 'biography', route: 'timeline', needed: () => ({ dateValue: '2001', datePrecision: 'year' }), missing: ['dateValue'],
+  { collection: 'biographyEvents', type: 'biography', route: 'timeline', needsTitle: false, needed: () => ({ dateValue: '2001', datePrecision: 'year', body: plainTextBody(['中文正文']) }), missing: ['dateValue', 'body'],
     shared: { dateValue: '1999' }, sharedDate: ['2001', '1999'] },
 ] as const
 
-describe.each(types)('$collection', ({ collection, type, route, needed, missing, shared, sharedDate }) => {
+describe.each(types)('$collection', ({ collection, type, route, needsTitle, needed, missing, shared, sharedDate }) => {
   const own = (language: Language): Data => collection === 'articles'
     ? { body: plainTextBody([language === 'zh' ? '中文自己的正文' : 'Own English body']) }
     : collection === 'exhibitions'
       ? { body: plainTextBody([language === 'zh' ? '前言' : 'Preface']) }
-      : {}
+      : collection === 'biographyEvents'
+        ? { body: plainTextBody([language === 'zh' ? '自己的中文正文' : 'Own English body']) }
+        : {}
   const create = async (slug: string, data: Data = {}) =>
     (await api('POST', `/${collection}?draft=true&locale=zh`, { body: { title: `${slug}中文`, slug: `${type}-${slug}`, ...needed(), ...(slug !== 'solo' && { isbn: undefined }), ...data } })).json.doc.id as number
   const save = (id: number, locale: Language, body: Data, draft: boolean) =>
@@ -86,8 +89,8 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
     await publish(id, 'zh')
     const { en, zh } = await shown('solo')
     expect(en).toBeUndefined()
-    // A16 后文章摘要取自正文，HIY-62 后展览摘要取自前言。
-    expect(zh).toMatchObject(type === 'article'
+    // A16 后文章摘要取自正文，HIY-62 后展览摘要取自前言，HIY-65 后生平摘要取自正文。
+    expect(zh).toMatchObject(type === 'article' || type === 'biography'
       ? { title: 'solo中文', summary: '中文正文', body: plainTextBody(['中文正文']) }
       : type === 'exhibition'
         ? { title: 'solo中文', summary: 'Preface', body: plainTextBody(['Preface']) }
@@ -113,7 +116,8 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
   it('names what a language still needs and refuses to publish without it', async () => {
     const id = await create('gate', Object.fromEntries(Object.keys(needed()).map((path) => [path, null])))
     expect((await languageStatus(id)).languages).toMatchObject({
-      zh: { missing: missing.map((path) => ({ path })) }, en: { missing: ['title', ...missing].map((path) => ({ path })) },
+      zh: { missing: missing.map((path) => ({ path })) },
+      en: { missing: [...(needsTitle ? ['title' as const] : []), ...missing].map((path) => ({ path })) },
     })
     if (missing.length) {
       const refused = await save(id, 'zh', {}, false)
@@ -121,8 +125,11 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
       expect(refused.json.errors[0].data.errors).toMatchObject([{ path: missing[0] }])
     }
     await publish(id, 'zh', { ...needed(), isbn: undefined })
-    const refused = await save(id, 'en', own('en'), false)
-    expect(refused.json.errors[0].data.errors).toMatchObject([{ path: 'title', message: '发布前请填写英文标题。' }])
+    // 有标题的类型缺英文标题被拒；生平事件（HIY-65，无标题）缺英文正文被拒。
+    const enSave = await save(id, 'en', needsTitle ? own('en') : {}, false)
+    expect(enSave.json.errors[0].data.errors).toMatchObject([needsTitle
+      ? { path: 'title', message: '发布前请填写英文标题。' }
+      : { path: 'body', message: '发布前请填写英文正文。' }])
     expect(await shown('gate')).toMatchObject({ en: undefined, zh: { title: 'gate中文' } })
   })
 
@@ -156,7 +163,7 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
     expect((await shown('review')).zh?.body).toMatchObject({ root: {} })
     const restored = await cms.findByID({ collection, id, locale: 'zh', draft: true })
     if (collection === 'exhibitions') expect(restored.body).toEqual(plainTextBody(['Preface']))
-    else expect(restored.body).toEqual(type === 'article' ? plainTextBody(['中文正文']) : null)
+    else expect(restored.body).toEqual(type === 'article' || type === 'biography' ? plainTextBody(['中文正文']) : null)
   })
 
   it('locks the address once public and keeps a duplicate private', async () => {
@@ -177,7 +184,7 @@ describe.each(types)('$collection', ({ collection, type, route, needed, missing,
       // locale=all 的创建按语言分键；正文是 localized 字段，单语言写法在这里不算数。
       ...(collection === 'exhibitions'
         ? { body: { en: plainTextBody(['Preface']), zh: plainTextBody(['前言']) } }
-        : type === 'article'
+        : type === 'article' || type === 'biography'
           ? { body: { en: plainTextBody(['English body']), zh: plainTextBody(['中文正文']) } }
           : {}),
       title: { en: 'Both', zh: '双语' }, summary: { en: 'Text', zh: '文字' }, slug: `${type}-at-once`, _status: 'published',

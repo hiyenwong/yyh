@@ -38,18 +38,26 @@ export default async function DraftPreview({ params, searchParams }: { params: P
   const preview = await loadPreview((await params).locale, (await params).collection, (await params).id, (await searchParams).token)
   if (!preview) notFound()
   const { locale, collection, cms, doc } = preview
+  const byline = <p className={styles.byline}>{locale === 'zh' ? '草稿预览' : 'Draft preview'}</p>
+  // 生平事件在网站上只显示年份和正文（HIY-65）：预览只给正文，退役的标题、摘要与图片都不带出。
+  if (collection === 'biographyEvents') {
+    return <article className={`${styles.contentSection} ${styles.reading}`}>
+      {byline}
+      {'body' in doc && doc.body && <RichText data={doc.body} />}
+    </article>
+  }
   const media = 'images' in doc ? doc.images?.[0]
     : 'poster' in doc ? doc.poster : 'cover' in doc ? doc.cover : 'image' in doc ? doc.image : null
   return <article className={`${styles.contentSection} ${styles.reading}`}>
-    <p className={styles.byline}>{locale === 'zh' ? '草稿预览' : 'Draft preview'}</p>
+    {byline}
     <h1>{doc.title}</h1>
     {typeof media === 'object' && media?.url && media.width && media.height && <div className={styles.viewerImage}>
       <WorkImage image={{ url: new URL(media.url, cms.config.serverURL).pathname, alt: media.alt ?? '', width: media.width, height: media.height }} />
     </div>}
     {/* 文章、作品与出版物的摘要已并入正文（A16 / A08 / A18），有正文时再单独渲染摘要会重复；
         展览的摘要已并入展览前言并退役，与已发布页面一致不再渲染（HIY-129）；
-        出版物的摘要在无正文时仍作兜底导语，生平事件的摘要仍是独立导语。 */}
-    {doc.summary && (collection === 'biographyEvents' || (collection === 'publications' && !doc.body)) && <p>{doc.summary}</p>}
+        出版物的摘要在无正文时仍作兜底导语。 */}
+    {doc.summary && collection === 'publications' && !doc.body && <p>{doc.summary}</p>}
     {doc.body && <RichText data={doc.body} />}
   </article>
 }

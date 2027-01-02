@@ -3,8 +3,8 @@ import { canManage } from '../access/collections'
 import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { protectReferences } from '../lib/content/references'
 import type { CollectionBeforeChangeHook, Field } from 'payload'
-import { checkDate, dateFields } from '../fields/date'
 import { checkPublishedAt, publishedAtFields } from '../fields/published-at'
+import { maintainBodySearchText } from '../fields/body-search-text'
 import { exhibitionPeriodColumn, exhibitionPublicationColumn, exhibitionStatusColumn, exhibitionVenueColumn } from '../fields/list-columns'
 import { publishingLanguages } from '../fields/languages'
 import { editorialFields, failField, findSavedLocales, nestedRequest } from '../fields/publishing'
@@ -136,38 +136,6 @@ export const Articles = bilingualCollection({
   ],
 }, [{ path: 'body', label: adminLabel('body', '正文') }])
 
-// 搜索文字列（Stitch 正式稿口径 2，与作品一致）：系统从正文自动取纯文字写入，公开搜索只查 live 已发布行，
-// 草稿文字经版本表隔离，零草稿泄漏。正文改了它就跟着改。
-const maintainPublicationSearchText: CollectionBeforeChangeHook = ({ data, operation, req }) => {
-  if (!data) return data
-  if (req.locale === 'all') {
-    if (data.body !== undefined) {
-      if (data.body && typeof data.body === 'object') {
-        const bodyMap = data.body as Record<string, unknown>
-        const searchMap: Record<string, string> = {}
-        for (const locale of ['en', 'zh'] as const) {
-          if (locale in bodyMap) searchMap[locale] = plainTextOfRichText(bodyMap[locale]).trim()
-        }
-        return { ...data, searchText: searchMap }
-      }
-      return { ...data, searchText: { en: '', zh: '' } }
-    }
-    if (operation === 'create') return { ...data, searchText: { en: '', zh: '' } }
-    const next = { ...data }
-    delete next.searchText
-    return next
-  }
-  if (data.body !== undefined) {
-    return { ...data, searchText: plainTextOfRichText(data.body).trim() }
-  }
-  if (operation === 'create') {
-    return { ...data, searchText: '' }
-  }
-  const next = { ...data }
-  delete next.searchText
-  return next
-}
-
 export const Publications = bilingualCollection({
   slug: 'publications', isPaired: true,
   labels: { singular: adminLabel('Publication', '出版物'), plural: adminLabel('Publications', '出版物') },
@@ -177,7 +145,8 @@ export const Publications = bilingualCollection({
   hooks: {
     beforeValidate: [({ data }) => typeof data?.isbn === 'string'
       ? { ...data, isbn: data.isbn.replace(/[\s-]+/g, '').toUpperCase() || null } : data],
-    beforeChange: [checkPublishedAt, maintainPublicationSearchText],
+    // 公开搜索只查 live 已发布行，草稿文字经版本表隔离（Stitch 正式稿口径 2，与作品一致）。
+    beforeChange: [checkPublishedAt, maintainBodySearchText],
     beforeDelete: [protectReferences([
       { collection: 'artworks', fields: ['relatedPublications'] },
     ])],
@@ -232,16 +201,3 @@ export const Publications = bilingualCollection({
     relatedArtworks('relatedArtworks'), seoField,
   ],
 })
-
-export const BiographyEvents = bilingualCollection({
-  slug: 'biographyEvents', isPaired: true,
-  labels: { singular: adminLabel('Biography Event', '生平事件'), plural: adminLabel('Biography Events', '生平事件') },
-  defaultColumns: ['title', 'year', '_status'],
-  hooks: { beforeChange: [checkDate] },
-  // No longer edited: the timeline follows the years. Stored images and sort orders stay in the database.
-  fields: [
-    ...dateFields,
-    media('image', 'Image', '图片', false, true),
-    { name: 'sortOrder', label: adminLabel('Sort Order', '排序'), type: 'number', defaultValue: 0, admin: retiredAdmin },
-  ],
-}, [{ path: 'dateValue', label: adminLabel('date', '日期') }])

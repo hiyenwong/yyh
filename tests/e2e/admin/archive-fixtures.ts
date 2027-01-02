@@ -50,12 +50,13 @@ export const test = base.extend<{ cms: {
           }))
         },
         async publish(collection, data, titleZh, extraZh = {}) {
-          // An article needs a body in each language before it can be published (A16).
+          // An article needs a body in each language before it can be published (A16); a biography event too (HIY-65).
           const isArticle = collection === 'articles'
           const isExhibition = collection === 'exhibitions'
-          const id = await create(collection, { ...(isArticle && { body: textBody('Body.') }), ...(isExhibition && { body: plainTextBody(['Preface.']) }), ...data }, '?draft=true&locale=en')
+          const isBiography = collection === 'biographyEvents'
+          const id = await create(collection, { ...(isArticle && { body: textBody('Body.') }), ...(isExhibition && { body: plainTextBody(['Preface.']) }), ...(isBiography && { body: textBody('Body.') }), ...data }, '?draft=true&locale=en')
           const path = `/api/${collection}/${id}`
-          await update(`${path}?draft=true&locale=zh`, { title: titleZh, ...(isArticle && { body: textBody('正文。') }), ...(isExhibition && { body: plainTextBody(['展览前言。']) }), ...extraZh })
+          await update(`${path}?draft=true&locale=zh`, { title: titleZh, ...(isArticle && { body: textBody('正文。') }), ...(isExhibition && { body: plainTextBody(['展览前言。']) }), ...(isBiography && { body: textBody('正文。') }), ...extraZh })
           await update(`${path}?locale=en&publishAllLocales=true`, { _status: 'published' })
           return id
         },

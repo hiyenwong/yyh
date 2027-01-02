@@ -47,9 +47,10 @@ it('maps the published catalogue, bibliography, home, and timeline for bilingual
   await cms.update({ collection: 'publications', id: publication.id, publishAllLocales: true, data: { _status: 'published' } })
   const biography = await cms.create({
     collection: 'biographyEvents', draft: true, locale: 'en',
-    data: { title: 'Studio opens', dateValue: '1989-01', datePrecision: 'month', image: media.id },
+    // HIY-65：正文必填（摘要并入正文），图片字段已退役。
+    data: { title: 'Studio opens', dateValue: '1989-01', datePrecision: 'month', body: plainTextBody(['Opened the studio.']) },
   })
-  await cms.update({ collection: 'biographyEvents', id: biography.id, draft: true, locale: 'zh', data: { title: '工作室开设' } })
+  await cms.update({ collection: 'biographyEvents', id: biography.id, draft: true, locale: 'zh', data: { title: '工作室开设', body: plainTextBody(['开设工作室。']) } })
   await cms.update({ collection: 'biographyEvents', id: biography.id, publishAllLocales: true, data: { _status: 'published' } })
   const body = { root: { type: 'root', version: 1, direction: 'ltr' as const, format: '' as const, indent: 0, children: [
     { type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text: 'Illustrated article', format: 0, detail: 0, mode: 'normal', style: '' }] },
