@@ -4,6 +4,7 @@ import { guardManagedOperations, manageAccess } from '../access/collections'
 import { protectLockedHomeItems } from './home-locks'
 import { homeWorkLabels, publishedEntries, publishedQuotes, validateFeaturedArtwork, validateHomeList, validateHomeWorks, worksInGroup } from '../fields/home'
 import { readPublished } from '../fields/publishing'
+import { retiredAdmin } from '../fields/retired'
 import { adminLabel } from '../i18n/admin'
 import { blockDirectRestore, keepHomePublished, restoreHomeAsDraft } from './home-versions'
 import { homeLimits, homeWorkFields, homeWorkGroups, type HomeListField, type HomeWorkGroup } from '../lib/content/home'
@@ -75,6 +76,9 @@ export const HomePage: GlobalConfig = {
     },
   },
   fields: languagePairs([{
+    name: 'portraitNotice', type: 'ui',
+    admin: { components: { Field: '/components/admin/PortraitNotice#PortraitNotice' } },
+  }, {
     type: 'tabs',
     tabs: [
       {
@@ -108,11 +112,8 @@ export const HomePage: GlobalConfig = {
           ...homeWorkGroups.map(works),
           {
             name: 'featuredPortrait', label: adminLabel('Featured Portrait', '肖像'), type: 'upload', relationTo: 'media',
-            validate: releaseLockOnValidationFailure(validateUpload),
-            admin: { description: adminLabel(
-              'One image, shown next to the figure group. It is hidden when that group has no works.',
-              '选 1 张，显示在人物组旁边。人物组没有作品时不显示。',
-            ) },
+            // Retired (HIY-66 A25): the portrait is now the 5th published figure work. The stored value is kept for one release.
+            validate: releaseLockOnValidationFailure(validateUpload), admin: retiredAdmin,
           },
         ],
       },

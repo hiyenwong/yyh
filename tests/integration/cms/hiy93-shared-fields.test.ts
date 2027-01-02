@@ -460,10 +460,11 @@ describe('HIY-93 WAL mode (production configuration)', () => {
     }
   })
 
-  it('I-07: HomePage scalar & upload shared fields (featuredPortrait, studioLogo, studioEmail, studioWechatId, studioWechatQr, briefYear) return 409, zero eviction, immediate lock release (incl. 400 text/textarea)', async () => {
+  it('I-07: HomePage scalar & upload shared fields (studioLogo, studioEmail, studioWechatId, studioWechatQr, briefYear) return 409, zero eviction, immediate lock release (incl. 400 text/textarea)', async () => {
     await seedHome()
     const opened = await openHomeForm()
-    expect(opened._sbase_featuredPortrait).toBe(mediaA)
+    // Retired by HIY-66 A25: no longer edited, so there is no stale-form baseline for it.
+    expect(opened._sbase_featuredPortrait).toBeUndefined()
     expect(opened._sbase_studioLogo).toBe(mediaA)
     expect(opened._sbase_studioEmail).toBe('pub@example.test')
     expect(opened._sbase_studioWechatId).toBe('yyh_pub_wx')
@@ -484,14 +485,14 @@ describe('HIY-93 WAL mode (production configuration)', () => {
       const resEn = await api('POST', '/globals/homePage?locale=en&publishSpecificLocale=en&fallback-locale=null', { body: pubEnBody, lang: 'en' })
       expect(resEn.status).toBe(409)
       const msgEn = String(resEn.json.errors?.[0]?.message ?? '')
-      for (const label of ['Featured Portrait', 'Studio Logo', 'Studio Email', 'Studio WeChat ID', 'Studio WeChat QR Code', 'Brief year', 'Nothing was published.']) {
+      for (const label of ['Studio Logo', 'Studio Email', 'Studio WeChat ID', 'Studio WeChat QR Code', 'Brief year', 'Nothing was published.']) {
         expect(msgEn).toContain(label)
       }
 
       const resZh = await api('POST', '/globals/homePage?locale=en&publishSpecificLocale=en&fallback-locale=null', { body: pubEnBody, lang: 'zh' })
       expect(resZh.status).toBe(409)
       const msgZh = String(resZh.json.errors?.[0]?.message ?? '')
-      for (const label of ['肖像', '工作室标志', '工作室邮箱', '工作室微信号', '工作室微信二维码', '简介年份', '这次没有发布任何内容']) {
+      for (const label of ['工作室标志', '工作室邮箱', '工作室微信号', '工作室微信二维码', '简介年份', '这次没有发布任何内容']) {
         expect(msgZh).toContain(label)
       }
 

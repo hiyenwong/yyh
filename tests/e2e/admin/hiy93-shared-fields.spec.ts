@@ -126,7 +126,8 @@ for (const ui of ['en', 'zh'] as const) {
     await expect(notice).toHaveCount(1)
     await expect(notice).toBeVisible()
     await expect(notice).toContainText(ui === 'zh' ? '工作室邮箱' : 'Studio Email')
-    await expect(notice).toContainText(ui === 'zh' ? '肖像' : 'Featured Portrait')
+    // The portrait is retired (HIY-66 A25): it is no longer edited, so it is not reported as a conflict.
+    await expect(notice).not.toContainText(ui === 'zh' ? '肖像' : 'Featured Portrait')
     await expect(notice).toContainText(ui === 'zh' ? '金句' : 'Quotes')
     await expect(notice).toContainText(ui === 'zh' ? '这次没有发布任何内容' : 'Nothing was published.')
 

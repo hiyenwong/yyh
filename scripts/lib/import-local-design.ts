@@ -242,7 +242,6 @@ function zhAltByFilename(): Map<string, string> {
   }
   for (const entry of zh.entries) for (const image of entry.images) collect(image)
   collect(zh.portrait)
-  collect(zh.featuredPortrait)
   collect(zh.studioLogo)
   for (const image of zh.aboutPhotos ?? []) collect(image)
   for (const image of zh.collectionPhotos ?? []) collect(image)
@@ -430,7 +429,6 @@ export async function importLocalDesign(cms: Payload) {
   }
 
   const portrait = en.portrait && zh.portrait && await saveImage(en.portrait, zh.portrait)
-  const featuredPortrait = en.featuredPortrait && zh.featuredPortrait && await saveImage(en.featuredPortrait, zh.featuredPortrait)
   const photos: number[] = []
   for (const [index, image] of (en.aboutPhotos ?? []).entries()) {
     photos.push(await saveImage(image, zh.aboutPhotos?.[index] ?? image))
@@ -464,14 +462,13 @@ export async function importLocalDesign(cms: Payload) {
 
   const home = await cms.findGlobal({ slug: 'homePage', depth: 0 })
   const hasWorks = Object.values(homeWorkFields).some((field) => home[field]?.length)
-  if (!home.featuredArtwork || !hasWorks || !home.featuredPortrait || !home.featuredExhibitions?.length || !home.quotes?.length || !home.studioLogo) {
+  if (!home.featuredArtwork || !hasWorks || !home.featuredExhibitions?.length || !home.quotes?.length || !home.studioLogo) {
     await cms.updateGlobal({ slug: 'homePage', data: {
       featuredArtwork: home.featuredArtwork ?? entryIds.get(en.featured ?? ''),
       ...(!hasWorks && {
         figureWorks: idsFor(en.homeWorks?.figure), abstractWorks: idsFor(en.homeWorks?.abstract),
         landscapeWorks: idsFor(en.homeWorks?.landscape), otherWorks: idsFor(en.homeWorks?.other),
       }),
-      featuredPortrait: home.featuredPortrait ?? featuredPortrait,
       featuredExhibitions: home.featuredExhibitions?.length ? home.featuredExhibitions : idsFor(en.featuredExhibitions),
       quotes: home.quotes?.length ? home.quotes : await saveQuotes(),
       studioLogo: home.studioLogo ?? logo,
