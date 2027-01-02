@@ -21,6 +21,18 @@ const documentHeaders = {
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 }
 
+// The language pages and the API, where the proxy does more than filter headers, spelled as Next matches a route:
+// percent-encoding is read through, and the data forms of a path (.rsc, .json, segments) count as that path.
+const SERVED = /^(?:\/_next\/data\/[^/]+)?\/(?:en|zh|api)(?:$|\/|[?#]$|(?:\.rsc|\.json)[\/?#]?$|\.segments\/)/
+
+function isServed(path: string): boolean {
+  try {
+    return SERVED.test(path) || SERVED.test(decodeURIComponent(path))
+  } catch {
+    return false // A malformed escape leaves only the spelling already tested.
+  }
+}
+
 async function probeCatalogue(basePath: string): Promise<void> {
   const origin = process.env.__NEXT_PRIVATE_ORIGIN ?? `http://127.0.0.1:${process.env.PORT ?? 3000}`
   const response = await fetch(`${origin}${basePath}/api/ready`, {
@@ -38,12 +50,17 @@ export async function proxy(request: NextRequest) {
   // client hooks, so the request carries the locale-page location for the server-rendered fallback
   // (language switch and current-page markers) to use before hydration.
   const requestHeaders = new Headers(request.headers)
+  // x-yyh-* is written here and nowhere else, so whatever a client sends under that prefix is forged. Every
+  // pass-through below must forward these headers, not the incoming ones.
+  for (const name of [...requestHeaders.keys()]) if (name.startsWith('x-yyh-')) requestHeaders.delete(name)
+  const forward = () => NextResponse.next({ request: { headers: requestHeaders } })
   const withoutBasePath = basePath && pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname
+  if (!isServed(withoutBasePath)) return forward()
   if (/^\/(en|zh)(\/|$)/.test(withoutBasePath)) {
     requestHeaders.set('x-yyh-pathname', withoutBasePath)
     requestHeaders.set('x-yyh-search', request.nextUrl.searchParams.toString())
   }
-  if (!enforceLimits) return NextResponse.next({ request: { headers: requestHeaders } })
+  if (!enforceLimits) return forward()
 
   const isApi = pathname === '/api' || pathname.startsWith('/api/')
   const isSearchApi = /^\/api\/search\/?$/.test(pathname)
@@ -64,7 +81,7 @@ export async function proxy(request: NextRequest) {
     return new NextResponse(request.method === 'HEAD' ? null : html, { status: 429, headers: { ...documentHeaders, 'Retry-After': retryAfter } })
   }
 
-  if (!production || isApi) return NextResponse.next()
+  if (!production || isApi) return forward()
 
   // Pages cannot answer with their own markup once rendering has failed (Next sends a blank shell that only
   // JavaScript fills in), so an unreadable catalogue is answered here with a complete 500 document.
@@ -92,5 +109,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/en/:path*', '/zh/:path*', '/api/:path*'],
+  // Every path under the base path, static ones included: a missing file under /_next/static also renders the
+  // locale layout. Outside the base path Next answers with its own static 404, which reads no request headers.
+  matcher: '/:path*',
 }
