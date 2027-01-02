@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { WorkImage } from '../../../components/archive/WorkImage'
+import { IntroText } from '../../../components/home/IntroText'
 import { MailIcon, StudioWechatDialog } from '../../../components/home/StudioWechatDialog'
 import type { Locale } from '../../../i18n/locale'
 import { belongsToGroup, exhibitionSlots, homeGenres, homeLimits, literatureSlots, workSlots, type HomeWorkGroup } from '../../../lib/content/home'
@@ -76,7 +77,7 @@ export function HomeView({ archive, locale }: { archive: Archive; locale: Locale
       </Link>}
       <div className={styles.intro}>
         <h1>{zh ? '余友涵' : 'Yu Youhan'} <small>(1943–2023)</small></h1>
-        {intro && <p>{intro}</p>}
+        {intro && <IntroText text={intro} />}
         <Link href={`/${locale}/about`}>{zh ? '更多' : 'More'}</Link>
       </div>
       {aboutLead && <HeroQuote quote={aboutLead} className={styles.heroQuote} />}
