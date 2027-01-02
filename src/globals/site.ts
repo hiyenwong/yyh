@@ -6,11 +6,12 @@ import { seoField } from '../fields/seo'
 import { publishedQuotes } from '../fields/home'
 import { validateAboutQuotes } from '../fields/about-quotes'
 import { retiredAdmin } from '../fields/retired'
+import { storeFilesAsUploads } from '../fields/upload-relationships'
 import { checkPairedLanguage, languagePairs, refusePairedPublication, rememberPair, savePairedLanguage } from '../fields/language-pair'
 
 const immediate = {
   admin: { components: { elements: { beforeDocumentControls: ['/components/admin/PermissionNotice#PermissionNotice', '/components/admin/LanguagePair#LanguagePair', '/components/admin/SavedAtOnce#SavedAtOnce'], SaveButton: '/components/admin/SaveAtOnce#SaveAtOnce' } } },
-  hooks: { beforeOperation: [rememberPair], beforeChange: [refusePairedPublication('immediate'), checkPairedLanguage('immediate')], afterChange: [savePairedLanguage('immediate')] },
+  hooks: { beforeOperation: [rememberPair], beforeChange: [refusePairedPublication('immediate'), storeFilesAsUploads, checkPairedLanguage('immediate')], afterChange: [savePairedLanguage('immediate')] },
 } satisfies Partial<GlobalConfig>
 
 export const AboutPage: GlobalConfig = {

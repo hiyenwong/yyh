@@ -5,6 +5,7 @@
 // had, a row without one (the form gives new rows a temporary text id) was created by this save.
 import { pairPrefix, baselinePrefix, originalPrefix, sharedBaselinePrefix } from './pair-name'
 import { readPath, sameValue, isBlank as isBlankText, type Language } from '../lib/content/languages'
+import { uploadRelationshipsAsUploads } from '../lib/content/upload-relationships'
 
 type Doc = Record<string, unknown>
 
@@ -97,8 +98,12 @@ export const isBlank = (value: unknown) => value === null || value === undefined
 const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
   : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, inner]) => [key, canonical(inner)])) : value
 
+// A save rewrites a relationship node that points to media (HIY-122), also while a page is open that
+// was given the old node, so both forms are the same text.
+const stored = (value: unknown) => canonical(uploadRelationshipsAsUploads(value, (slug) => slug === 'media'))
+
 export function sameText(left: unknown, right: unknown): boolean {
-  return (isBlankText(left) && isBlankText(right)) || sameValue(canonical(left), canonical(right))
+  return (isBlankText(left) && isBlankText(right)) || sameValue(stored(left), stored(right))
 }
 
 function rowValue(row: Doc | undefined, name: string, language: Language): unknown {

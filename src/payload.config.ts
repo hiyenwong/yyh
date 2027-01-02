@@ -19,6 +19,7 @@ import { Users } from './collections/Users'
 import { EmailSettings } from './globals/EmailSettings'
 import { getEnv } from './lib/env'
 import { localizeLockError } from './lib/payload/lock-message'
+import { nameValidatedLanguage } from './lib/payload/validation-labels'
 import { withEmptyBodyRefusal, withEmptyGlobalBodyRefusal } from './lib/payload/empty-body'
 
 const env = getEnv()
@@ -40,7 +41,7 @@ if (env.APP_ENV === 'production' && siteUrl.protocol !== 'https:' && !isIpAddres
 
 export default buildConfig({
   secret,
-  hooks: { afterError: [localizeLockError] },
+  hooks: { afterError: [localizeLockError, nameValidatedLanguage] },
   serverURL: siteUrl.origin,
   cors: [siteUrl.origin],
   csrf: [siteUrl.origin],
