@@ -19,6 +19,7 @@ import { Users } from './collections/Users'
 import { EmailSettings } from './globals/EmailSettings'
 import { getEnv } from './lib/env'
 import { localizeLockError } from './lib/payload/lock-message'
+import { withEmptyBodyRefusal, withEmptyGlobalBodyRefusal } from './lib/payload/empty-body'
 
 const env = getEnv()
 const secret = process.env.PAYLOAD_SECRET
@@ -75,8 +76,8 @@ export default buildConfig({
   experimental: { localizeStatus: true },
   editor: lexicalEditor(),
   // The array order is the order of the dashboard cards and the sidebar (admin feedback A01).
-  collections: [Artworks, TaxonomyTerms, Exhibitions, Articles, Publications, BiographyEvents, mediaCollection(env.MEDIA_DIR), Quotes, AutosaveSandbox, Users, TranslationReviews],
-  globals: [HomePage, AboutPage, SiteSettings, EmailSettings],
+  collections: [Artworks, TaxonomyTerms, Exhibitions, Articles, Publications, BiographyEvents, mediaCollection(env.MEDIA_DIR), Quotes, AutosaveSandbox, Users, TranslationReviews].map(withEmptyBodyRefusal),
+  globals: [HomePage, AboutPage, SiteSettings, EmailSettings].map(withEmptyGlobalBodyRefusal),
   sharp,
   // The form sends each text four times, so a long bilingual body is far above the default size of one field (1 MiB).
   upload: { limits: { fileSize: maxUploadBytes, fieldSize: 8 * 1024 * 1024 }, abortOnLimit: true },
