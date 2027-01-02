@@ -64,10 +64,10 @@ test('saves a page that is public at once twice, and again after an English text
   await page.goto('/admin/globals/aboutPage?locale=zh')
   await page.waitForLoadState('networkidle')
   const save = page.getByRole('button', { name: /^(Save and make public|保存并公开)$/ })
-  const quote = page.locator('#field-_other_quote')
-  const read = async () => (await (await page.request.get('/api/globals/aboutPage?locale=en&depth=0')).json()).quote
-  for (const text of ['About quote one', 'About quote two', 'About quote one']) {
-    await quote.fill(text)
+  const title = page.locator('#field-_other_title')
+  const read = async () => (await (await page.request.get('/api/globals/aboutPage?locale=en&depth=0')).json()).title
+  for (const text of ['About title one', 'About title two', 'About title one']) {
+    await title.fill(text)
     await save.click()
     await expect.poll(read).toBe(text)
     await expect(page.getByText(outOfDate)).toHaveCount(0)

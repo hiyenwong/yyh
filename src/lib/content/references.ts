@@ -72,7 +72,7 @@ export const mediaReferences: Reference[] = [
   { collection: 'publications', fields: ['cover', 'gallery', 'backCover', 'seo.image'] },
   // Retired field: only a public event keeps its stored image in use.
   { collection: 'biographyEvents', fields: ['image'], whilePublic: true },
-  { global: 'aboutPage', fields: ['portrait', 'photos'] },
+  { global: 'aboutPage', fields: ['portrait', 'photos', 'collectionPhotos'] },
   { global: 'siteSettings', fields: ['seo.image'] },
   { global: 'homePage', fields: ['featuredPortrait', 'studioLogo', 'studioWechatQr'] },
 ]

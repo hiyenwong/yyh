@@ -210,12 +210,13 @@
 .viewerNav > :nth-child(2) { position: fixed; right: .55rem; top: .55rem; }
 .viewerNav > :last-child { right: .55rem; top: calc(var(--viewer-top) + var(--viewer-frame-height) / 2 - 22px); }
 .aboutGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 1vw; padding-top: 1vw; font: clamp(.9rem, 1.06vw, 1.18rem)/1.45 Georgia, "Songti SC", serif; }
-.aboutBio, .aboutGrid .portrait, .aboutQuote, .aboutCollections { padding: 1.5vw; border-radius: .85rem; background: var(--surface); }
+.aboutBio, .aboutGrid .portrait, .aboutQuote, .aboutSection { padding: 1.5vw; border-radius: .85rem; background: var(--surface); }
 .aboutBio { grid-area: 1 / 2; }
 .aboutBio h1 { font-size: 1.1em; }
 .aboutGrid .portrait { grid-area: 1 / 1; margin-top: 20.5vw; padding: 8vw 10vw; }
 .aboutQuote { grid-column: 1; margin: 0; }
-.aboutCollections { grid-column: 2; }
+.aboutSection { grid-column: 2; margin: 0; }
+.aboutSection h2 { margin: 0 0 1rem; text-align: center; font: 700 1em/1.2 Inter, Arial, "PingFang SC", sans-serif; }
 @media (min-width: 1050px) {
   .viewer[data-archive-page] {
     --viewer-top: min(180px, 16.6667svh);
@@ -257,7 +258,7 @@
   .viewerNav > :first-child { left: .125rem; }
   .viewerNav > :last-child { right: .125rem; }
   .aboutGrid { grid-template-columns: 1fr; gap: .55rem; }
-  .aboutBio, .aboutGrid .portrait, .aboutQuote, .aboutCollections { grid-area: auto; padding: 1rem; margin: 0; }
+  .aboutBio, .aboutGrid .portrait, .aboutQuote, .aboutSection { grid-area: auto; grid-column: auto; padding: 1rem; margin: 0; }
   .aboutGrid .portrait { padding: 2rem 14%; }
 }
 
@@ -305,6 +306,7 @@
 .detailSheet[data-entry-type="exhibition"] .detailImages > :first-child { grid-column: 1 / -1; }
 .detailImages button { display: block; padding: 0; background: none; border: 0; cursor: zoom-in; }
 .detailImages img { display: block; width: 100%; height: auto; }
+.detailImages > :only-child { grid-column: 1 / -1; }
 @media (min-width: 1920px) {
   .historyFilters { position: absolute; top: clamp(1rem, 2.291667vw, 2.75rem); right: 3.125vw; width: 46.375vw; margin: 0; z-index: 6; }
 }
@@ -316,16 +318,34 @@
   .detailLead { gap: .55rem; }
 }
 
-.aboutPhoto { grid-column: 2; margin: 0; padding: 4.5vw 3vw; text-align: center; background: var(--surface); border-radius: .85rem; }
-.aboutPhoto img { display: block; max-width: 70%; max-height: 24rem; width: auto; height: auto; margin: 1rem auto 0; }
-.detailImages > :only-child { grid-column: 1 / -1; }
-@media (max-width: 760px) {
-  .aboutPhoto { grid-column: auto; }
+/* DC-010 photograph / collection sections: a semantic container holds the gallery; 0 images hide the whole section. */
+.aboutGallery { display: grid; grid-template-columns: 1fr; row-gap: 0; align-items: start; }
+/* A single image always gets the whole gallery width so its slot measures 45% of the panel. */
+.aboutGallery > :only-child { grid-column: 1 / -1; }
+.aboutPhoto { margin: 0; width: 100%; max-width: 320px; margin-inline: auto; padding-block: 1rem; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.aboutPhoto + .aboutPhoto { border-top: 1px solid rgba(119, 119, 108, 0.22); }
+.aboutPhotoFrame { box-sizing: border-box; position: relative; width: 100%; min-height: 0; aspect-ratio: 1; background: #E5E5E5; }
+/* DC-006: every image keeps its ratio, centred horizontally and vertically inside the 1:1 slot, unclipped. */
+.aboutPhotoFrame img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 100%; max-height: 100%; object-fit: contain; object-position: center center; }
+/* A single image returns to the MoDao baseline slot (45% of the panel, capped at 400px). */
+.aboutGallery > :only-child .aboutPhotoFrame { width: 45%; max-width: 400px; }
+.photoCaption { margin: .8rem 0 0; width: 100%; white-space: pre-line; text-align: left; }
+.photoCaption span { display: block; }
+.photoCredit { color: #54544E; }
+.aboutSection > .preline { margin: 1rem 0 0; }
+@media (min-width: 761px) and (max-width: 1049px) {
+  /* The page keeps two columns, but a busy gallery stacks in one column with hairline separators. */
+  .aboutGallery { gap: 28px 20px; row-gap: 0; }
+  .aboutPhoto { width: 72%; max-width: 340px; padding-block: 1.1rem; }
+  .aboutGallery > :only-child { width: 100%; max-width: none; }
 }
-@media (min-width: 761px) {
-  .aboutGrid:has(.aboutPhoto) .aboutPhoto:first-of-type { grid-area: 2 / 2; }
-  .aboutGrid:has(.aboutPhoto) .aboutPhoto:nth-of-type(2) { grid-area: 3 / 2; }
-  .aboutGrid:has(.aboutPhoto) .aboutQuote { grid-area: 2 / 1; margin-top: 6vw; }
+@media (min-width: 1050px) {
+  .aboutGallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; }
+  .aboutPhoto { width: auto; max-width: none; margin-inline: 0; padding-block: 0; }
+  .aboutPhoto + .aboutPhoto { border-top: 0; }
+}
+@media (max-width: 760px) {
+  .aboutGallery > :only-child .aboutPhotoFrame { width: 100%; max-width: 320px; }
 }
 .historyRows [data-timeline-type="exhibition"] .grid,
 .historyRows [data-timeline-type="publication"] .grid,
@@ -408,20 +428,21 @@
 @media(min-width:1024px) { .aboutQuote img { max-height: 12vw; } }
 @media(min-width:761px) {
 .aboutGrid { grid-template-rows: auto auto auto; --panel-half: calc((100vw - 2 * clamp(1rem, 3.125vw, 4rem) - 1vw) / 4 * 790 / 890); }
-.aboutGrid .portrait, .aboutGrid .aboutQuote, .aboutGrid .aboutPhoto { width: 100%; min-height: 30vw; padding: 2vw; aspect-ratio: 890 / 790; overflow-wrap: anywhere; }
+.aboutGrid .portrait, .aboutGrid .aboutQuote, .aboutSection { width: 100%; min-height: 30vw; padding: 2vw; aspect-ratio: 890 / 790; overflow-wrap: anywhere; }
 /* Quote text of any length stays inside its panel: the panel grows with the content (equal size only holds while it fits). */
-.aboutGrid .aboutQuote { min-height: auto; }
+.aboutGrid .aboutQuote { min-height: auto; grid-area: 2 / 1; margin-top: 0; }
+/* DC-002: the quotes panel top meets the vertical midpoint of the first right-column section. */
+.aboutGrid:has(.aboutSection) .aboutQuote { margin-top: var(--panel-half); }
+.aboutSection[data-section="photograph"] { grid-area: 2 / 2; margin-top: 0; }
+.aboutSection[data-section="collection"] { grid-area: 3 / 2; margin-top: 0; }
+/* With no photograph section, the collection takes its place to meet the offset quotes panel. */
+.aboutGrid:not(:has([data-section="photograph"])) .aboutSection[data-section="collection"] { grid-area: 2 / 2; }
 .aboutGrid .portrait { display: grid; place-items: center; }
 .aboutGrid .portrait img { width: auto; max-width: 70%; max-height: 24vw; }
-.aboutGrid:has(.aboutPhoto) .aboutQuote { margin-top: var(--panel-half); }
-.aboutGrid:has(.aboutPhoto) .aboutPhoto:nth-of-type(2) { margin-top: var(--panel-half); }
 }
-.aboutQuote h2 { font-size: 1em; font-weight: 500; margin: 0 0 1rem; }
+.aboutQuote h2 { margin: 0 0 1rem; text-align: left; font: 700 1em/1.2 Inter, Arial, "PingFang SC", sans-serif; }
 .aboutQuote blockquote { margin: 0; }
-.aboutPhoto { display: flex; flex-direction: column; align-items: center; }
-.photoCaption { margin: auto 0 0; padding-top: 1rem; width: 100%; white-space: pre-line; text-align: left; }
-
-@media(min-width:761px) { .aboutGrid .aboutPhoto img { max-height: 18vw; } }
+.aboutQuote blockquote + blockquote { margin-top: .8rem; }
 
 @media(min-width:761px) {
 .historyRows [data-timeline-type=artwork] { display: grid; grid-template-columns: minmax(0,1fr) max-content; align-items: end; gap: 1rem; }

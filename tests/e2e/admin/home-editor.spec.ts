@@ -15,8 +15,13 @@ test('edits, previews and publishes the home page', async ({ cms, page, browser,
     works.push(await cms.publish('artworks', { title: `Home figure ${n}`, images: [image], genre: [genre], dateValue: `198${n}`, datePrecision: 'year' }, `首页人物${n}`))
   }
   const quote = await cms.create('quotes', { text: '只有中文的金句', _status: 'published' }, '?locale=zh')
-  const about = await cms.request.post('/api/globals/aboutPage?locale=zh', { headers: cms.headers, data: { quote: '来自简介页的语录' } })
-  expect(about.ok()).toBeTruthy()
+  // The panel follows the public home page: in each language, the first selected published quote that has text in it.
+  const withdrawn = await cms.create('quotes', { text: '已撤回的语录', _status: 'published' }, '?locale=zh')
+  const chineseOnly = await cms.create('quotes', { text: '来自简介页的语录', _status: 'published' }, '?locale=zh')
+  const english = await cms.create('quotes', { text: 'A quote chosen on the About page', _status: 'published' }, '?locale=en')
+  const about = await cms.request.post('/api/globals/aboutPage?locale=zh', { headers: cms.headers, data: { quote: '停用栏位里的旧语录', quotes: [withdrawn, chineseOnly, english] } })
+  expect(about.ok(), await about.text()).toBeTruthy()
+  await cms.update(`/api/quotes/${withdrawn}?locale=zh`, { _status: 'draft' })
   const start = await cms.request.post('/api/globals/homePage?locale=en', { headers: cms.headers, data: {
     introduction: 'English stays as it was', featuredArtwork: works[0], figureWorks: works.slice(0, 2), otherWorks: [], featuredExhibitions: [], quotes: [quote], studioLogo: image, _status: 'published',
   } })
@@ -26,10 +31,15 @@ test('edits, previews and publishes the home page', async ({ cms, page, browser,
   await page.setViewportSize({ width: 1600, height: 1000 })
   await page.goto('/admin/globals/homePage?locale=zh')
   await page.getByLabel(/界面语言|Interface language/).selectOption('zh')
-  await expect(page.getByText('来自简介页的语录').first()).toBeVisible()
+  await expect(page.locator('blockquote[lang="zh"]')).toHaveText('来自简介页的语录')
+  await expect(page.locator('blockquote[lang="en"]')).toHaveText('A quote chosen on the About page')
   const preview = page.frameLocator('#live-preview-iframe')
   await expect(preview.getByText('草稿预览 · 保存草稿后更新')).toBeVisible()
   await expect(preview.getByRole('link', { name: /首页人物2/ }).first()).toBeVisible()
+  await expect(preview.getByText('来自简介页的语录').first()).toBeVisible()
+  // Other specs save the About page in this database, and it refuses to save while a withdrawn quote is selected.
+  const restored = await cms.request.post('/api/globals/aboutPage?locale=zh', { headers: cms.headers, data: { quotes: [chineseOnly, english] } })
+  expect(restored.ok(), await restored.text()).toBeTruthy()
 
   await page.getByRole('button', { name: '作品', exact: true }).click()
   await expect(page.getByText('已选 2 / 4')).toBeVisible()

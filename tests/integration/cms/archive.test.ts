@@ -222,7 +222,8 @@ it('loads the design sample through Payload and preserves editorial changes when
     ]) }),
   ]))
   expect(archive.studioLogo?.url).toContain('/api/media/file/')
-  expect(archive.aboutPhotos).toHaveLength(2)
+  expect(archive.aboutPhotos).toHaveLength(1)
+  expect(archive.collectionPhotos).toHaveLength(1)
   expect(archive.homeWorks?.figure).toEqual(['figure-study', 'ink-figure-study', 'figure', 'figure-collage'])
   expect(archive.featuredPortrait?.alt).toBe('余友涵工作室照片')
   expect(archive.featuredQuotes).toMatchObject([

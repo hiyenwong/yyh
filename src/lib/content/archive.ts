@@ -268,9 +268,29 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
     }),
     ...publishedPublications.map((item): ArchiveEntry => {
       const date = formatPublishedAt(item.publishedAt, item.publishedAtPrecision) ?? ''
+      const sections = {
+        unfold: locale === 'zh' ? '展开状态' : 'Unfold',
+        contents: locale === 'zh' ? '目录' : 'Contents',
+        inside: locale === 'zh' ? '内页' : 'Inside pages',
+        info: locale === 'zh' ? '出版信息' : 'Publication Information',
+        back: locale === 'zh' ? '封底' : 'Back Cover',
+      }
+      // A19：六个固定小标题区块按序渲染；空区块在源头即无图可进，前台自然隐藏。不再读 gallerySection。
+      const sectioned = (label: string, value: (number | Media)[] | null | undefined) =>
+        images(...(value ?? [])).map((image) => ({ ...image, section: label }))
       return {
         type: 'publication', slug: item.slug, title: item.title, date,
-        summary: item.summary ?? undefined, body: item.body, images: images(item.cover, ...(item.gallery ?? []), item.backCover),
+        // A18：摘要已并入正文；摘要从正文提取，旧摘要列只在正文空白时兜底（迁移前的历史数据）。
+        summary: excerptFromRichText(item.body) ?? item.summary ?? undefined,
+        body: isBlank(item.body) ? null : item.body,
+        images: [
+          ...images(item.cover),
+          ...sectioned(sections.unfold, item.unfoldImages),
+          ...sectioned(sections.contents, item.contentsImages),
+          ...sectioned(sections.inside, item.insidePagesImages),
+          ...sectioned(sections.info, item.publicationInfoImages),
+          ...sectioned(sections.back, item.backCover ? [item.backCover] : []),
+        ],
         author: item.authors ?? undefined, contents: item.contentsText ?? undefined,
         details: compact([item.publisher, item.isbn && `ISBN ${item.isbn}`, item.bibliography]),
         metadata: [
@@ -308,7 +328,8 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       ? selectedSlugs(exhibitions.docs, home.featuredExhibitions) : undefined,
     featuredQuotes: selectedQuotes(quotes.docs, home.quotes, locale),
     aboutTitle: about.title ?? undefined, biography: about.biography, portrait: images(about.portrait)[0],
-    aboutPhotos: images(...(about.photos ?? [])), studioLogo: images(home.studioLogo)[0], quote: about.quote ?? undefined,
+    aboutPhotos: images(...(about.photos ?? [])), collectionPhotos: images(...(about.collectionPhotos ?? [])),
+    aboutQuotes: selectedQuotes(quotes.docs, about.quotes, locale), studioLogo: images(home.studioLogo)[0],
     quoteBody: about.quoteBody,
     collections: about.collections ?? undefined, studioEmail: home.studioEmail?.trim() || undefined,
     studioWechatId: home.studioWechatId?.trim() || undefined, studioWechatQr: images(home.studioWechatQr)[0],

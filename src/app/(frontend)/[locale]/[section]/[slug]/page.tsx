@@ -72,7 +72,7 @@ export default async function EditorialDetail({ params, searchParams }: {
           {entry.body && <RichText data={entry.body} />}
         </>}
       </div>}
-      {entry.type === 'publication' && entry.contents && <section className={styles.detailSection}>
+      {entry.type === 'publication' && entry.contents && !gallery.some((item) => item.section === (zh ? '目录' : 'Contents')) && <section className={styles.detailSection}>
         <h2>{zh ? '目录' : 'Contents'}</h2><p className={styles.preline}>{entry.contents}</p>
       </section>}
       {entry.type === 'exhibition' && gallery.length > 0 && <section className={styles.detailSection}>
@@ -83,6 +83,8 @@ export default async function EditorialDetail({ params, searchParams }: {
         <section className={styles.detailSection} key={section ?? 'gallery'}>
           <h2>{section ?? (entry.type === 'exhibition' ? (zh ? '展览现场' : 'Exhibition View') : (zh ? '内页' : 'Inside pages'))}</h2>
           <MediaRail images={gallery.filter((item) => item.section === section)} zh={zh} gallery />
+          {entry.type === 'publication' && entry.contents && section === (zh ? '目录' : 'Contents')
+            && <p className={styles.preline}>{entry.contents}</p>}
         </section>
       ))}
       {related.length > 0 && <section className={styles.detailSection}>
