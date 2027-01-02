@@ -118,6 +118,7 @@ describe('sharedChangeRows (HIY-53 publishedAt UTC merge & single row)', () => {
     const status: LanguageStatus = {
       baseLocale: 'zh',
       needsReview: false,
+      publishedOnce: false,
       updatedAt: '2026-01-01T00:00:00.000Z',
       sharedChanges: [publishedAtChange, precisionChange],
       shared: { publishedAt: '2004-06-18T12:00:00.000Z', publishedAtPrecision: null },

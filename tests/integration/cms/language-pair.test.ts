@@ -43,7 +43,7 @@ describe('articles edited in two languages at once', () => {
 
   it('falls back to a random address only when neither title can make one', async () => {
     const created = await cms.create({ collection: 'articles', locale: 'zh', draft: true, data: { title: '只有中文', ...other({}) } })
-    expect((await draftOf(created.id) as unknown as { slug: string }).slug).toMatch(/^[0-9a-f-]{36}$/)
+    expect((await draftOf(created.id) as unknown as { slug: string }).slug).toMatch(/^[0-9a-f]{8}$/)
   })
 
   it('lets the editor choose English as the original language', async () => {

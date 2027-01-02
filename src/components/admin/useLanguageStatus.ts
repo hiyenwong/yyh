@@ -9,11 +9,12 @@ import type { LanguageStatus } from '../../lib/content/languages'
 export const statusChanged = 'yyh:language-status-changed'
 
 // What visitors see in each language, read again after every save.
-export function useLanguageStatus() {
+// isWanted is false where the document has no languages to report on.
+export function useLanguageStatus(isWanted = true) {
   const { config: { routes, serverURL } } = useConfig()
   const { collectionSlug, id, lastUpdateTime, versionCount, hasPublishedDoc } = useDocumentInfo()
   const { user } = useAuth()
-  const enabled = canManage(user, collectionSlug ?? '')
+  const enabled = isWanted && canManage(user, collectionSlug ?? '')
   const [state, setState] = useState<{ status?: LanguageStatus; hasFailed: boolean }>({ hasFailed: false })
   const base = id ? formatAdminURL({ apiRoute: routes.api, path: `/${collectionSlug}/${id}`, serverURL }) : undefined
 

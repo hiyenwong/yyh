@@ -5,6 +5,8 @@ export type Language = (typeof languages)[number]
 export type LanguageStatus = {
   baseLocale: Language
   needsReview: boolean
+  // Whether any language has ever been public, which fixes the web address.
+  publishedOnce: boolean
   // The shared values visitors see now. Empty while nothing is published.
   shared: Record<string, unknown>
   // When the newest draft was saved. A page that opened earlier has not seen what was saved since.
@@ -145,4 +147,12 @@ function isEmptyNode(node: unknown): boolean {
 
 export function sameValue(left: unknown, right: unknown): boolean {
   return JSON.stringify(plainValue(left)) === JSON.stringify(plainValue(right))
+}
+
+// The languages in which visitors have ever seen a record, from what is public now (or about to
+// be) and what "publishedOnce" recorded.
+export function publishedOnce(live: Record<string, unknown>, publishing: Language[] = []): Language[] {
+  const recorded = String(live.publishedOnce ?? '').split(',')
+  const published = [...publishedLanguages(live._status), ...publishing]
+  return languages.filter((language) => recorded.includes(language) || published.includes(language))
 }

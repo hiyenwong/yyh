@@ -7,10 +7,10 @@ import { adminLabel, adminMessage, adminOption } from '../i18n/admin'
 import { mayReadDrafts } from '../access/drafts'
 import { assertCanManage, canManage } from '../access/collections'
 import {
-  asLanguage, isBlank, labelWithGroup, languages, otherLanguage, publishedLanguages, readPath, sameValue, sharedFields, textPaths, writePath,
+  asLanguage, isBlank, labelWithGroup, languages, otherLanguage, publishedLanguages, publishedOnce, readPath, sameValue, sharedFields, textPaths, writePath,
   type Language, type LanguageStatus,
 } from '../lib/content/languages'
-import { failField, findSavedLocales, nestedRequest } from './publishing'
+import { failField, findLive, findSavedLocales, nestedRequest, refuseSlug, takenSlugs } from './publishing'
 
 type Doc = Record<string, unknown>
 type Change = { live: Doc; draft?: Doc }
@@ -130,20 +130,8 @@ export const publishedOnceField: TextField = {
   access: { create: () => false, read: ({ req }) => Boolean(req.user), update: () => false },
 }
 
-function publishedOnce(live: Doc, publishing: Language[] = []): Language[] {
-  const recorded = String(live.publishedOnce ?? '').split(',')
-  const published = [...publishedLanguages(live._status), ...publishing]
-  return languages.filter((language) => recorded.includes(language) || published.includes(language))
-}
-
 export const setBaseLocale: CollectionBeforeValidateHook = ({ data, operation, req }) =>
   operation === 'create' && data && !data.baseLocale ? { ...data, baseLocale: asLanguage(req.locale) } : data
-
-function findLive(req: PayloadRequest, collection: CollectionSlug, id: number | string): Promise<Doc> {
-  return req.payload.findByID({
-    collection, id, locale: 'all', fallbackLocale: false, draft: false, depth: 0, overrideAccess: true, req: nestedRequest(req),
-  }) as unknown as Promise<Doc>
-}
 
 function allPaths(collection: SanitizedCollectionConfig): string[] {
   return [
@@ -270,15 +258,27 @@ export const forgetReview: CollectionAfterDeleteHook = async ({ collection, id, 
   await clearReview(req, collection.slug, id)
 }
 
-// The address is fixed once visitors may have seen it in any language.
+// The address is fixed once visitors may have seen it in any language. Until then it is checked
+// once more as the record goes public: two saves at once can both have found it free.
 export const lockPublishedSlug: CollectionBeforeChangeHook = async ({ collection, data, operation, originalDoc, req }) => {
-  if (operation !== 'update' || data.slug === undefined || data.slug === originalDoc.slug) return data
+  if (operation !== 'update') return data
+  const isChanged = data.slug !== undefined && data.slug !== originalDoc.slug
+  const isPublishing = publishingLanguages(req, data._status).length > 0
+  if (!isChanged && !isPublishing) return data
   const live = await findLive(req, collection.slug, originalDoc.id)
   if (publishedOnce(live).length) {
-    failField(req, 'slug', adminMessage(req.i18n.language,
-      'The address cannot change after the first publication.', '内容发布过后，网址标识不能再修改。'))
+    if (isChanged) refuseSlug(req, 'locked')
+    return data
   }
-  return data
+  if (!isPublishing) return data
+  // A bulk publish starts from the public record, which may still hold an address that the
+  // draft has since replaced.
+  const drafted = isChanged ? undefined
+    : readPath(await findSavedLocales(req, collection.slug as CollectionSlug, originalDoc.id), 'slug')
+  const slug = typeof drafted === 'string' && drafted ? drafted : data.slug ?? originalDoc.slug
+  const { main, latestDrafts } = await takenSlugs(req, collection, originalDoc.id)
+  if ([...main, ...latestDrafts].includes(slug)) refuseSlug(req, 'taken')
+  return { ...data, slug }
 }
 
 async function idFrom(req: PayloadRequest, collection: string): Promise<number> {
@@ -307,7 +307,7 @@ async function readLanguageStatus(req: PayloadRequest, collection: CollectionSlu
       .map((field) => ({ path: field.path, label: labelWithGroup(field), kind: field.kind, ...(field.options && { options: field.options }) }))
     : []
   return {
-    updatedAt: String(readPath(latest, 'updatedAt') ?? ''), sharedChanges,
+    updatedAt: String(readPath(latest, 'updatedAt') ?? ''), sharedChanges, publishedOnce: publishedOnce(live).length > 0,
     baseLocale, needsReview: needsReview && published.length === languages.length,
     shared: published.length ? Object.fromEntries(sharedFields(fields).map(({ path }) => [path, readPath(live, path) ?? null])) : {},
     draft: Object.fromEntries(sharedFields(fields).map(({ path }) => [path, readPath(latest, path) ?? null])),
