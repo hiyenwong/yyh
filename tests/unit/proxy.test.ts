@@ -1,4 +1,5 @@
-import { NextRequest } from 'next/server'
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
+import { NextRequest, type NextResponse } from 'next/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { GONGAN_RECORD, ICP_RECORD, SITE_COPYRIGHT_ENTITY, SITE_COPYRIGHT_PREFIX } from '../../src/lib/site-footer'
 
@@ -309,4 +310,58 @@ it('keeps /api/search limited with a JSON 429, shared with search pages that car
   expect(await limited.json()).toEqual({ error: 'Too many requests' })
   expect((await visit('/en/search?q=ink', searcher)).status).toBe(429)
   expect((await visit('/en/search', searcher)).status).toBe(200)
+})
+
+const forgedHeaders = { 'x-yyh-pathname': '/forged', 'X-YYH-Search': 'forged=1', 'x-yyh-future': 'forged', accept: 'text/html' }
+
+/** The request headers the app receives after the proxy, following Next's header-override protocol. */
+function appHeaders(sent: HeadersInit, response: NextResponse) {
+  const override = response.headers.get('x-middleware-override-headers')
+  if (override === null) return new Headers(sent)
+  return new Headers(override.split(',').filter(Boolean).map((name): [string, string] => [name, response.headers.get(`x-middleware-request-${name}`) ?? '']))
+}
+
+// Outside the language pages and the API, every one of these still renders the locale layout or may do so.
+const outside = ['/', '/missing', '/missing.rsc', '/fr', '/fr/missing', '/works', '/xx/works', '/EN/works', '/en-x', '/en.png', '/favicon.ico', '/_next/static/missing.js', '/admin']
+
+it('runs the proxy on every path, so no request reaches the app unfiltered', async () => {
+  const { config } = await import('../../src/proxy')
+  for (const path of [...outside, '/en', '/zh/works', '/api/health']) {
+    expect(unstable_doesMiddlewareMatch({ config, url: path }), path).toBe(true)
+  }
+})
+
+it('removes every x-yyh-* header a client sends, on any path and in every mode', async () => {
+  const modes = [{ APP_ENV: 'production' }, { APP_ENV: 'development' }, { APP_ENV: 'test', TEST_RATE_LIMIT: 'true' }]
+  for (const mode of modes) {
+    for (const [name, value] of Object.entries(mode)) vi.stubEnv(name, value)
+    stubCatalogue(200)
+    const visit = await load()
+    for (const path of [...outside, '/en/works', '/zh', '/api/health']) {
+      const seen = appHeaders(forgedHeaders, await visit(path, forgedHeaders))
+      expect([...seen.values()].filter((value) => value.includes('forged')), `${mode.APP_ENV} ${path}`).toEqual([])
+      expect(seen.get('accept')).toBe('text/html')
+    }
+    // Language pages still get their real location in place of the forged one.
+    const page = appHeaders(forgedHeaders, await visit('/en/works?genre=figure', forgedHeaders))
+    expect(page.get('x-yyh-pathname')).toBe('/en/works')
+    expect(page.get('x-yyh-search')).toBe('genre=figure')
+    vi.unstubAllEnvs()
+    vi.stubEnv('PAYLOAD_SECRET', 'unit-test-secret-0123456789abcdef0123')
+  }
+})
+
+it('does its page work on exactly the paths Next matches for the language pages and the API', async () => {
+  vi.stubEnv('APP_ENV', 'production')
+  stubCatalogue(200)
+  const visit = await load()
+  const pageScope = { matcher: ['/en/:path*', '/zh/:path*'] }
+  const variants = ['', '/', '/works', '.rsc', '.json', '/works.rsc', '.png', '-x', 'x', '%2Fworks', '.segments/_tree.segment.rsc', '%3F', '%23', '.rsc%3F']
+  const paths = [...outside, '/%65n/works', '/%7Ah', '/en/%zz', '/_next/data/build/en.json', ...['/en', '/zh', '/EN', '/fr'].flatMap((root) => variants.map((tail) => root + tail))]
+  for (const path of paths) {
+    // The running server matches the decoded spelling too (/%65n/works is /en/works); the testing helper only reads the raw one.
+    const spellings = [path, path.includes('%zz') ? path : decodeURIComponent(path)]
+    const expected = spellings.some((spelling) => unstable_doesMiddlewareMatch({ config: pageScope, url: `https://archive.example.test${spelling}` }))
+    expect((await visit(path)).headers.has('content-security-policy'), path).toBe(expected)
+  }
 })
