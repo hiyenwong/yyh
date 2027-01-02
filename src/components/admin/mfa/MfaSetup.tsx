@@ -2,13 +2,22 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@payloadcms/ui'
 import { adminRoutes } from '../../../lib/http/admin-routes'
 import { MfaAuthShell } from './MfaAuthShell'
 import styles from './mfa.module.css'
 
-type Stage = 'loading' | 'enroll' | 'codes' | 'error'
+type Stage = 'loading' | 'enroll' | 'codes' | 'stale' | 'error'
+
+// Why an activation failed, when it was not the code: the server said it could not finish, or
+// no usable answer came back at all.
+type ActivationFault = 'server' | 'network'
+
+type Enrollment =
+  | { kind: 'ready'; secret: string; qrDataUrl: string }
+  | { kind: 'expired' }
+  | { kind: 'failure' }
 
 const copy = {
   en: {
@@ -38,6 +47,14 @@ const copy = {
     expired: 'No valid enrollment token was found, or the 10-minute temporary session expired. Accounts without TOTP cannot access any admin data. Please sign in again.',
     failureTitle: 'Setup failed',
     failure: 'Could not prepare TOTP enrollment. Please sign in again.',
+    staleTitle: 'Setup key no longer valid',
+    stale: 'The key for this setup no longer exists. Generate a new QR code, delete the entry you just added to your authenticator app, then scan the new one.',
+    regenerate: 'Generate a new QR code',
+    faultTitle: 'Setup could not be completed',
+    fault: {
+      server: 'The server hit an error, and this attempt was not counted. Try again shortly with the current code from your authenticator. If it keeps failing, contact an administrator.',
+      network: 'No valid response from the server. Check your connection and try again.',
+    },
     backToLogin: 'Back to login',
   },
   zh: {
@@ -67,6 +84,14 @@ const copy = {
     expired: '未检测到有效的首次绑定令牌，或该 10 分钟临时会话已过期。未完成 TOTP 绑定的账号无法访问后台任何数据，请重新登录。',
     failureTitle: '准备绑定失败',
     failure: '无法准备 TOTP 绑定，请重新登录。',
+    staleTitle: '绑定密钥已失效',
+    stale: '本次绑定的密钥已不存在。请重新生成二维码，删除验证器 App 中刚添加的旧条目，再扫描新码。',
+    regenerate: '重新生成二维码',
+    faultTitle: '暂时无法完成绑定',
+    fault: {
+      server: '服务器出错，本次不计入尝试次数。请稍后用验证器中的当前验证码重试；多次失败请联系管理员。',
+      network: '未收到服务器的正常响应。请检查网络后重试。',
+    },
     backToLogin: '返回登录',
   },
 } as const
@@ -90,6 +115,20 @@ async function enrollFetch(path: string, token: string, body?: Record<string, st
   return { status: response.status, data: (await response.json().catch(() => ({}))) as Record<string, unknown> }
 }
 
+async function requestEnrollment(path: string): Promise<Enrollment> {
+  const token = window.sessionStorage.getItem('yyh-mfa-enroll-token')
+  if (!token) return { kind: 'expired' }
+  try {
+    const { status, data } = await enrollFetch(path, token)
+    if (status === 200 && typeof data.secret === 'string' && typeof data.qrDataUrl === 'string') {
+      return { kind: 'ready', secret: data.secret, qrDataUrl: data.qrDataUrl }
+    }
+    return { kind: status === 401 ? 'expired' : 'failure' }
+  } catch {
+    return { kind: 'failure' }
+  }
+}
+
 export function MfaSetup() {
   const router = useRouter()
   const { i18n } = useTranslation()
@@ -109,34 +148,41 @@ export function MfaSetup() {
   const [inlineError, setInlineError] = useState('')
   const [lockSeconds, setLockSeconds] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [fault, setFault] = useState<ActivationFault | null>(null)
+  const [reloading, setReloading] = useState(false)
+  const regenerateRef = useRef<HTMLButtonElement | null>(null)
+
+  const showEnrollment = useCallback((enrollment: Enrollment) => {
+    if (enrollment.kind === 'ready') {
+      setSecret(enrollment.secret)
+      setQrDataUrl(enrollment.qrDataUrl)
+      setStage('enroll')
+    } else {
+      setErrorReason(enrollment.kind)
+      setStage('error')
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
-    const begin = async () => {
-      const token = window.sessionStorage.getItem('yyh-mfa-enroll-token')
-      if (!token) {
-        if (!active) return
-        setErrorReason('expired')
-        setStage('error')
-        return
-      }
-      const { status, data } = await enrollFetch(routes.api.mfaEnrollBegin, token)
-      if (!active) return
-      if (status === 200 && typeof data.secret === 'string' && typeof data.qrDataUrl === 'string') {
-        setSecret(data.secret)
-        setQrDataUrl(data.qrDataUrl)
-        setStage('enroll')
-      } else if (status === 401) {
-        setErrorReason('expired')
-        setStage('error')
-      } else {
-        setErrorReason('failure')
-        setStage('error')
-      }
-    }
-    void begin()
+    void requestEnrollment(routes.api.mfaEnrollBegin).then((enrollment) => {
+      if (active) showEnrollment(enrollment)
+    })
     return () => { active = false }
-  }, [routes.api.mfaEnrollBegin])
+  }, [routes.api.mfaEnrollBegin, showEnrollment])
+
+  useEffect(() => {
+    if (stage === 'stale') regenerateRef.current?.focus()
+  }, [stage])
+
+  const regenerate = async () => {
+    setReloading(true)
+    const enrollment = await requestEnrollment(routes.api.mfaEnrollBegin)
+    setCode('')
+    setKeyCopied(false)
+    setReloading(false)
+    showEnrollment(enrollment)
+  }
 
   useEffect(() => {
     if (lockSeconds <= 0) return
@@ -185,6 +231,7 @@ export function MfaSetup() {
     }
     setBusy(true)
     setInlineError('')
+    setFault(null)
     try {
       const { status, data } = await enrollFetch(routes.api.mfaEnrollVerify, token, { code: code.replace(/\s+/g, '') })
       if (status === 200 && Array.isArray(data.recoveryCodes)) {
@@ -199,9 +246,15 @@ export function MfaSetup() {
       } else if (status === 429) {
         const retry = typeof data.retryAfterSeconds === 'number' && data.retryAfterSeconds > 0 ? data.retryAfterSeconds : 60
         setLockSeconds(retry)
-      } else {
+      } else if (data.error === 'INVALID_CODE') {
         setInlineError(t.invalidCode)
+      } else if (data.error === 'NO_PENDING_ENROLLMENT') {
+        setStage('stale')
+      } else {
+        setFault(data.error === 'ENROLL_FAILED' ? 'server' : 'network')
       }
+    } catch {
+      setFault('network')
     } finally {
       setBusy(false)
     }
@@ -212,6 +265,21 @@ export function MfaSetup() {
       <MfaAuthShell wide>
         <h1 className={styles.heading}>{t.title}</h1>
         <p className={styles.hint} role="status">{t.loading}</p>
+      </MfaAuthShell>
+    )
+  }
+
+  if (stage === 'stale') {
+    return (
+      <MfaAuthShell>
+        <h1 className={styles.heading}>{t.title}</h1>
+        <div className={styles.bannerError} role="alert">
+          <span className={styles.bannerTitle}>{t.staleTitle}</span>
+          <span>{t.stale}</span>
+        </div>
+        <button ref={regenerateRef} className={styles.primary} type="button" disabled={reloading} onClick={() => void regenerate()}>
+          {reloading ? t.loading : t.regenerate}
+        </button>
       </MfaAuthShell>
     )
   }
@@ -326,6 +394,13 @@ export function MfaSetup() {
         <div className={styles.bannerWarn} role="alert">
           <span className={styles.bannerTitle}>{t.rateLimitedTitle}</span>
           <span>{t.rateLimited(lockSeconds)}</span>
+        </div>
+      ) : null}
+
+      {fault ? (
+        <div className={styles.bannerError} role="alert">
+          <span className={styles.bannerTitle}>{t.faultTitle}</span>
+          <span>{t.fault[fault]}</span>
         </div>
       ) : null}
 

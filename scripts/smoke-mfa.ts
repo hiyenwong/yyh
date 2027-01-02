@@ -16,6 +16,7 @@ try {
   console.log('otpauth uri ok:', enrollment.otpauthUri.startsWith('otpauth://totp/'))
   const code = totp(enrollment.secret)
   const activated = await verifyTotpEnrollment(cms, user.id, code)
+  if (activated.status !== 'activated') throw new Error(`enrollment failed: ${activated.status}`)
   console.log('enrollment activated, codes:', activated.codes.length)
 
   // wrong code rejected

@@ -37,7 +37,9 @@ export async function createEnrolledMfaUser(
 ): Promise<EnrolledMfaAccount> {
   const created = await createUserWithPassword(cms, input)
   const { secret } = await beginTotpEnrollment(cms, created.id)
-  const { codes } = await verifyTotpEnrollment(cms, created.id, await previousStepTotp(secret))
+  const enrollment = await verifyTotpEnrollment(cms, created.id, await previousStepTotp(secret))
+  if (enrollment.status !== 'activated') throw new Error(`MFA enrollment failed for ${input.email}: ${enrollment.status}`)
+  const { codes } = enrollment
   const user = (await findUserByEmail(cms, input.email)) ?? created
   return { user, email: user.email, password: input.password, secret, recoveryCodes: codes }
 }
