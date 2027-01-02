@@ -25,8 +25,8 @@ export function PortraitNotice() {
   return <div className={`${styles.notice} yyh-portrait-notice`} role="note">
     <p className={styles.title}>{adminMessage(language, 'The “Featured Portrait” section was removed', '“精选肖像”栏已移除')}</p>
     <p>{adminMessage(language,
-      'The homepage portrait now comes automatically from the 5th published artwork in the “figure” genre (by display order). That slot currently holds a placeholder artwork marked “Details pending.” Once the studio provides the real information, just replace the image and fill in the details on that artwork — the homepage updates itself, with no change needed on this page.',
-      '首页肖像现在自动展示“人物”题材的第 5 件已发布作品（按展示顺序）。目前该位置是一件占位作品，标注为“资料待补”；工作室提供真实资料后，直接在那件作品上替换图片并填写信息即可，首页会自动更新，不需要改动本页。',
+      'The homepage portrait now comes automatically from the 5th published artwork in the “figure” genre. That slot currently holds a placeholder artwork marked “Details pending.” Once the studio provides the real information, just replace the image and fill in the details on that artwork — the homepage updates itself, with no change needed on this page.',
+      '首页肖像现在自动展示“人物”题材的第 5 件已发布作品。目前该位置是一件占位作品，标注为“资料待补”；工作室提供真实资料后，直接在那件作品上替换图片并填写信息即可，首页会自动更新，不需要改动本页。',
     )}</p>
     <ul>{points.map((point) => <li key={point.en}>{adminMessage(language, point.en, point.zh)}</li>)}</ul>
   </div>
