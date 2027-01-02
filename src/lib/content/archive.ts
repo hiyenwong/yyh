@@ -305,8 +305,11 @@ async function payloadArchive(locale: Locale, editor?: User): Promise<Archive> {
       }
     }),
     ...biography.docs.map((item): ArchiveEntry => ({
-      type: 'biography', slug: item.slug, title: item.title, date: item.dateValue ?? '',
-      summary: item.summary ?? undefined, body: item.body, images: images(item.image),
+      type: 'biography', slug: item.slug, title: item.title ?? '', date: item.dateValue ?? '',
+      // A22 (HIY-65)：摘要已并入正文；摘要从正文提取，旧摘要列只在正文空白时兜底（迁移前的历史数据）。
+      summary: excerptFromRichText(item.body) ?? item.summary ?? undefined,
+      body: isBlank(item.body) ? null : item.body,
+      images: [],
     })),
   ]
   const terms = (kind: TaxonomyTerm['kind']) =>

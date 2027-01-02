@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './archive-fixtures'
+import { test, textBody } from './archive-fixtures'
 
 test('paginates works and search, then preserves page two through the artwork viewer', async ({ cms, page, request }) => {
   test.setTimeout(90_000)
@@ -123,13 +123,14 @@ test('paginates works and search, then preserves page two through the artwork vi
 
 test('keeps timeline expansion in the URL and resets it when the decade changes', async ({ cms, page }) => {
   for (const number of [1, 2, 3, 4]) {
+    // HIY-65：年表生平条目只渲染正文；用正文文本区分四条记录。
     await cms.publish('biographyEvents', {
-      title: `Timeline proof ${number}`, dateValue: '1976', datePrecision: 'year',
-    }, `年表测试 ${number}`)
+      title: `Timeline proof ${number}`, dateValue: '1976', datePrecision: 'year', body: textBody(`Timeline proof ${number}.`),
+    }, `年表测试 ${number}`, { body: textBody(`年表测试 ${number}。`) })
   }
   await page.goto('/en/timeline')
   const year1976 = page.locator('section[class*="timelineRow"]', { has: page.getByRole('heading', { name: '1976', level: 2, exact: true }) })
-  const records = page.getByRole('heading', { name: /Timeline proof/ })
+  const records = year1976.locator('[data-timeline-entry=biography]')
   await expect(records).toHaveCount(3)
   await year1976.getByRole('link', { name: 'More', exact: true }).click()
   await expect(page).toHaveURL(/expanded=1976%3Abiography/)
@@ -146,7 +147,7 @@ test('keeps timeline expansion in the URL and resets it when the decade changes'
 
   // Chinese timeline uses unified 更多 / 收起 wording.
   await page.goto('/zh/timeline')
-  const zhRecords = page.getByRole('heading', { name: /年表测试/ })
+  const zhRecords = year1976.locator('[data-timeline-entry=biography]')
   await expect(zhRecords).toHaveCount(3)
   await year1976.getByRole('link', { name: '更多', exact: true }).click()
   await expect(zhRecords).toHaveCount(4)

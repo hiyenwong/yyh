@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { join } from 'node:path'
-import { test } from './archive-fixtures'
+import { test, textBody } from './archive-fixtures'
 import { createMfaApiContext, signInPageWithMfaSession } from './mfa-helpers'
 
 // What the form of a biography event says about the image still linked to it, and whether the image can then be deleted.
@@ -115,7 +115,7 @@ for (const ui of ['en', 'zh'] as const) {
       await expect(removed(page)).toHaveText(text[ui].saved)
       await shoot(page, `never-published-saved-${ui}`, removed(page))
       await page.reload()
-      await expect(page.getByRole('textbox', { name: /^Title|^标题/ }).first()).toBeVisible()
+      await expect(page.locator('#field-dateValue')).toBeVisible()
       await expect(field(page)).toHaveCount(0)
       expect((await deleteImage(playwright, baseURL!, cms.headers, image)).status()).toBe(200)
     })
@@ -156,7 +156,7 @@ for (const ui of ['en', 'zh'] as const) {
       expect((await deleteImage(playwright, baseURL!, cms.headers, image)).status()).toBe(200)
     })
 
-    test('an event whose removal is saved: editing the title does not take the saved notice back', async ({ cms, page }) => {
+    test('an event whose removal is saved: editing the date does not take the saved notice back', async ({ cms, page }) => {
       test.setTimeout(120_000)
       const image = await cms.upload(`notice-edit-${ui}.webp`, 'Notice edit')
       const event = await cms.create('biographyEvents', { title: `Notice Edit ${ui}`, dateValue: '1994', datePrecision: 'year', image }, '?draft=true&locale=en')
@@ -165,8 +165,7 @@ for (const ui of ['en', 'zh'] as const) {
       await save(page, ui)
       await expect(removed(page)).toHaveText(text[ui].saved)
 
-      const title = page.getByRole('textbox', { name: /^Title|^标题/ }).first()
-      await title.fill(`Notice Edit again ${ui}`)
+      await page.locator('#field-dateValue').fill('1997')
       await expect(page.getByRole('button', { name: text[ui].saveDraft, exact: true })).toBeEnabled()
       await expect(removed(page)).toHaveText(text[ui].saved)
     })
@@ -219,7 +218,7 @@ for (const ui of ['en', 'zh'] as const) {
       test.setTimeout(120_000)
       const image = await cms.upload(`notice-chinese-${ui}.webp`, 'Notice Chinese only')
       const event = await cms.create('biographyEvents', { title: `Notice Chinese ${ui}`, dateValue: '1994', datePrecision: 'year', image }, '?draft=true&locale=en')
-      await cms.update(`/api/biographyEvents/${event}?draft=true&locale=zh`, { title: `仅中文 ${ui}` })
+      await cms.update(`/api/biographyEvents/${event}?draft=true&locale=zh`, { body: textBody(`仅中文 ${ui}`) })
       await cms.update(`/api/biographyEvents/${event}?locale=zh`, { _status: 'published' })
       await page.goto(`/admin/collections/biographyEvents/${event}`)
       await expect(field(page)).toContainText(text[ui].publicBefore(image))

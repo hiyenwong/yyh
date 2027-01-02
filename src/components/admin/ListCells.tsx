@@ -3,6 +3,7 @@ import { formatAdminURL } from 'payload/shared'
 import type { ReactNode } from 'react'
 import { formatPublishedAt } from '../../lib/content/dates'
 import { formatDimensions } from '../../lib/content/dimensions'
+import { plainTextOfRichText } from '../../lib/content/body-merge'
 import { exhibitionPeriod, exhibitionState, exhibitionStateLabels, studioToday } from '../../lib/content/exhibition-status'
 import { isMediaSection, mediaSectionLabels } from '../../lib/media/usage'
 import { CellLink } from './CellLink'
@@ -35,6 +36,22 @@ function Cell({ props, children, alwaysLink = false }: { props: DefaultServerCel
 
 export function WorkDimensionsCell(props: DefaultServerCellComponentProps) {
   return <Cell props={props}>{formatDimensions(record(props.rowData)) ?? empty}</Cell>
+}
+
+// A20 (HIY-65): the biography list shows the body as plain text, not the rich-text editor value.
+// One column per language: "body" is the Chinese text of the list, "_other_body" the English copy beside it.
+function biographyBody(props: DefaultServerCellComponentProps, path: 'body' | '_other_body', language: 'zh' | 'en') {
+  const text = plainTextOfRichText(record(props.rowData)[path]).trim().replace(/\s+/g, ' ')
+  const shown = text.length > 140 ? `${text.slice(0, 140)}…` : text
+  return <Cell props={props} alwaysLink><span data-biography-body={language} lang={shown ? language : undefined} title={shown || undefined}>{shown || empty}</span></Cell>
+}
+
+export function BiographyBodyCell(props: DefaultServerCellComponentProps) {
+  return biographyBody(props, 'body', 'zh')
+}
+
+export function BiographyEnglishBodyCell(props: DefaultServerCellComponentProps) {
+  return biographyBody(props, '_other_body', 'en')
 }
 
 export function ExhibitionVenueCell(props: DefaultServerCellComponentProps) {

@@ -87,8 +87,8 @@ export default async function Timeline({ params, searchParams }: {
           return <section key={type} className={styles.timelineGroup} data-timeline-type={type}>
             <h3 className="sr-only">{labels[type]}</h3>
             {type === 'biography' ? group.slice(0, open ? undefined : limit).map((entry) => (
-              <article id={entry.slug} key={entry.slug}><h4>{entry.title}</h4>
-                {entry.summary && <p>{entry.summary}</p>}
+              // 总监定案（HIY-65）：年表上的生平条目只显示年份和正文。
+              <article id={entry.slug} key={entry.slug} data-timeline-entry="biography">
                 {entry.body && <RichText data={entry.body} />}
               </article>
             )) : <div className={styles.grid}>

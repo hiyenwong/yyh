@@ -139,7 +139,7 @@ const bilingual = [
   { slug: 'exhibitions', create: (image: number) => ({ startDate: '2020-01-01T00:00:00.000Z', poster: image, body: plainTextBody(['Preface.']) }) },
   { slug: 'articles', create: () => ({ type: 'news', body: textBody('S') }) },
   { slug: 'publications', create: (image: number) => ({ cover: image }) },
-  { slug: 'biographyEvents', create: () => ({ dateValue: '1989-01', datePrecision: 'month' }) },
+  { slug: 'biographyEvents', create: () => ({ dateValue: '1989-01', datePrecision: 'month', body: plainTextBody(['English body.']) }) },
 ] as const
 
 for (const { slug, create } of bilingual) {
@@ -148,7 +148,7 @@ for (const { slug, create } of bilingual) {
       const image = await cms.upload(`${slug}.webp`, slug)
       const visitor = await playwrightRequest.newContext({ baseURL })
       const id = await cms.create(slug, { title: 'Public English', slug: `revert-${slug}-${draftIn}-${clickedIn}`.toLowerCase(), ...create(image) }, '?draft=true&locale=en')
-      await cms.update(`/api/${slug}/${id}?draft=true&locale=zh`, { title: '公开中文', ...(slug === 'articles' && { body: textBody('摘') }), ...(slug === 'exhibitions' && { body: plainTextBody(['前言。']) }) })
+      await cms.update(`/api/${slug}/${id}?draft=true&locale=zh`, { title: '公开中文', ...(slug === 'articles' && { body: textBody('摘') }), ...(slug === 'exhibitions' && { body: plainTextBody(['前言。']) }), ...(slug === 'biographyEvents' && { body: plainTextBody(['中文正文。']) }) })
       await cms.update(`/api/${slug}/${id}?locale=en&publishAllLocales=true`, { _status: 'published' })
       const read = async (locale: string) => (await (await visitor.get(`/api/${slug}/${id}?locale=${locale}&depth=0`)).json()).title
       await cms.update(`/api/${slug}/${id}?draft=true&locale=${draftIn}`, { title: `Unfinished ${draftIn}` })

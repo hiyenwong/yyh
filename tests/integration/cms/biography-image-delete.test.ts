@@ -1,6 +1,7 @@
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Payload } from 'payload'
+import { plainTextBody } from '../../../scripts/lib/import-local-design'
 import { getPayloadClient } from '../../../src/lib/payload/server'
 import { languageEndpoints } from '../../../src/fields/languages'
 import { assertUnreferenced, mediaReferences } from '../../../src/lib/content/references'
@@ -23,10 +24,10 @@ async function image() {
 }
 const event = async (picture: number) => (await cms.create({
   collection: 'biographyEvents', draft: true, locale: 'en',
-  data: { title: `Bio event ${++counter}`, dateValue: '1990', datePrecision: 'year', image: picture } as never,
+  data: { dateValue: '1990', datePrecision: 'year', body: plainTextBody([`Bio event ${++counter}`]), image: picture } as never,
 })).id
 const publish = async (id: number, languages: 'both' | 'zh') => {
-  await cms.update({ collection: 'biographyEvents', id, locale: 'zh', draft: true, data: { title: `事件 ${id}` } as never })
+  await cms.update({ collection: 'biographyEvents', id, locale: 'zh', draft: true, data: { body: plainTextBody([`事件 ${id}`]) } as never })
   if (languages === 'both') await cms.update({ collection: 'biographyEvents', id, locale: 'en', data: { _status: 'published' } as never, publishAllLocales: true } as never)
   else await cms.update({ collection: 'biographyEvents', id, locale: 'zh', data: { _status: 'published' } as never } as never)
 }

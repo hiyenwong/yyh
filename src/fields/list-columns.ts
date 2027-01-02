@@ -16,3 +16,7 @@ export const exhibitionPublicationColumn = listColumn('publicationStatus', 'Publ
 // field of the same name when the list columns are flattened, which would duplicate the column.
 export const mediaThumbnailColumn = listColumn('mediaThumbnail', 'Thumbnail', '缩略图', 'MediaThumbnailCell')
 export const mediaCaptionColumn = listColumn('mediaCaption', 'Caption', '图片说明', 'MediaCaptionCell')
+// `bodyPreview` (not `body`): the rich-text body stays out of the list; this column shows its plain text.
+// Chinese and English side by side (Stitch board 06); a list is always read in Chinese, see ListLanguage.
+export const biographyBodyColumn = listColumn('bodyPreview', 'Body — Chinese', '正文—中文', 'BiographyBodyCell')
+export const biographyEnglishBodyColumn = listColumn('bodyPreviewEn', 'Body — English', '正文—英文', 'BiographyEnglishBodyCell')

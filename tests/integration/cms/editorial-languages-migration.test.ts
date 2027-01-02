@@ -46,6 +46,10 @@ it('keeps published records public, lists text that disappears, and can be undon
   await run(`UPDATE publications_locales SET summary = NULL`)
   await run(`UPDATE _publications_v_locales SET version_summary = NULL`)
   await run(`UPDATE exhibitions_locales SET body = '${essay}' WHERE _parent_id = 1 AND _locale = 'en'`)
+  // HIY-65（第 24 号迁移）的生平摘要并入正文预检是 fail-closed：本套种子数据只测语言迁移，
+  // 将生平事件摘要（live 与 draft）置空，避免与该迁移的人工裁决冲突面相交。
+  await run(`UPDATE biography_events_locales SET summary = NULL`)
+  await run(`UPDATE _biography_events_v_locales SET version_summary = NULL`)
   const before = await rows('SELECT * FROM exhibitions_rels')
 
   const warn = vi.spyOn(cms.logger, 'warn')
@@ -70,7 +74,8 @@ it('keeps published records public, lists text that disappears, and can be undon
 
   // migrateDown 按“最后一批”整批回退：把后于本迁移的 article_body_merge 挪进第一批，
   // 让最后一批与无它时完全一致（它的 down 在有数据时本就会拒绝）。
-  await run(`UPDATE payload_migrations SET batch = (SELECT MIN(batch) FROM payload_migrations) WHERE name LIKE '%article_body_merge'`)
+  // HIY-65 的生平并入同理：只有标题的事件以标题成文并留有备份（DC-007），down 一样拒绝。
+  await run(`UPDATE payload_migrations SET batch = (SELECT MIN(batch) FROM payload_migrations) WHERE name LIKE '%article_body_merge' OR name LIKE '%biography_body_merge'`)
   await preservePrefaceMigration(cms)
   await cms.db.migrateDown()
   expect(log()).toContain('publications published in one language only, now drafts: publications-public')

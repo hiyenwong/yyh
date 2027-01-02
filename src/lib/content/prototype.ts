@@ -25,6 +25,15 @@ export function isPrototypeImage(name: string): boolean {
 
 export function prototypeArchive(locale: Locale, { includeTestExamples = true }: { includeTestExamples?: boolean } = {}): Archive {
   const local = (en: string, zh: string) => locale === 'zh' ? zh : en
+  // A22 (HIY-65)：年表只显示年份与正文；示例事件以正文承载原摘要文字。
+  const text = (value: string) => ({
+    root: {
+      type: 'root' as const, version: 1, direction: 'ltr' as const, format: '' as const, indent: 0,
+      children: [{
+        type: 'paragraph' as const, version: 1, children: [{ type: 'text' as const, version: 1, text: value, format: 0, detail: 0, mode: 'normal' as const, style: '' }],
+      }],
+    },
+  })
   const image = (name: keyof typeof dimensions, alt: string): ArchiveImage => {
     const [width, height] = dimensions[name]
     return { url: `/api/prototype-image/${name}`, width, height, alt }
@@ -219,29 +228,31 @@ export function prototypeArchive(locale: Locale, { includeTestExamples = true }:
     ...publicationRecords.map(({ entry }) => entry),
     {
       type: 'biography', slug: 'shanghai-1943', title: local('Born in Shanghai', '在上海出生'), date: '1943',
-      summary: local('Yu Youhan was born on July 9 into a middle-class family in Shanghai. He was the fourth child and the first son of the household. His father, a native of Yangzhou, worked as a bank manager in Shanghai at the time. His mother, originally from Hunan, had studied at Fu Jen Catholic University in Beijing.', '余友涵于7月9日出生于上海，在家中排行第四，是家中的第一个儿子。父亲来自扬州，当时在上海担任银行经理。母亲来自湖南，曾在北京辅仁大学求学。'),
+      body: text(local('Yu Youhan was born on July 9 into a middle-class family in Shanghai. He was the fourth child and the first son of the household. His father, a native of Yangzhou, worked as a bank manager in Shanghai at the time. His mother, originally from Hunan, had studied at Fu Jen Catholic University in Beijing.', '余友涵于7月9日出生于上海，在家中排行第四，是家中的第一个儿子。父亲来自扬州，当时在上海担任银行经理。母亲来自湖南，曾在北京辅仁大学求学。')),
       images: [],
     },
     {
       type: 'biography', slug: 'nanjing-1947', date: '1947',
       title: local('An early memory of travel', '早年的旅行记忆'),
-      summary: local('Yu Youhan took a train to Nanjing with his mother, marking his earliest memory of travelling.', '余友涵与母亲乘火车前往南京，这是他最早的旅行记忆。'),
+      body: text(local('Yu Youhan took a train to Nanjing with his mother, marking his earliest memory of travelling.', '余友涵与母亲乘火车前往南京，这是他最早的旅行记忆。')),
       images: [],
     },
     {
       type: 'biography', slug: 'shanghai-1949', date: '1949',
       title: local('Shanghai streetscapes', '上海街景'),
-      summary: local('Riding a tricycle with his parents, Yu Youhan turned from Route Doumer toward the gate of Xiangyang Park. This formed his earliest recollection of Shanghai’s streetscapes.', '余友涵随父母骑三轮车从杜美路转向襄阳公园门口，这成为他对上海街景最早的回忆。'),
+      body: text(local('Riding a tricycle with his parents, Yu Youhan turned from Route Doumer toward the gate of Xiangyang Park. This formed his earliest recollection of Shanghai’s streetscapes.', '余友涵随父母骑三轮车从杜美路转向襄阳公园门口，这成为他对上海街景最早的回忆。')),
       images: [],
     },
     {
       type: 'biography', slug: 'beijing-1973', date: '1973',
       title: local('Graduated from the Central Academy of Arts and Design', '毕业于中央工艺美术学院'),
+      body: text(local('Graduated from the Central Academy of Arts and Design.', '毕业于中央工艺美术学院。')),
       images: [],
     },
     {
       type: 'biography', slug: 'international-exhibitions-1993', date: '1993',
       title: local('Venice Biennale and the first Asia Pacific Triennial', '威尼斯双年展与首届亚太当代艺术三年展'),
+      body: text(local('Venice Biennale and the first Asia Pacific Triennial.', '威尼斯双年展与首届亚太当代艺术三年展。')),
       images: [],
     },
   )

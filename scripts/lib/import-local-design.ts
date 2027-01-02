@@ -375,8 +375,10 @@ export async function importLocalDesign(cms: Payload) {
         case 'publication':
           return cms.create({ ...options, collection: 'publications', data: { ...data, cover: first, ...publicationSections(entry.images, remaining) } })
         case 'biography':
+          // A22 后正文必填：示例事件没有正文时以摘要文本成文（与线上摘要并入正文迁移同规则）。
           return cms.create({ ...options, collection: 'biographyEvents', data: {
             ...data, dateValue: entry.date, datePrecision: 'year',
+            body: entry.body ?? (entry.summary ? plainTextBody([entry.summary]) : undefined),
           } })
       }
     }
@@ -392,6 +394,7 @@ export async function importLocalDesign(cms: Payload) {
           ? { author: localized.author, body: localized.body ?? (localized.summary ? plainTextBody([localized.summary]) : undefined) }
           : {}),
         ...(entry.type === 'exhibition' ? { body: localized.body ?? plainTextBody([localized.summary ?? '']), venue: localized.details?.[0], curators: localized.details?.[1] } : {}),
+        ...(entry.type === 'biography' ? { body: localized.body ?? (localized.summary ? plainTextBody([localized.summary]) : undefined) } : {}),
       },
     })
     await cms.update({ collection, id: doc.id, locale: 'en', publishAllLocales: true, data: { _status: 'published' } })

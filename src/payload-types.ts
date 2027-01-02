@@ -1216,47 +1216,17 @@ export interface Article {
  */
 export interface BiographyEvent {
   id: number;
-  title: string;
-  _other_title?: string | null;
-  _base_title?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_title?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  summary?: string | null;
-  _other_summary?: string | null;
-  _base_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  _orig_summary?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  body?: {
+  title?: string | null;
+  /**
+   * When published text in this language changes, the published translation is marked for review.
+   */
+  baseLocale?: ('zh' | 'en') | null;
+  publishedOnce?: string | null;
+  dateValue?: string | null;
+  datePrecision?: ('day' | 'month' | 'year') | null;
+  year?: number | null;
+  type: 'brief' | 'biography';
+  body: {
     root: {
       type: string;
       children: {
@@ -1270,7 +1240,7 @@ export interface BiographyEvent {
       version: number;
     };
     [k: string]: unknown;
-  } | null;
+  };
   _other_body?: {
     root: {
       type: string;
@@ -1304,14 +1274,17 @@ export interface BiographyEvent {
     | number
     | boolean
     | null;
-  /**
-   * When published text in this language changes, the published translation is marked for review.
-   */
-  baseLocale?: ('zh' | 'en') | null;
-  publishedOnce?: string | null;
-  dateValue?: string | null;
-  datePrecision?: ('day' | 'month' | 'year') | null;
-  year?: number | null;
+  summary?: string | null;
+  bodyBackup?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  searchText?: string | null;
   image?: (number | null) | Media;
   sortOrder?: number | null;
   /**
@@ -1844,22 +1817,19 @@ export interface PublicationsSelect<T extends boolean = true> {
  */
 export interface BiographyEventsSelect<T extends boolean = true> {
   title?: T;
-  _other_title?: T;
-  _base_title?: T;
-  _orig_title?: T;
-  summary?: T;
-  _other_summary?: T;
-  _base_summary?: T;
-  _orig_summary?: T;
-  body?: T;
-  _other_body?: T;
-  _base_body?: T;
-  _orig_body?: T;
   baseLocale?: T;
   publishedOnce?: T;
   dateValue?: T;
   datePrecision?: T;
   year?: T;
+  type?: T;
+  body?: T;
+  _other_body?: T;
+  _base_body?: T;
+  _orig_body?: T;
+  summary?: T;
+  bodyBackup?: T;
+  searchText?: T;
   image?: T;
   sortOrder?: T;
   slug?: T;

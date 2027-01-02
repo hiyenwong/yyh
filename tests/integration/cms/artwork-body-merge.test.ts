@@ -100,9 +100,9 @@ describe('HIY-61 artwork body merge (A08), snapshot integrity, privacy, HIY-16, 
   afterAll(async () => { await cms?.destroy() })
 
   it('links 21st migration snapshot prevId to HIY-53 baseline with strictly 4 added columns across 64 tables', () => {
-    expect(migrations).toHaveLength(23)
-    // The publication gallery merge (#22) and HIY-66 A26 (#23) append after this one.
-    expect(position).toBe(migrations.length - 3)
+    expect(migrations).toHaveLength(24)
+    // The publication gallery merge (#22), HIY-66 A26 (#23) and HIY-65 (#24) append after this one.
+    expect(position).toBe(migrations.length - 4)
     expect(migrations[position + 1]?.name).toBe('20270101_084858_publication_gallery_body_merge')
     expect(migrations[position + 2]?.name).toBe('20270101_203132_hiy66_about_sections')
     expect(migrationName > '20261231_142056_hiy53_published_at_precision').toBe(true)
