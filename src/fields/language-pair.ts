@@ -6,7 +6,6 @@ import type {
 import { APIError, isolateObjectProperty, NotFound, ValidationError } from 'payload'
 import { adminMessage } from '../i18n/admin'
 import { asLanguage, otherLanguage, plainValue, readPath, sameValue, writePath, type Language } from '../lib/content/languages'
-import { normalizeSlug } from '../lib/content/slug'
 import {
   changedArrayOther, collectSubmittedArrays, freshRowIndex, isBlank, keepNewerArrayMain, keepNewerArrayShared, mergeKeptRows,
   planArrayOtherWrite, replaceArrayRows, rowId, rowValueAt, sameText, savedArrayRows, type SubmittedArray,
@@ -197,13 +196,9 @@ export function localizedPaths(fields: Field[], from = ''): string[] {
   })
 }
 
-// The address is made from the English title, which can become one. A Chinese title cannot.
-export const setPairedSlug: CollectionBeforeValidateHook = ({ data, operation, req }) => {
-  if (operation !== 'create' || !data || data.slug) return data
-  const english = asLanguage(req.locale) === 'en' ? data.title : data[pairName('title')]
-  const slug = typeof english === 'string' ? normalizeSlug(english) : ''
-  return slug ? { ...data, slug } : data
-}
+// HIY-67: setSlug (publishing.ts) reads both titles itself, so this does nothing now. It stays only
+// until collections/bilingual.ts can drop it, after the pull requests that are changing that file.
+export const setPairedSlug: CollectionBeforeValidateHook = ({ data }) => data
 
 // How the other language is saved. "language-drafts": each language has its own status, so a save
 // holds only drafts. "shared-status": one status covers both, so a save may publish both.

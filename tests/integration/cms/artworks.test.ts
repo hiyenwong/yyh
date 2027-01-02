@@ -34,7 +34,7 @@ it('derives catalogue metadata and keeps drafts private until each language is p
 
 it('protects taxonomy and media referenced by work drafts', async () => {
   const term = await cms.create({
-    collection: 'taxonomyTerms', data: { kind: 'genre', slug: 'abstract', name: 'Abstract' },
+    collection: 'taxonomyTerms', data: { kind: 'genre', slug: 'portrait', name: 'Portrait' },
   })
   const buffer = await sharp({ create: { width: 24, height: 24, channels: 3, background: '#af8768' } })
     .jpeg().toBuffer()

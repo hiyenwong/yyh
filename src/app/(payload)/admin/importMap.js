@@ -26,6 +26,7 @@ import { BlockquoteFeatureClient as BlockquoteFeatureClient_e70f5e05f09f93e00b99
 import { UploadFeatureClient as UploadFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { HorizontalRuleFeatureClient as HorizontalRuleFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { InlineToolbarFeatureClient as InlineToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { SlugField as SlugField_d66ddfc75b0270bf9636e30c2125444d } from '../../../components/admin/SlugField'
 import { PermissionNotice as PermissionNotice_bc54fe2c227cc34895708aeca06cb5eb } from '../../../components/admin/PermissionNotice'
 import { ListLanguage as ListLanguage_a237c99113bddae792901ea5a12c25ca } from '../../../components/admin/ListLanguage'
 import { LanguageStatus as LanguageStatus_234836b959a568034b2ec69a3233677f } from '../../../components/admin/LanguageStatus'
@@ -34,7 +35,12 @@ import { PreviewLanguages as PreviewLanguages_e2973c45744b94cddc9908b8ca07e269 }
 import { PublishPair as PublishPair_532658f424548410ffe3d030187dffaf } from '../../../components/admin/PublishPair'
 import { SaveDraftKeepingChanges as SaveDraftKeepingChanges_2d36034dba2dffe6a0ec88fa6a660612 } from '../../../components/admin/SaveDraftKeepingChanges'
 import { NoUnpublish as NoUnpublish_2cd51b07477114a79a4ba4c35a501f68 } from '../../../components/admin/NoUnpublish'
+import { FixedGenreNotice as FixedGenreNotice_248a90f25cf3150cb799da9b0ed403bb } from '../../../components/admin/FixedGenre'
+import { TermKindField as TermKindField_248a90f25cf3150cb799da9b0ed403bb } from '../../../components/admin/FixedGenre'
+import { TermSlugCell as TermSlugCell_a53c1377a6d2cf4f36abbe0b54b4b553 } from '../../../components/admin/TermSlugCell'
+import { FixedGenreListNote as FixedGenreListNote_248a90f25cf3150cb799da9b0ed403bb } from '../../../components/admin/FixedGenre'
 import { SavedAtOnce as SavedAtOnce_e514af464b47c0c187f46e6080fca99f } from '../../../components/admin/SavedAtOnce'
+import { FixedGenreMenu as FixedGenreMenu_248a90f25cf3150cb799da9b0ed403bb } from '../../../components/admin/FixedGenre'
 import { SaveAtOnce as SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822 } from '../../../components/admin/SaveAtOnce'
 import { ExhibitionVenueCell as ExhibitionVenueCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
 import { ExhibitionPeriodCell as ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309 } from '../../../components/admin/ListCells'
@@ -106,6 +112,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UploadFeatureClient": UploadFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#HorizontalRuleFeatureClient": HorizontalRuleFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#InlineToolbarFeatureClient": InlineToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "/components/admin/SlugField#SlugField": SlugField_d66ddfc75b0270bf9636e30c2125444d,
   "/components/admin/PermissionNotice#PermissionNotice": PermissionNotice_bc54fe2c227cc34895708aeca06cb5eb,
   "/components/admin/ListLanguage#ListLanguage": ListLanguage_a237c99113bddae792901ea5a12c25ca,
   "/components/admin/LanguageStatus#LanguageStatus": LanguageStatus_234836b959a568034b2ec69a3233677f,
@@ -114,7 +121,12 @@ export const importMap = {
   "/components/admin/PublishPair#PublishPair": PublishPair_532658f424548410ffe3d030187dffaf,
   "/components/admin/SaveDraftKeepingChanges#SaveDraftKeepingChanges": SaveDraftKeepingChanges_2d36034dba2dffe6a0ec88fa6a660612,
   "/components/admin/NoUnpublish#NoUnpublish": NoUnpublish_2cd51b07477114a79a4ba4c35a501f68,
+  "/components/admin/FixedGenre#FixedGenreNotice": FixedGenreNotice_248a90f25cf3150cb799da9b0ed403bb,
+  "/components/admin/FixedGenre#TermKindField": TermKindField_248a90f25cf3150cb799da9b0ed403bb,
+  "/components/admin/TermSlugCell#TermSlugCell": TermSlugCell_a53c1377a6d2cf4f36abbe0b54b4b553,
+  "/components/admin/FixedGenre#FixedGenreListNote": FixedGenreListNote_248a90f25cf3150cb799da9b0ed403bb,
   "/components/admin/SavedAtOnce#SavedAtOnce": SavedAtOnce_e514af464b47c0c187f46e6080fca99f,
+  "/components/admin/FixedGenre#FixedGenreMenu": FixedGenreMenu_248a90f25cf3150cb799da9b0ed403bb,
   "/components/admin/SaveAtOnce#SaveAtOnce": SaveAtOnce_8001ed282ff09b3fd76e8bb7f4685822,
   "/components/admin/ListCells#ExhibitionVenueCell": ExhibitionVenueCell_07f513c68167caf320c51b8dc6c45309,
   "/components/admin/ListCells#ExhibitionPeriodCell": ExhibitionPeriodCell_07f513c68167caf320c51b8dc6c45309,
